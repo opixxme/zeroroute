@@ -2,6 +2,13 @@
 // ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 export type ModelTestStatus = 'ok' | 'error' | 'blocked' | 'testing'
 
+// Only a hard failure proves a model is dead. "blocked" is an account cooldown
+// that resolves on its own; disabling on it removes the model from /v1/models
+// and every combo permanently for a temporary condition.
+export function isDeadProbeStatus(status: ModelTestStatus | undefined): boolean {
+  return status === 'error'
+}
+
 export interface ModelTestVerdict {
   status: 'ok' | 'error' | 'blocked'
   error: string | null

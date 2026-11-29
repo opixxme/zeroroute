@@ -109,13 +109,24 @@ describe('usage chart accessibility', () => {
       // bucket's label. The wait is a poll rather than a read because the
       // focus handler updates Svelte state and the DOM settles on the next
       // microtask.
-      const tooltip = page.getByRole('status')
-      await tooltip.waitFor()
-      await page.waitForFunction(
-        (label) => document.querySelector('[role="status"]')?.textContent?.includes(label) ?? false,
-        CHART_FIXTURE[0].label,
-      )
-      expect(await tooltip.innerText()).toContain(CHART_FIXTURE[0].label)
+      // The update banner also uses role=status, so scope the locator to the
+      // chart's own container instead of matching every live region on the page.
+      const chartStatus = page
+        .getByRole('img', { name: 'Usage trend chart' })
+        .locator('..')
+        .getByRole('status')
+      await chartStatus.waitFor()
+      const waitForBucket = (label: string) =>
+        page.waitForFunction(
+          (want) => {
+            const chart = document.querySelector('[aria-label="Usage trend chart"]')
+            const text = chart?.parentElement?.querySelector('[role="status"]')?.textContent ?? ''
+            return text.includes(want)
+          },
+          label,
+        )
+      await waitForBucket(CHART_FIXTURE[0].label)
+      expect(await chartStatus.innerText()).toContain(CHART_FIXTURE[0].label)
 
       // A tooltip reachable only by hovering is unreadable to anyone driving
       // the page from the keyboard. ArrowRight must walk the same points. The
@@ -128,18 +139,12 @@ describe('usage chart accessibility', () => {
       // again and ArrowRight becomes idempotent after one step — a single
       // press from one start cannot tell that apart from a working walk.
       await firstPoint.press('ArrowRight')
-      await page.waitForFunction(
-        (label) => document.querySelector('[role="status"]')?.textContent?.includes(label) ?? false,
-        CHART_FIXTURE[1].label,
-      )
-      expect(await tooltip.innerText()).toContain(CHART_FIXTURE[1].label)
+      await waitForBucket(CHART_FIXTURE[1].label)
+      expect(await chartStatus.innerText()).toContain(CHART_FIXTURE[1].label)
 
       await page.keyboard.press('ArrowRight')
-      await page.waitForFunction(
-        (label) => document.querySelector('[role="status"]')?.textContent?.includes(label) ?? false,
-        CHART_FIXTURE[2].label,
-      )
-      expect(await tooltip.innerText()).toContain(CHART_FIXTURE[2].label)
+      await waitForBucket(CHART_FIXTURE[2].label)
+      expect(await chartStatus.innerText()).toContain(CHART_FIXTURE[2].label)
 
       const focusedLabel = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '')
       expect(focusedLabel).toContain(CHART_FIXTURE[2].label)

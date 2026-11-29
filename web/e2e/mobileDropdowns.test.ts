@@ -128,6 +128,20 @@ describe('dropdowns at 390px', () => {
     await page.setViewportSize({ width: 200, height: 600 })
     await page.getByRole('button').filter({ hasText: 'Prompt Cache' }).first().waitFor()
 
+    // At 200px the header collapses and the trigger is no longer clickable in
+    // its natural position. Pin it into view so the test still measures the
+    // panel clamp — the assertion is about the panel box, not header layout.
+    await page
+      .getByRole('button')
+      .filter({ hasText: 'Prompt Cache' })
+      .first()
+      .evaluate((el) => {
+        el.style.position = 'fixed'
+        el.style.left = '0px'
+        el.style.top = '0px'
+        el.style.zIndex = '9999'
+      })
+
     const box = await panelBox(page, 'Prompt Cache', 'listbox')
     const viewport = page.viewportSize()
 

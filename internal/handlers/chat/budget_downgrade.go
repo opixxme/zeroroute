@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
@@ -11,10 +12,10 @@ import (
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/budget"
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/pricing"
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/budget"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/pricing"
+	"zrouterx/proxy/internal/providers"
 )
 
 // Budget breach downgrade: when the operator's breach mode is "downgrade",

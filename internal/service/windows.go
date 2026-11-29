@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package service
 
 import (
@@ -7,7 +8,8 @@ import (
 	"strings"
 )
 
-// windowsTaskName is the scheduled-task name this package owns.
+// windowsTaskName is a persistent ownership ID, independent of the executable
+// name. Reuse the existing 9RouterX task rather than creating a competing task.
 const windowsTaskName = "9routerx"
 
 // windowsTaskUser resolves the account the logon task runs as. It is the
@@ -26,7 +28,7 @@ var windowsTaskUser = func() string {
 // windowsQuoteArg quotes one argv element for the cmd.exe command line
 // schtasks stores in its /tr value. strconv.Quote (used for the POSIX targets)
 // escapes backslashes, which cmd.exe does not understand: it would see
-// "C:\\Program Files\\9routerx.exe" as a path it cannot run. An element
+// "C:\\Program Files\\zrouterx.exe" as a path it cannot run. An element
 // without spaces or tabs is safe verbatim.
 func windowsQuoteArg(arg string) string {
 	if arg == "" {

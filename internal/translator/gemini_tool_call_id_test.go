@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package translator
 
 import (
@@ -125,7 +126,7 @@ func TestGeminiToolCallNameResolvesThroughThoughtSignatureSuffix(t *testing.T) {
 	if resp.Name != "read_file" {
 		t.Errorf("functionResponse name = %q, want read_file (suffixed id %q)", resp.Name, id)
 	}
-	// The suffix is a 9routerx transport encoding and must not reach Gemini,
+	// The suffix is a zrouterx transport encoding and must not reach Gemini,
 	// so the response carries the id with it stripped — the same id the client
 	// sees on the functionCall half of the pair.
 	if resp.ID != geminiCleanToolCallID(id) {

@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package media
 
 import (
@@ -13,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/envcompat"
-	"9routerx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/envcompat"
+	"zrouterx/proxy/internal/handlerutil"
 )
 
 // cliStatus is the per-tool installed/version shape the dashboard expects
@@ -205,7 +206,7 @@ func coworkDirOK() bool {
 	return false
 }
 
-var claudeREHasBaseURL = regexp.MustCompile(`"(ANTHROPIC_BASE_URL|(9ROUTERX|NINEROUTER)_URL)"\s*:\s*"[^"]+"`)
+var claudeREHasBaseURL = regexp.MustCompile(`"(ANTHROPIC_BASE_URL|(ZROUTERX|9ROUTERX|NINEROUTER)_URL)"\s*:\s*"[^"]+"`)
 
 // ToolHas9Router reports whether the named tool has 9router configured.
 func ToolHas9Router(id string) bool {
@@ -225,7 +226,7 @@ func claudeHas9Router() bool {
 	if u := os.Getenv("ANTHROPIC_BASE_URL"); strings.TrimSpace(u) != "" {
 		return true
 	}
-	if u := envcompat.Getenv("9ROUTERX_URL", "NINEROUTER_URL"); strings.TrimSpace(u) != "" {
+	if u := envcompat.Getenv("ZROUTERX_URL", "NINEROUTER_URL"); strings.TrimSpace(u) != "" {
 		return true
 	}
 	home, err := os.UserHomeDir()
@@ -256,13 +257,10 @@ func claudeConfigBytesHas9Router(raw []byte) bool {
 		if v, ok := cfg.Env["ANTHROPIC_BASE_URL"].(string); ok && strings.TrimSpace(v) != "" {
 			return true
 		}
-		if v, ok := cfg.Env["9ROUTERX_URL"].(string); ok && strings.TrimSpace(v) != "" {
-			return true
-		}
-		// One-version fallback: a user config written by the pre-rename build
-		// carries the old spelling.
-		if v, ok := cfg.Env["NINEROUTER_URL"].(string); ok && strings.TrimSpace(v) != "" {
-			return true
+		for _, key := range []string{"ZROUTERX_URL", "9ROUTERX_URL", "NINEROUTER_URL"} {
+			if v, ok := cfg.Env[key].(string); ok && strings.TrimSpace(v) != "" {
+				return true
+			}
 		}
 	}
 	return claudeREHasBaseURL.Match(raw)

@@ -1,4 +1,4 @@
-// 9RouterX — pinned Leonardo metadata, model catalog and generated glyph.
+// ZRouterX — pinned Leonardo metadata, model catalog and generated glyph.
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'

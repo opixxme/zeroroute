@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package sso implements the dashboard Single Sign-On settings endpoints that
 // the profile page calls: OIDC discovery + client-secret probe, SAML
 // configuration check, and SP metadata download. These mirror the Next
@@ -20,8 +21,8 @@ import (
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/handlerutil"
 )
 
 const (

@@ -1,8 +1,9 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package syncbundle exports and imports a portable snapshot of an
 // installation's configuration — the CONFIG BUNDLE half of OmniRoute's
 // "Sync Tokens & Config Bundle" feature (src/lib/sync/bundle.ts), ported for
-// the `9routerx export-bundle` / `import-bundle` CLI pair instead of a REST
+// the `zrouterx export-bundle` / `import-bundle` CLI pair instead of a REST
 // endpoint.
 //
 // The bundle is a secret-aware snapshot, not a full backup (internal/backup
@@ -27,8 +28,8 @@ import (
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/models"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/models"
 )
 
 // BundleVersion is the schema version Export writes and Import requires.
@@ -36,10 +37,13 @@ import (
 // higher version rather than guessing at a future schema.
 const BundleVersion = 1
 
-// Gateway names the product a bundle came from. Import refuses a different
-// value: the sections are this gateway's table shapes, and a foreign bundle
-// would import into rows nothing reads.
+// Gateway is the version-1 wire identity. Keep it stable so historical
+// importers can read new exports; product branding is separate.
 const Gateway = "9RouterX"
+
+// displayGateway keeps current product branding in messages. Import also
+// accepts this identity from already-issued version-1 bundles.
+const displayGateway = "ZRouterX"
 
 // secretSettingKeys are the settings the bundle must never carry. Mirrors the
 // dashboard's own secretSettingKeys (internal/handlers/dashboard/settings.go)
@@ -59,14 +63,14 @@ var secretSettingKeys = []string{
 // a bundle and a target install at different feature levels merge instead of
 // one wiping the other.
 type Bundle struct {
-	Version   int               `json:"version"`
-	CreatedAt string            `json:"createdAt"`
-	Gateway   string            `json:"gateway"`
-	Settings  map[string]any    `json:"settings,omitempty"`
-	APIKeys   []KeyMeta         `json:"apiKeys,omitempty"`
-	Conns     []ConnectionMeta  `json:"connections,omitempty"`
-	Combos    []models.Combo    `json:"combos,omitempty"`
-	Teams     []db.Team         `json:"teams,omitempty"`
+	Version   int                `json:"version"`
+	CreatedAt string             `json:"createdAt"`
+	Gateway   string             `json:"gateway"`
+	Settings  map[string]any     `json:"settings,omitempty"`
+	APIKeys   []KeyMeta          `json:"apiKeys,omitempty"`
+	Conns     []ConnectionMeta   `json:"connections,omitempty"`
+	Combos    []models.Combo     `json:"combos,omitempty"`
+	Teams     []db.Team          `json:"teams,omitempty"`
 	Webhooks  []db.WebhookTarget `json:"webhookTargets,omitempty"`
 }
 
@@ -242,7 +246,7 @@ func exportAPIKeys(repo *db.Repo) ([]KeyMeta, error) {
 			continue
 		}
 		meta := KeyMeta{
-			ID:    k.ID,
+			ID: k.ID,
 			// A hash-only row's key column holds a sentinel derived from its
 			// lookup hash, so masking that column would ship a fragment of the
 			// index. The stored mask is what identifies the row to an operator.

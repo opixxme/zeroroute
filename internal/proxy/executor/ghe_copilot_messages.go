@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"sort"
 
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/translator"
 )
 
 func gheNativeMessagesStream(w http.ResponseWriter, req *Request, upstream io.Reader) error {

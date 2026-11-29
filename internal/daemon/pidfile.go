@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package daemon
 
 import (
@@ -8,15 +9,15 @@ import (
 	"strconv"
 	"strings"
 
-	"9routerx/proxy/internal/constants"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/proc"
+	"zrouterx/proxy/internal/constants"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/proc"
 )
 
 // The pid file carries the executable the daemon was launched from next to its
 // PID, on one line:
 //
-//	20130 /usr/local/bin/9routerx
+//	20130 /usr/local/bin/zrouterx
 //
 // The PID alone is not a claim on a process: the OS recycles PIDs, so a file
 // left behind by a daemon that was killed can name an unrelated program by the

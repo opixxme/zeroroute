@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Guards the "Import from /models" regression: the server refuses an id that
 // already addresses a model alias or a combo with a typed 409, and the import
 // loop awaited every save inside one try/catch — so the first refusal threw past

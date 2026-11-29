@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package guardrails
 
 import (
@@ -8,8 +9,8 @@ import (
 	"net/http"
 	"strings"
 
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/middleware"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/middleware"
 )
 
 // maxScanBody caps how much of a request body is read for scanning. A larger

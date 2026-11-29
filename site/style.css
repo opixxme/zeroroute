@@ -1,6 +1,7 @@
 /* 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id */
+/* ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) */
 /*
- * 9RouterX project page + wiki.
+ * ZRouterX project page + wiki.
  *
  * The palette is the dashboard's own glyph token set (web/src/index.css), not a
  * second invented palette: DARK is the default identity — the dashboard ships
@@ -422,8 +423,8 @@ a:hover {
   letter-spacing: -0.01em;
 }
 
-/* The brand mark. The logo asset (site/logo-9routerx-128.png, resized from
-   web/public/logo-9routerx.png) has a transparent background, and a
+/* The brand mark. The logo asset (site/logo-zrouterx-128.png, resized from
+   web/public/logo-zrouterx.png) has a transparent background, and a
    transparent flame on the pale light theme would float without an edge —
    so it sits in a solid dark tile in BOTH themes, the way the dashboard's
    login view presents the same mark on its dark panel. #0e0f11 is the dark
@@ -1759,7 +1760,7 @@ h4 {
 }
 
 .colophon-finale::after {
-  content: "9RouterX";
+  content: "ZRouterX";
   position: absolute;
   left: 50%;
   bottom: 0;

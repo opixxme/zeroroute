@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
@@ -7,8 +8,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/handlerutil"
 )
 
 func TestFallback_RebindsAffinityOn429(t *testing.T) {

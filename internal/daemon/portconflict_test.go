@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package daemon
 
 import (
@@ -11,20 +12,30 @@ import (
 
 func TestPortConflictFingerprints(t *testing.T) {
 	for _, tc := range []struct {
-		name, body string
-		kind       GatewayKind
-		hint       bool
+		name, body, health string
+		kind               GatewayKind
+		hint               bool
 	}{
-		{"X", "<title>9RouterX</title>", GatewayX, true},
-		{"legacy Next", "<title>9Router</title><script src=\"/_next/main.js\"></script>", GatewayLegacy, true},
-		{"unrelated Next", "<title>Other</title><script src=\"/_next/main.js\"></script>", GatewayUnknown, false},
-		{"unrelated", "hello", GatewayUnknown, false},
+		{"X", "<title>ZRouterX</title>", "", GatewayX, true},
+		{"historical X title", "<title>9RouterX</title>", "", GatewayX, true},
+		{"X health fallback", "hello", `{"service":"zrouterx","status":"ok"}`, GatewayX, true},
+		{"historical X health fallback", "hello", `{"service":"9routerx","status":"ok"}`, GatewayX, true},
+		{"legacy title", "<title>9Router</title>", "", GatewayLegacy, true},
+		{"legacy Next", "<title>9Router</title><script src=\"/_next/main.js\"></script>", "", GatewayLegacy, true},
+		{"unrelated Next", "<title>Other</title><script src=\"/_next/main.js\"></script>", "", GatewayUnknown, false},
+		{"unrelated", "hello", "", GatewayUnknown, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, tc.body) }))
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/health" {
+					fmt.Fprint(w, tc.health)
+					return
+				}
+				fmt.Fprint(w, tc.body)
+			}))
 			defer server.Close()
 			// HTTP evidence is tested separately from process fallback: this test executable
-			// itself legitimately contains 9routerx in its path.
+			// itself legitimately contains zrouterx in its path.
 			got := fingerprintGateway(server.URL)
 			if got != tc.kind {
 				t.Fatalf("kind=%s, want %s", got, tc.kind)
@@ -41,7 +52,7 @@ func TestPortConflictFingerprints(t *testing.T) {
 }
 func TestPortConflictDoesNotFollowExternalRedirect(t *testing.T) {
 	called := false
-	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true; fmt.Fprint(w, "9routerx") }))
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true; fmt.Fprint(w, "zrouterx") }))
 	defer remote.Close()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, remote.URL, http.StatusFound) }))
 	defer server.Close()
@@ -53,27 +64,45 @@ func TestPortConflictDoesNotFollowExternalRedirect(t *testing.T) {
 	}
 }
 func TestRefuseUnverifiedProcessKill(t *testing.T) {
-	p := PortConflict{Port: 1, Process: ProcessInfo{PID: 1}}
-	if err := RequestPortStop(p); err == nil {
-		t.Fatal("unverified graceful signal accepted")
-	}
-	if err := ForcePortStop(p); err == nil {
-		t.Fatal("unverified force kill accepted")
+	for _, kind := range []GatewayKind{GatewayX, GatewayLegacy, GatewayUnknown} {
+		t.Run(string(kind), func(t *testing.T) {
+			p := PortConflict{Kind: kind, Port: 1, Process: ProcessInfo{PID: 1}}
+			if err := RequestPortStop(p); err == nil {
+				t.Fatal("unverified graceful signal accepted")
+			}
+			if err := ForcePortStop(p); err == nil {
+				t.Fatal("unverified force kill accepted")
+			}
+		})
 	}
 }
 func TestProcessGatewayDoesNotClassifyArbitraryArguments(t *testing.T) {
 	for _, tc := range []struct {
+		name string
 		p    ProcessInfo
 		want GatewayKind
 	}{
-		{ProcessInfo{Executable: `C:\\bin\\9routerx.exe`}, GatewayX},
-		{ProcessInfo{Executable: `C:\\bin\\node.exe`, CommandLine: `node C:\\apps\\9router\\server.js`}, GatewayLegacy},
-		{ProcessInfo{Executable: `C:\\bin\\python.exe`, CommandLine: `python unrelated.py --notes=9routerx`}, GatewayUnknown},
-		{ProcessInfo{Executable: `C:\\bin\\9routerx.test.exe`}, GatewayUnknown},
+		{"X Unix", ProcessInfo{Executable: "/usr/local/bin/zrouterx"}, GatewayX},
+		{"historical X Unix", ProcessInfo{Executable: "/usr/local/bin/9routerx"}, GatewayX},
+		{"X Windows", ProcessInfo{Executable: `C:\\bin\\zrouterx.exe`}, GatewayX},
+		{"historical X Windows", ProcessInfo{Executable: `C:\\bin\\9routerx.exe`}, GatewayX},
+		{"X name fallback", ProcessInfo{Name: "zrouterx"}, GatewayX},
+		{"historical X name fallback", ProcessInfo{Name: "9RouterX.exe"}, GatewayX},
+		{"legacy Unix", ProcessInfo{Executable: "/usr/local/bin/9router"}, GatewayLegacy},
+		{"legacy Windows", ProcessInfo{Executable: `C:\\bin\\9router.exe`}, GatewayLegacy},
+		{"legacy Node", ProcessInfo{Executable: `C:\\bin\\node.exe`, CommandLine: `node C:\\apps\\9router\\server.js`}, GatewayLegacy},
+		{"X argument only", ProcessInfo{Executable: `C:\\bin\\python.exe`, CommandLine: `python unrelated.py --notes=zrouterx`}, GatewayUnknown},
+		{"historical X argument only", ProcessInfo{Executable: `C:\\bin\\python.exe`, CommandLine: `python unrelated.py --notes=9routerx`}, GatewayUnknown},
+		{"X test binary", ProcessInfo{Executable: `C:\\bin\\zrouterx.test.exe`}, GatewayUnknown},
+		{"historical X test binary", ProcessInfo{Executable: `C:\\bin\\9routerx.test.exe`}, GatewayUnknown},
+		{"historical X directory only", ProcessInfo{Executable: "/opt/9routerx/python"}, GatewayUnknown},
+		{"name cannot override executable", ProcessInfo{Name: "9routerx", Executable: "/usr/bin/python"}, GatewayUnknown},
 	} {
-		if got := processGateway(tc.p); got != tc.want {
-			t.Fatalf("%+v: got %s, want %s", tc.p, got, tc.want)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			if got := processGateway(tc.p); got != tc.want {
+				t.Fatalf("%+v: got %s, want %s", tc.p, got, tc.want)
+			}
+		})
 	}
 }
 

@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package service
 
 import "testing"
@@ -137,6 +138,8 @@ func TestDetect(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv(BackendOverrideEnv, tt.override)
+			t.Setenv("9ROUTERX_SERVICE_BACKEND", "")
+			t.Setenv("NINEROUTER_SERVICE_BACKEND", "")
 			bins := map[string]string{}
 			for _, b := range tt.bins {
 				bins[b] = "/usr/bin/" + b

@@ -1,4 +1,5 @@
 <!-- 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id -->
+<!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte'
   import { notifications } from '../lib/notifications'
@@ -642,7 +643,7 @@
       const a = document.createElement('a')
       const stamp = new Date().toISOString().replace(/[.:]/g, '-')
       a.href = url
-      a.download = `9routerx-backup-${stamp}.json`
+      a.download = `zrouterx-backup-${stamp}.json`
       document.body.appendChild(a)
       a.click()
       setTimeout(() => {
@@ -1195,7 +1196,7 @@
                 id="saml-issuer"
                 type="text"
                 bind:value={samlIssuer}
-                placeholder={t('https://9routerx.local')}
+                placeholder={t('https://zrouterx.local')}
                 class="w-full px-3 py-1.5 rounded-lg bg-bg border border-border text-xs font-mono text-text-main"
               />
             </div>

@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package service
 
 import (
@@ -120,7 +121,7 @@ func TestUninstallRemovesEveryBackendItFinds(t *testing.T) {
 	home := setHome(t)
 	redirectInitPaths(t)
 	stubHost(t, hostStub{goos: "linux", euid: 1000})
-	stubCrontab(t, renderCronLine("/usr/local/bin/9routerx", nil)+"\n")
+	stubCrontab(t, renderCronLine("/usr/local/bin/zrouterx", nil)+"\n")
 	stubRun(t)
 
 	writeFile(t, filepath.Join(home, ".config", "systemd", "user", unitName), "[Unit]\n")
@@ -202,7 +203,7 @@ func TestStatusReportsTheInstalledBackend(t *testing.T) {
 		setHome(t)
 		redirectInitPaths(t)
 		stubHost(t, hostStub{goos: "linux", euid: 1000})
-		stubCrontab(t, renderCronLine("/usr/local/bin/9routerx", nil)+"\n")
+		stubCrontab(t, renderCronLine("/usr/local/bin/zrouterx", nil)+"\n")
 		stubRun(t)
 
 		info, ok := Status()

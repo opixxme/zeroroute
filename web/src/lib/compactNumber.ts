@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Unit abbreviation toggle (localStorage: compactUnits, default ON).
 // When enabled: ≥1e9 → B, ≥1e6 → M, ≥1e3 → K.
 // When disabled: always full thousand-separated numbers.

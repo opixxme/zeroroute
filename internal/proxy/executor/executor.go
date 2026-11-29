@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package executor
 
 import (
@@ -8,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/providers"
 )
 
 // LeaseStore is the cross-process session coordination backend,
@@ -30,7 +31,7 @@ type Request struct {
 	APIKey         string
 	Body           []byte
 	IsStream       bool
-	ClaudeClient   bool              // /v1/messages client: body is Claude Messages, response must be translated back
+	ClaudeClient   bool // /v1/messages client: body is Claude Messages, response must be translated back
 	TranslateResp  bool
 	ConnectionID   string            // for OAuth refresh by fallback
 	SessionID      string            // client session / conversation id

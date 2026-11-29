@@ -1,11 +1,12 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
 	"testing"
 
-	"9routerx/proxy/internal/budget"
-	"9routerx/proxy/internal/handlers/chat"
+	"zrouterx/proxy/internal/budget"
+	"zrouterx/proxy/internal/handlers/chat"
 )
 
 // The section normalizers must leave a valid section in the payload so

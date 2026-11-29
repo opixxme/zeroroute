@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package fastjson is a thin seam over encoding/json/v2 shared by the proxy
 // hot paths: chat request/response translation, upstream payload repair, and
 // the semantic cache key builder.
@@ -24,8 +25,8 @@ import (
 	"errors"
 	"io"
 
-	json "encoding/json/v2"
 	jsonv1 "encoding/json"
+	json "encoding/json/v2"
 )
 
 // Deterministic marshaling: map members are sorted by name.

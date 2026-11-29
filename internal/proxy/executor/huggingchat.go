@@ -1,4 +1,4 @@
-// 9RouterX — native executor for HuggingChat's session-cookie JSONL API.
+// ZRouterX — native executor for HuggingChat's session-cookie JSONL API.
 // OmniRoute 632d84f5: open-sse/executors/huggingchat.ts and
 // open-sse/executors/huggingchat/jsonlStream.ts.
 package executor
@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/translator"
 )
 
 const (

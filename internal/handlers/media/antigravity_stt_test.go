@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package media
 
 import (
@@ -10,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/providers"
 )
 
 func TestHandleSTT_Antigravity(t *testing.T) {

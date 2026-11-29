@@ -1,4 +1,5 @@
 <!-- 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id -->
+<!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { t } from '../lib/i18n.svelte'
   import { api } from '../api/client'
@@ -83,7 +84,7 @@
         </div>
         <div class="flex items-center gap-2">
           <a
-            href="https://github.com/yanstd888/9routerx/releases"
+            href="https://github.com/zaiyin/zrouterx/releases"
             target="_blank"
             rel="noopener noreferrer"
             class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium text-text-muted hover:text-text-main hover:bg-surface-2 border border-border-subtle transition-colors"
@@ -123,7 +124,7 @@
                 class="px-4 py-2 text-xs font-semibold rounded-lg bg-primary hover:bg-primary-hover text-white transition-colors cursor-pointer"
               >{t('Retry')}</button>
               <a
-                href="https://github.com/yanstd888/9routerx/blob/main/CHANGELOG.md"
+                href="https://github.com/zaiyin/zrouterx/blob/main/CHANGELOG.md"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="px-4 py-2 text-xs font-medium rounded-lg border border-border-subtle text-text-main hover:bg-surface-2 transition-colors"
@@ -141,7 +142,7 @@
       <!-- Footer -->
       <div class="flex items-center justify-between px-6 py-3.5 border-t border-border-subtle bg-surface shrink-0">
         <a
-          href="https://github.com/yanstd888/9routerx/blob/main/CHANGELOG.md"
+          href="https://github.com/zaiyin/zrouterx/blob/main/CHANGELOG.md"
           target="_blank"
           rel="noopener noreferrer"
           class="text-xs text-text-muted hover:text-primary transition-colors flex items-center gap-1"

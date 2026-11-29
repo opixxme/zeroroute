@@ -1,4 +1,5 @@
 # 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+# ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 # Blank issues are closed automatically: this repository uses templates so the
 # details a fix needs (reproduction, version, OS, verified commands) are not
 # missing from the report.
@@ -6,8 +7,8 @@ blank_issues_enabled: false
 
 contact_links:
   - name: Question or support
-    url: https://github.com/yanstd888/9routerx/issues/new?template=question.yml
+    url: https://github.com/zaiyin/zrouterx/issues/new?template=question.yml
     about: How do I configure, use, or debug the gateway? Use the question template.
   - name: Report a security issue
-    url: https://github.com/yanstd888/9routerx/security/advisories/new
+    url: https://github.com/zaiyin/zrouterx/security/advisories/new
     about: Privilege escalation, auth bypass, or a leaked credential — report privately, not as a public issue.

@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package service
 
 import (
@@ -15,7 +16,7 @@ func TestInstallCronWritesEntryAndDesktopFile(t *testing.T) {
 	crontab := stubCrontab(t, "")
 	stubRun(t)
 
-	info, err := installCron("/usr/local/bin/9routerx", []string{"--rtk=true"})
+	info, err := installCron("/usr/local/bin/zrouterx", []string{"--rtk=true"})
 	if err != nil {
 		t.Fatalf("installCron() error = %v", err)
 	}
@@ -33,11 +34,11 @@ func TestInstallCronWritesEntryAndDesktopFile(t *testing.T) {
 
 func TestInstallCronIsIdempotent(t *testing.T) {
 	setHome(t)
-	line := renderCronLine("/usr/local/bin/9routerx", nil)
+	line := renderCronLine("/usr/local/bin/zrouterx", nil)
 	crontab := stubCrontab(t, "0 * * * * /usr/bin/backup\n"+line+"\n")
 	stubRun(t)
 
-	if _, err := installCron("/usr/local/bin/9routerx", nil); err != nil {
+	if _, err := installCron("/usr/local/bin/zrouterx", nil); err != nil {
 		t.Fatalf("installCron() error = %v", err)
 	}
 	if strings.Count(*crontab, cronMarker) != 1 {
@@ -56,7 +57,7 @@ func TestInstallCronMigratesLegacyMarker(t *testing.T) {
 	crontab := stubCrontab(t, "0 * * * * /usr/bin/backup\n"+legacy+"\n")
 	stubRun(t)
 
-	if _, err := installCron("/usr/local/bin/9routerx", nil); err != nil {
+	if _, err := installCron("/usr/local/bin/zrouterx", nil); err != nil {
 		t.Fatalf("installCron() error = %v", err)
 	}
 	if strings.Contains(*crontab, legacyCronMarker) {
@@ -92,7 +93,7 @@ func TestUninstallCronRemovesLegacyDesktopFile(t *testing.T) {
 	stubCrontab(t, "")
 	stubRun(t)
 	legacy := filepath.Join(home, ".config", "autostart", "9routerx.desktop")
-	writeFile(t, legacy, "[Desktop Entry]\nExec=/usr/local/bin/9routerx start\n"+legacyCronMarker+"\n")
+	writeFile(t, legacy, "[Desktop Entry]\nExec=/usr/local/bin/zrouterx start\n"+legacyCronMarker+"\n")
 
 	if _, ok := uninstallCron(); !ok {
 		t.Fatal("uninstallCron() ok = false with a legacy desktop entry, want true")
@@ -109,7 +110,7 @@ func TestInstallCronWriteFailure(t *testing.T) {
 	t.Cleanup(func() { writeCrontab = previous })
 	stubRun(t)
 
-	if _, err := installCron("/usr/local/bin/9routerx", nil); err == nil {
+	if _, err := installCron("/usr/local/bin/zrouterx", nil); err == nil {
 		t.Fatal("installCron() error = nil when crontab write fails, want error")
 	}
 }
@@ -117,7 +118,7 @@ func TestInstallCronWriteFailure(t *testing.T) {
 func TestStatusCron(t *testing.T) {
 	t.Run("crontab owns an entry", func(t *testing.T) {
 		setHome(t)
-		stubCrontab(t, renderCronLine("/usr/local/bin/9routerx", nil)+"\n")
+		stubCrontab(t, renderCronLine("/usr/local/bin/zrouterx", nil)+"\n")
 		stubRun(t)
 
 		info, ok := statusCron()
@@ -134,7 +135,7 @@ func TestStatusCron(t *testing.T) {
 		stubCrontab(t, "")
 		stubRun(t)
 		desktop := filepath.Join(home, ".config", "autostart", "9routerx.desktop")
-		writeFile(t, desktop, renderAutostartDesktop("/usr/local/bin/9routerx", nil))
+		writeFile(t, desktop, renderAutostartDesktop("/usr/local/bin/zrouterx", nil))
 
 		info, ok := statusCron()
 		if !ok || info.Path != desktop {
@@ -155,10 +156,10 @@ func TestStatusCron(t *testing.T) {
 func TestUninstallCron(t *testing.T) {
 	t.Run("removes the crontab entry and the desktop entry", func(t *testing.T) {
 		home := setHome(t)
-		crontab := stubCrontab(t, "0 * * * * /usr/bin/backup\n"+renderCronLine("/usr/local/bin/9routerx", nil)+"\n")
+		crontab := stubCrontab(t, "0 * * * * /usr/bin/backup\n"+renderCronLine("/usr/local/bin/zrouterx", nil)+"\n")
 		stubRun(t)
 		desktop := filepath.Join(home, ".config", "autostart", "9routerx.desktop")
-		writeFile(t, desktop, renderAutostartDesktop("/usr/local/bin/9routerx", nil))
+		writeFile(t, desktop, renderAutostartDesktop("/usr/local/bin/zrouterx", nil))
 
 		if _, ok := uninstallCron(); !ok {
 			t.Fatal("uninstallCron() = false, want true")
@@ -205,7 +206,7 @@ func TestUninstallCron(t *testing.T) {
 		stubCrontab(t, "")
 		stubRun(t)
 		desktop := filepath.Join(home, ".config", "autostart", "9routerx.desktop")
-		writeFile(t, desktop, renderAutostartDesktop("/usr/local/bin/9routerx", nil))
+		writeFile(t, desktop, renderAutostartDesktop("/usr/local/bin/zrouterx", nil))
 		previousRemove := remove
 		remove = func(string) error { return errors.New("permission denied") }
 		t.Cleanup(func() { remove = previousRemove })
@@ -222,7 +223,7 @@ func TestUninstallCron(t *testing.T) {
 // TestCronLineHasRebootSchedule pins the @reboot schedule and the trailing
 // ownership marker.
 func TestCronLineHasRebootSchedule(t *testing.T) {
-	line := renderCronLine("/usr/local/bin/9routerx", []string{"--rtk=true"})
+	line := renderCronLine("/usr/local/bin/zrouterx", []string{"--rtk=true"})
 	if !strings.HasPrefix(line, "@reboot ") {
 		t.Fatalf("cron line = %q, want an @reboot schedule", line)
 	}
@@ -241,7 +242,7 @@ func TestCronLineHasRebootSchedule(t *testing.T) {
 // TestAutostartDesktopIsAValidEntry validates the XDG autostart entry with
 // desktop-file-validate where present, plus the required keys and marker.
 func TestAutostartDesktopIsAValidEntry(t *testing.T) {
-	entry := renderAutostartDesktop("/usr/local/bin/9routerx", []string{"--rtk=true"})
+	entry := renderAutostartDesktop("/usr/local/bin/zrouterx", []string{"--rtk=true"})
 
 	section, keys := parseDesktopEntry(t, entry)
 	if section != "Desktop Entry" {
@@ -268,7 +269,7 @@ func TestAutostartDesktopIsAValidEntry(t *testing.T) {
 		t.Logf("desktop-file-validate not installed, structural checks only")
 		return
 	}
-	path := filepath.Join(t.TempDir(), "9routerx.desktop")
+	path := filepath.Join(t.TempDir(), "zrouterx.desktop")
 	if err := os.WriteFile(path, []byte(entry), 0o644); err != nil {
 		t.Fatal(err)
 	}

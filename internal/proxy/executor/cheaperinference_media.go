@@ -1,4 +1,4 @@
-// 9RouterX — CI media detection and mixed-media normalization.
+// ZRouterX — CI media detection and mixed-media normalization.
 // OmniRoute 632d84f5: utils/mediaParts.ts (carrier shapes), utils/ciTransportInput.ts
 // (fail-closed guard input) and utils/ciMixedMedia.ts (the file-carrier rewrite).
 // The detector covers the carriers the CI executor acts on — audio, video and

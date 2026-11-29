@@ -1,8 +1,8 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package db
 
 import (
-	"9routerx/proxy/internal/models"
 	"context"
 	"database/sql"
 	json "encoding/json/v2"
@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"slices"
 	"time"
+	"zrouterx/proxy/internal/models"
 )
 
 // UpdateProviderConnection updates a provider connection's name, priority, isActive, data, and updatedAt.

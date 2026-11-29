@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package handlers
 
 import (
@@ -10,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/handlerutil"
 )
 
 // Usage log export.
@@ -63,12 +64,12 @@ func HandleUsageExport(repo *db.Repo) http.HandlerFunc {
 		stamp := time.Now().UTC().Format("2006-01-02")
 		if format == "csv" {
 			w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-			w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="9routerx-usage-%s.csv"`, stamp))
+			w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="zrouterx-usage-%s.csv"`, stamp))
 			writeUsageCSV(w, r, repo, since)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="9routerx-usage-%s.json"`, stamp))
+		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="zrouterx-usage-%s.json"`, stamp))
 		writeUsageJSON(w, r, repo, since)
 	}
 }

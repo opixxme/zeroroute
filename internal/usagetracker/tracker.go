@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package usagetracker
 
 import (
@@ -8,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/translator"
 )
 
 const (
@@ -27,7 +28,7 @@ type ActiveRequest struct {
 	// RequestedModel is the name the client asked for, and ComboName is set
 	// only when a combo served the request. A combo request reports the member
 	// that serves it in Model/Provider, so the dashboard can draw
-	// 9routerx -> combo -> member instead of showing the member as if the
+	// zrouterx -> combo -> member instead of showing the member as if the
 	// caller had asked for it by name. ComboName is the explicit signal: the
 	// map must not have to guess which names are combos.
 	RequestedModel string `json:"requestedModel,omitempty"`
@@ -48,7 +49,7 @@ type RecentRequest struct {
 	// LatencyMs is how long the request took, recorded for completed requests
 	// only: a refused member has a rejection time, not a latency, and the map
 	// must not present one as the other.
-	LatencyMs int64 `json:"latencyMs,omitempty"`
+	LatencyMs   int64  `json:"latencyMs,omitempty"`
 	LoopWarning string `json:"loopWarning,omitempty"`
 }
 

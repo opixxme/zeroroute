@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package middleware
 
 import (
@@ -10,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"9routerx/proxy/internal/models"
+	"zrouterx/proxy/internal/models"
 )
 
 // keypolicy_requests_test.go covers the per-interval request cap

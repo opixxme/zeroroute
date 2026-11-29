@@ -1,8 +1,8 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
-	"9routerx/proxy/internal/log"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -15,12 +15,13 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"zrouterx/proxy/internal/log"
 
-	"9routerx/proxy/internal/constants"
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/proxy/executor"
-	"9routerx/proxy/internal/thinking"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/constants"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/proxy/executor"
+	"zrouterx/proxy/internal/thinking"
+	"zrouterx/proxy/internal/translator"
 )
 
 // MiMo anti-abuse: the free chat endpoint returns 403 "Illegal access"

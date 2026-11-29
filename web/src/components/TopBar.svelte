@@ -1,4 +1,5 @@
 <!-- 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id -->
+<!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { t } from '../lib/i18n.svelte'
   import { api } from '../api/client'
@@ -47,7 +48,7 @@
   })
   $effect(() => {
     if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('9routerx-theme') || localStorage.getItem('theme')
+      const stored = localStorage.getItem('zrouterx-theme') || localStorage.getItem('theme')
       if (stored === 'light') {
         isDark = false
       } else if (stored === 'dark') {
@@ -62,7 +63,7 @@
   function applyTheme(dark: boolean) {
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.classList.toggle('light', !dark)
-    localStorage.setItem('9routerx-theme', dark ? 'dark' : 'light')
+    localStorage.setItem('zrouterx-theme', dark ? 'dark' : 'light')
     localStorage.setItem('theme', dark ? 'dark' : 'light')
     // The browser-chrome color follows the theme too, so the toggle reaches
     // 100% of the surface (values mirror --9x-bg in index.css).
@@ -174,7 +175,7 @@
     },
     skills: {
       title: 'Agent Skills',
-      description: 'Copy a link and paste to your AI to use 9RouterX — no install needed',
+      description: 'Copy a link and paste to your AI to use ZRouterX — no install needed',
       icon: 'extension',
     },
     'console-log': {
@@ -381,7 +382,7 @@
     >
       <div class="flex items-center justify-between pb-3 border-b border-border-subtle">
         <h2 class="text-lg font-semibold text-text-main flex items-center gap-2">
-          <span class="material-symbols-outlined text-pink-500">volunteer_activism</span>{t('Support 9RouterX')}</h2>
+          <span class="material-symbols-outlined text-pink-500">volunteer_activism</span>{t('Support ZRouterX')}</h2>
         <button
           type="button"
           onclick={() => (isDonateOpen = false)}
@@ -392,14 +393,14 @@
         </button>
       </div>
 
-      <p class="text-sm text-text-muted leading-relaxed">{t('9RouterX is a fast, lightweight and open-source high-throughput AI gateway in Go. If 9RouterX saves you time and tokens, consider supporting the project!')}</p>
+      <p class="text-sm text-text-muted leading-relaxed">{t('ZRouterX is a fast, lightweight and open-source high-throughput AI gateway in Go. If ZRouterX saves you time and tokens, consider supporting the project!')}</p>
 
       <!-- Three destinations, stacked rather than tiled: a 2-column grid leaves
            the third card alone on its own row, and a full-width row per link
            reads as a list, which is what these are. -->
       <div class="flex flex-col gap-2.5">
         <a
-          href="https://github.com/yanstd888/9routerx"
+          href="https://github.com/zaiyin/zrouterx"
           target="_blank"
           rel="noopener noreferrer"
           class="flex items-center gap-3 p-3.5 rounded-xl border border-border-subtle bg-surface-2 hover:border-brand-500/40 transition-colors group"
@@ -414,7 +415,7 @@
         </a>
 
         <a
-          href="https://github.com/yanstd888/9routerx/releases"
+          href="https://github.com/zaiyin/zrouterx/releases"
           target="_blank"
           rel="noopener noreferrer"
           class="flex items-center gap-3 p-3.5 rounded-xl border border-border-subtle bg-surface-2 hover:border-pink-500/40 transition-colors group"

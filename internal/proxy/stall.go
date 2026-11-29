@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package proxy
 
 import (
@@ -6,14 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
-	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/shutdown"
+	"zrouterx/proxy/internal/envcompat"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/shutdown"
 )
 
 // DefaultStallTimeout is the default maximum idle time (no data) before an SSE
@@ -30,16 +30,16 @@ const DefaultFirstEventTimeout = 5 * time.Minute
 // families (OMP classes/gemini.kdl stream-first-event-timeout-ms 60000).
 const FlashFirstEventTimeout = 60 * time.Second
 
-// ResolveDefaultStallTimeout reads environment variables STREAM_STALL_TIMEOUT_MS
-// and 9ROUTERX_STREAM_STALL_TIMEOUT_MS. If set to a positive integer (milliseconds),
-// returns that duration. Otherwise returns DefaultStallTimeout.
+// ResolveDefaultStallTimeout reads STREAM_STALL_TIMEOUT_MS, ZROUTERX_STREAM_STALL_TIMEOUT_MS,
+// 9ROUTERX_STREAM_STALL_TIMEOUT_MS, and NINEROUTER_STREAM_STALL_TIMEOUT_MS. If set to a
+// positive integer (milliseconds), returns that duration. Otherwise returns DefaultStallTimeout.
 func ResolveDefaultStallTimeout() time.Duration {
-	for _, envVar := range []string{"STREAM_STALL_TIMEOUT_MS", "9ROUTERX_STREAM_STALL_TIMEOUT_MS", "NINEROUTER_STREAM_STALL_TIMEOUT_MS"} {
-		if val := os.Getenv(envVar); val != "" {
-			if ms, err := strconv.Atoi(val); err == nil && ms > 0 {
-				return time.Duration(ms) * time.Millisecond
-			}
-		}
+	if ms, ok := envcompat.GetPositiveInt(
+		"STREAM_STALL_TIMEOUT_MS",
+		"ZROUTERX_STREAM_STALL_TIMEOUT_MS",
+		"NINEROUTER_STREAM_STALL_TIMEOUT_MS",
+	); ok {
+		return time.Duration(ms) * time.Millisecond
 	}
 	return DefaultStallTimeout
 }

@@ -1,8 +1,9 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package thinking
 
 import (
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/providers"
 )
 
 // geminiLevelOutputFloor ports GEMINI_LEVEL_OUTPUT_FLOOR.

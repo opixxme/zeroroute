@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
@@ -6,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"9routerx/proxy/internal/db"
-	_ "9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/db"
+	_ "zrouterx/proxy/internal/providers"
 )
 
 // A Kiro connection can carry BOTH an apiKey and an OAuth accessToken. Which one

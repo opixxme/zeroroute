@@ -1,12 +1,13 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
 	"net/http"
 	"strings"
 
-	"9routerx/proxy/internal/auth"
-	"9routerx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/auth"
+	"zrouterx/proxy/internal/handlerutil"
 )
 
 // Onboarding (N13): the first-run state the tour reads and the dismissal the

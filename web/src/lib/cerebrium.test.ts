@@ -1,4 +1,4 @@
-// 9RouterX — pinned Cerebrium deployment metadata and glyph.
+// ZRouterX — pinned Cerebrium deployment metadata and glyph.
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'

@@ -9,7 +9,7 @@ import (
 	"net/url"
 	"strings"
 
-	"9routerx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/proxy"
 )
 
 const syntxUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -93,7 +93,7 @@ func syntxPrompt(body []byte, modelThinking bool) (string, string, bool) {
 		return "", "", modelThinking
 	}
 	lines := make([]string, 0, len(request.Messages))
-	title := "9RouterX"
+	title := "ZRouterX"
 	for _, message := range request.Messages {
 		text := syntxContent(message.Content)
 		if text == "" {
@@ -104,7 +104,7 @@ func syntxPrompt(body []byte, modelThinking bool) (string, string, bool) {
 			role = "user"
 		}
 		lines = append(lines, "["+strings.ToUpper(role[:1])+role[1:]+"]\n"+text)
-		if role == "user" && title == "9RouterX" {
+		if role == "user" && title == "ZRouterX" {
 			title = text
 			if len(title) > 80 {
 				title = title[:80]

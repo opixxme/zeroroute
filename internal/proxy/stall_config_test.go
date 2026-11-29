@@ -1,43 +1,44 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package proxy
 
 import (
 	"context"
 	"errors"
 	"io"
-	"os"
 	"testing"
 	"time"
 
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/providers"
 )
 
 func TestResolveDefaultStallTimeout(t *testing.T) {
-	// 1. Unset env -> DefaultStallTimeout (6m)
-	os.Unsetenv("STREAM_STALL_TIMEOUT_MS")
-	os.Unsetenv("9ROUTERX_STREAM_STALL_TIMEOUT_MS")
-	if d := ResolveDefaultStallTimeout(); d != DefaultStallTimeout {
-		t.Errorf("ResolveDefaultStallTimeout() with unset env = %v, want %v", d, DefaultStallTimeout)
+	envVars := []string{"STREAM_STALL_TIMEOUT_MS", "ZROUTERX_STREAM_STALL_TIMEOUT_MS", "9ROUTERX_STREAM_STALL_TIMEOUT_MS", "NINEROUTER_STREAM_STALL_TIMEOUT_MS"}
+	tests := []struct {
+		name string
+		env  [4]string
+		want time.Duration
+	}{
+		{"unset", [4]string{}, DefaultStallTimeout},
+		{"generic wins", [4]string{"1000", "2000", "3000", "4000"}, time.Second},
+		{"canonical wins", [4]string{"", "2000", "3000", "4000"}, 2 * time.Second},
+		{"prefork wins", [4]string{"", "", "3000", "4000"}, 3 * time.Second},
+		{"older alias wins", [4]string{"", "", "", "4000"}, 4 * time.Second},
+		{"invalid generic falls through", [4]string{"invalid", "2000", "3000", "4000"}, 2 * time.Second},
+		{"zero canonical falls through", [4]string{"", "0", "3000", "4000"}, 3 * time.Second},
+		{"negative prefork falls through", [4]string{"", "", "-1", "4000"}, 4 * time.Second},
+		{"invalid older alias uses default", [4]string{"", "", "", "invalid"}, DefaultStallTimeout},
+		{"all invalid uses default", [4]string{"invalid", "0", "-1", "invalid"}, DefaultStallTimeout},
 	}
-
-	// 2. STREAM_STALL_TIMEOUT_MS = 15000 -> 15s
-	t.Setenv("STREAM_STALL_TIMEOUT_MS", "15000")
-	if d := ResolveDefaultStallTimeout(); d != 15*time.Second {
-		t.Errorf("ResolveDefaultStallTimeout() = %v, want 15s", d)
-	}
-
-	// 3. 9ROUTERX_STREAM_STALL_TIMEOUT_MS = 20000 -> 20s
-	os.Unsetenv("STREAM_STALL_TIMEOUT_MS")
-	t.Setenv("9ROUTERX_STREAM_STALL_TIMEOUT_MS", "20000")
-	if d := ResolveDefaultStallTimeout(); d != 20*time.Second {
-		t.Errorf("ResolveDefaultStallTimeout() = %v, want 20s", d)
-	}
-
-	// 4. Invalid string fallback -> DefaultStallTimeout
-	t.Setenv("STREAM_STALL_TIMEOUT_MS", "invalid")
-	t.Setenv("9ROUTERX_STREAM_STALL_TIMEOUT_MS", "0")
-	if d := ResolveDefaultStallTimeout(); d != DefaultStallTimeout {
-		t.Errorf("ResolveDefaultStallTimeout() with invalid env = %v, want %v", d, DefaultStallTimeout)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for i, envVar := range envVars {
+				t.Setenv(envVar, tt.env[i])
+			}
+			if got := ResolveDefaultStallTimeout(); got != tt.want {
+				t.Errorf("ResolveDefaultStallTimeout() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
 
@@ -60,6 +61,9 @@ func TestProviderConfigResolveStallTimeout(t *testing.T) {
 }
 
 func TestStallTimeoutEnvEndToEnd(t *testing.T) {
+	for _, envVar := range []string{"STREAM_STALL_TIMEOUT_MS", "ZROUTERX_STREAM_STALL_TIMEOUT_MS", "9ROUTERX_STREAM_STALL_TIMEOUT_MS", "NINEROUTER_STREAM_STALL_TIMEOUT_MS"} {
+		t.Setenv(envVar, "")
+	}
 	t.Setenv("STREAM_STALL_TIMEOUT_MS", "20") // 20ms timeout
 
 	pr, pw := io.Pipe()

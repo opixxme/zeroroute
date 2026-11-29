@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
@@ -8,7 +9,7 @@ import (
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/proxy/executor"
+	"zrouterx/proxy/internal/proxy/executor"
 )
 
 // deepSeekProbeBody builds the users/current envelope the probe reads. The web

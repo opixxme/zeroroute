@@ -1,4 +1,5 @@
 <!-- 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id -->
+<!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { t } from '../../lib/i18n.svelte'
   /**
@@ -197,7 +198,7 @@
     if (!isKnown9RouterEndpoint(effectiveEndpoint, endpointContext)) {
       message = {
         type: 'error',
-        text: `"${effectiveEndpoint}" is not a 9RouterX endpoint. Select the local, tunnel, Tailscale or a saved 9router endpoint before applying to all profiles.`,
+        text: `"${effectiveEndpoint}" is not a ZRouterX endpoint. Select the local, tunnel, Tailscale or a saved 9router endpoint before applying to all profiles.`,
       }
       return
     }
@@ -416,7 +417,7 @@
             type="button"
             onclick={handleApplyAll}
             disabled={applyingAll}
-            title={t('Set the endpoint and API key on every profile that routes through 9RouterX. Each profile keeps its own model.')}
+            title={t('Set the endpoint and API key on every profile that routes through ZRouterX. Each profile keeps its own model.')}
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-surface-2 hover:bg-surface-3 text-text-main border border-border font-semibold text-xs disabled:opacity-50 cursor-pointer"
           >
             <Layers class="w-3.5 h-3.5" />{t('Apply to All Profiles')}</button>

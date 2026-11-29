@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/translator"
 )
 
 func TestMoonshotStrictEffortOnTranslatedClients(t *testing.T) {

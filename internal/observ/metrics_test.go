@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package observ
 
 import (
@@ -129,15 +130,15 @@ func TestRecordRequestLabels(t *testing.T) {
 
 func TestRecordUsage(t *testing.T) {
 	tests := []struct {
-		name          string
-		provider      string
-		model         string
-		prompt        int
-		completion    int
-		costMicros    float64
-		ttftMillis    int64
-		wantTokens    float64
-		wantCost      float64
+		name           string
+		provider       string
+		model          string
+		prompt         int
+		completion     int
+		costMicros     float64
+		ttftMillis     int64
+		wantTokens     float64
+		wantCost       float64
 		wantTTFTSample float64
 	}{
 		{

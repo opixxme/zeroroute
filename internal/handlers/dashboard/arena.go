@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
@@ -12,10 +13,10 @@ import (
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/models"
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/models"
+	"zrouterx/proxy/internal/providers"
 )
 
 // Model arena (N18b): run one prompt against several of the operator's own

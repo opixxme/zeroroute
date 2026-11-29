@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package executor
 
 import (
@@ -13,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/log"
+	"zrouterx/proxy/internal/log"
 )
 
 // Grok Imagine media generation, ported from the generateMedia half of

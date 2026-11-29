@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package proc
 
 import (
@@ -57,7 +58,7 @@ func TestSameExecutable(t *testing.T) {
 	}{
 		{name: "identical paths", a: self, b: self, want: true},
 		{name: "trailing separator resolves to the same file", a: self, b: self + string(os.PathSeparator), want: true},
-		{name: "different binaries", a: self, b: "/some/other/9routerx", want: false},
+		{name: "different binaries", a: self, b: "/some/other/zrouterx", want: false},
 		{name: "an empty path never matches", a: "", b: self, want: false},
 		{name: "two empty paths never match", a: "", b: "", want: false},
 	}
@@ -75,7 +76,7 @@ func TestSameExecutable(t *testing.T) {
 // that as "unverified" rather than trusting a recycled PID.
 func TestExecutable_DeadProcessHasNoPath(t *testing.T) {
 	child := exec.Command(os.Args[0], "-test.run=TestProcSleepHelper")
-	child.Env = append(os.Environ(), "9ROUTERX_PROC_HELPER=1")
+	child.Env = append(os.Environ(), "ZROUTERX_PROC_HELPER=1")
 	if err := child.Start(); err != nil {
 		t.Fatalf("start helper: %v", err)
 	}

@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package service
 
 import (
@@ -9,29 +10,25 @@ import (
 	"slices"
 	"strings"
 
-	"9routerx/proxy/internal/constants"
+	"zrouterx/proxy/internal/constants"
 )
 
 // cronMarker tags the @reboot line this package owns, so install stays
 // idempotent and uninstall never touches the user's own crontab entries.
-const cronMarker = "# 9routerx-autostart"
+const cronMarker = "# zrouterx-autostart"
 
-// legacyCronMarker is the tag releases before the 9RouterX rename wrote. A
-// self-updated install carries crontab and autostart entries tagged with it,
-// so every ownership check has to match both: matching only the new marker
-// would report such an install as "not installed" and leave its @reboot line
-// firing after an uninstall.
-// legacyCronMarker is the ownership tag the PRE-rename binary wrote into
-// crontabs. It must stay spelled exactly as the old binary spelled it —
-// "9router" + "-go-autostart" — because its job is to find and remove lines
-// that install wrote; a marker renamed along with the product would orphan
-// them. ownedCronLine matches both tags.
-const legacyCronMarker = "# 9router" + "-go-autostart"
+// Historical ownership tags must retain their original spelling so upgrades
+// replace old @reboot lines and uninstall can still remove them.
+const (
+	legacy9RouterXCronMarker = "# 9routerx-autostart"
+	legacyCronMarker         = "# 9router" + "-go-autostart"
+)
 
-// ownedCronLine reports whether a crontab line was written by this package,
-// under either the current or the pre-rename ownership tag.
+// ownedCronLine recognizes the current and both historical ownership tags.
 func ownedCronLine(line string) bool {
-	return strings.Contains(line, cronMarker) || strings.Contains(line, legacyCronMarker)
+	return strings.Contains(line, cronMarker) ||
+		strings.Contains(line, legacy9RouterXCronMarker) ||
+		strings.Contains(line, legacyCronMarker)
 }
 
 // renderCronLine renders the @reboot entry: cron has no supervisor, so it
@@ -47,8 +44,8 @@ func renderCronLine(exe string, args []string) string {
 func renderAutostartDesktop(exe string, args []string) string {
 	return "[Desktop Entry]\n" +
 		"Type=Application\n" +
-		"Name=9routerx gateway\n" +
-		"Comment=9RouterX AI API proxy gateway\n" +
+		"Name=zrouterx gateway\n" +
+		"Comment=ZRouterX AI API proxy gateway\n" +
 		"Exec=" + commandLine(exe, append(slices.Clone(args), "start")) + "\n" +
 		"Terminal=false\n" +
 		"X-GNOME-Autostart-enabled=true\n" +
@@ -60,10 +57,15 @@ func autostartDesktopPath() string {
 	if err != nil {
 		return ""
 	}
+	// Keep the filename stable: changing it would leave the old login launcher
+	// enabled alongside the new one even after the crontab line is replaced.
 	return filepath.Join(home, ".config", "autostart", "9routerx.desktop")
 }
 
 func installCron(exe string, args []string) (Info, error) {
+	if err := checkDesktopInstall(); err != nil {
+		return Info{}, err
+	}
 	if err := addCronEntry(renderCronLine(exe, args)); err != nil {
 		return Info{}, err
 	}
@@ -74,6 +76,28 @@ func installCron(exe string, args []string) (Info, error) {
 		}
 	}
 	return Info{Backend: BackendCron, Path: "crontab (@reboot)", Exec: commandLine(exe, args), Enabled: true}, nil
+}
+
+// checkDesktopInstall refuses to overwrite an unowned launcher or add one
+// beside a historical filename. No entries are deleted or migrated implicitly.
+func checkDesktopInstall() error {
+	stable := autostartDesktopPath()
+	for _, path := range ownedDesktopPaths() {
+		if path == "" {
+			continue
+		}
+		data, err := os.ReadFile(path)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("service.Install: inspect desktop entry %s: %w", path, err)
+		}
+		if path != stable || !ownedCronLine(string(data)) {
+			return fmt.Errorf("service.Install: desktop entry already exists at %s; inspect and remove it before installing autostart", path)
+		}
+	}
+	return nil
 }
 
 func uninstallCron() (Info, bool) {
@@ -89,9 +113,8 @@ func uninstallCron() (Info, bool) {
 // this package wrote it, and it reports removal as the source of truth — the
 // rule the launchd and OpenRC backends already follow. A file that survived
 // (locked, permission denied) still fires at the next graphical login, so
-// reporting it as removed told the user something untrue. The pre-rename
-// 9routerx.desktop is removed too, so an uninstall does not leave a second
-// entry firing behind the renamed one.
+// reporting it as removed told the user something untrue. Historical and
+// draft-rebrand filenames are checked too, but only a marked file is owned.
 func removeOwnedDesktopEntry() bool {
 	removed := false
 	for _, path := range ownedDesktopPaths() {
@@ -102,7 +125,7 @@ func removeOwnedDesktopEntry() bool {
 			continue
 		}
 		data, err := os.ReadFile(path)
-		if err != nil || (!strings.Contains(string(data), cronMarker) && !strings.Contains(string(data), legacyCronMarker)) {
+		if err != nil || !ownedCronLine(string(data)) {
 			// Not written by this package, or unreadable: leave the user's own
 			// autostart entry alone.
 			continue
@@ -115,25 +138,31 @@ func removeOwnedDesktopEntry() bool {
 }
 
 // ownedDesktopPaths lists the autostart .desktop files this package may have
-// written: the current name first, then the pre-rename one.
+// written: the stable 9RouterX name, the draft rebrand, and the Go port name.
 func ownedDesktopPaths() []string {
 	paths := []string{autostartDesktopPath()}
 	if home, err := userHomeDir(); err == nil {
-		paths = append(paths, filepath.Join(home, ".config", "autostart", "9routerx.desktop"))
+		paths = append(paths,
+			filepath.Join(home, ".config", "autostart", "zrouterx.desktop"),
+			filepath.Join(home, ".config", "autostart", "9router-go.desktop"),
+		)
 	}
 	return paths
 }
 
 func statusCron() (Info, bool) {
-	if !cronEntryPresent() {
-		if path := autostartDesktopPath(); path != "" {
-			if _, err := os.Stat(path); err == nil {
-				return Info{Backend: BackendCron, Path: path, Enabled: true}, true
-			}
-		}
-		return Info{}, false
+	if cronEntryPresent() {
+		return Info{Backend: BackendCron, Path: "crontab (@reboot)", Enabled: true}, true
 	}
-	return Info{Backend: BackendCron, Path: "crontab (@reboot)", Enabled: true}, true
+	for _, path := range ownedDesktopPaths() {
+		if path == "" {
+			continue
+		}
+		if data, err := os.ReadFile(path); err == nil && ownedCronLine(string(data)) {
+			return Info{Backend: BackendCron, Path: path, Enabled: true}, true
+		}
+	}
+	return Info{}, false
 }
 
 // readCrontab and writeCrontab shell out to the real crontab(1). They are vars
@@ -168,16 +197,11 @@ func cronEntryPresent() bool {
 
 func addCronEntry(line string) error {
 	existing := readCrontab()
-	if _, already := mergeCronEntry(existing, line); already {
-		return nil
-	}
-	// A pre-rename entry is still on file at this point (its ownership tag no
-	// longer matches the line being installed). Strip the lines this package
-	// owns — under either tag — before appending, so an install migrates the
-	// old entry instead of adding a second @reboot that fights it for the port.
+	// Strip all owned tags before appending, even if the new line is already
+	// present: a mixed old/new crontab must not retain a competing launcher.
 	stripped, _ := stripCronEntries(existing)
-	merged, already := mergeCronEntry(stripped, line)
-	if already {
+	merged, _ := mergeCronEntry(stripped, line)
+	if merged == existing {
 		return nil
 	}
 	return writeCrontab(merged)
@@ -216,7 +240,7 @@ func removeCronEntry() bool {
 // stripCronEntries removes every line this package owns from the crontab
 // content, preserving the user's own entries byte for byte. Lines tagged with
 // the pre-rename marker count as owned, so an uninstall reaches installs that
-// predate the 9RouterX rename.
+// predate the ZRouterX rename.
 func stripCronEntries(existing string) (string, bool) {
 	kept := []string{}
 	removed := false

@@ -1,8 +1,8 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
-	json "9routerx/proxy/internal/fastjson"
 	"bytes"
 	"context"
 	"errors"
@@ -11,15 +11,16 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	json "zrouterx/proxy/internal/fastjson"
 
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/middleware"
-	"9routerx/proxy/internal/providers"
-	internalproxy "9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/proxy/executor"
-	"9routerx/proxy/internal/thinking"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/middleware"
+	"zrouterx/proxy/internal/providers"
+	internalproxy "zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/proxy/executor"
+	"zrouterx/proxy/internal/thinking"
+	"zrouterx/proxy/internal/translator"
 )
 
 // responsesEndpoint labels the client-facing endpoint in usage logs.

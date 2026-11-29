@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package tray
 
 import (
@@ -7,9 +8,9 @@ import (
 	"strconv"
 	"time"
 
-	"9routerx/proxy/internal/config"
-	"9routerx/proxy/internal/daemon"
-	"9routerx/proxy/internal/service"
+	"zrouterx/proxy/internal/config"
+	"zrouterx/proxy/internal/daemon"
+	"zrouterx/proxy/internal/service"
 )
 
 // Gather reads the facts the state machine needs. One function so the tray

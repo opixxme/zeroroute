@@ -1,6 +1,7 @@
 //go:build windows
 
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package proc
 
 import (
@@ -26,7 +27,7 @@ var ErrStopUnsupported = errors.New("proc: graceful stop unsupported on this pla
 // The exit code is checked because a process this package spawned and released
 // without waiting on keeps its PID as a zombie and still reports STILL_ACTIVE
 // until the handle is reused — reporting that as alive would make
-// `9routerx stop` wait on a process that is already gone.
+// `zrouterx stop` wait on a process that is already gone.
 func pidAlive(pid int) bool {
 	if pid <= 0 {
 		return false

@@ -1,10 +1,11 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
-	json "9routerx/proxy/internal/fastjson"
-	"9routerx/proxy/internal/thinking"
 	"context"
+	json "zrouterx/proxy/internal/fastjson"
+	"zrouterx/proxy/internal/thinking"
 )
 
 // ApplyCodexFastMode enforces the 5-level precedence hierarchy for Codex Fast Mode,

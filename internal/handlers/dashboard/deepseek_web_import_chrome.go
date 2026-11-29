@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
@@ -8,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/browsercookies"
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/log"
+	"zrouterx/proxy/internal/browsercookies"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/log"
 )
 
 // The import of a DeepSeek Web credential from a browser that is already

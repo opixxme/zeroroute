@@ -1,6 +1,7 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package integration holds the feature-level integration suite for
-// 9routerx.
+// zrouterx.
 //
 // The tests here boot the real HTTP stack — the same chi router, middleware
 // chain, handlers, SQLite schema and provider dispatch that the binary serves

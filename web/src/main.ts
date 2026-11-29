@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // The Material Symbols font is declared in `src/index.css` and shipped from
 // `src/assets`, not imported here. The npm package's stylesheet points at its
 // own 3.9 MB variable font with every axis live; the vendored copy is the

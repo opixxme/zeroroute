@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
@@ -13,8 +14,8 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"9routerx/proxy/internal/auth"
-	"9routerx/proxy/internal/db"
+	"zrouterx/proxy/internal/auth"
+	"zrouterx/proxy/internal/db"
 )
 
 // setupSettingsTestDB extends the shared dashboard schema with the tables the

@@ -1,6 +1,7 @@
 # 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+# ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 name: Bug report
-description: Something in 9RouterX behaves incorrectly — routing, proxying, dashboard, or build
+description: Something in ZRouterX behaves incorrectly — routing, proxying, dashboard, or build
 title: "bug: "
 labels: ["bug"]
 body:
@@ -9,8 +10,8 @@ body:
       value: |
         Thanks for filing a bug. The short version: **what did you expect, and what happened instead?**
 
-        Before you open: search the [open issues](https://github.com/yanstd888/9routerx/issues?q=is%3Aissue%20state%3Aopen)
-        and the [`CHANGELOG.md`](https://github.com/yanstd888/9routerx/blob/main/CHANGELOG.md) — fixed bugs are often already listed there.
+        Before you open: search the [open issues](https://github.com/zaiyin/zrouterx/issues?q=is%3Aissue%20state%3Aopen)
+        and the [`CHANGELOG.md`](https://github.com/zaiyin/zrouterx/blob/main/CHANGELOG.md) — fixed bugs are often already listed there.
 
   - type: textarea
     id: summary
@@ -55,7 +56,7 @@ body:
     attributes:
       label: Logs
       description: |
-        Output of `9routerx logs` around the failure, or the **Translator → Console Logs** tab in the dashboard.
+        Output of `zrouterx logs` around the failure, or the **Translator → Console Logs** tab in the dashboard.
         Redact API keys, OAuth tokens, and cookies.
       render: shell
     validations:
@@ -65,7 +66,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Output of `9routerx version`, or the release tag.
+      description: Output of `zrouterx version`, or the release tag.
       placeholder: v1.9.9
     validations:
       required: true

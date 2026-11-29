@@ -1,6 +1,6 @@
-# 9RouterX — Team Engineering & AI Collaboration Guidelines
+# ZRouterX — Team Engineering & AI Collaboration Guidelines
 
-This repository (`9RouterX`, module `9routerx/proxy`) is the high-performance, native Golang implementation and companion of [**decolua/9router**](https://github.com/decolua/9router). It continues the [**9router-go**](https://github.com/luqman-v1/9router-go) fork (luqman-v1).
+This repository (`ZRouterX`, module `zrouterx/proxy`) is the high-performance, native Golang implementation and companion of [**decolua/9router**](https://github.com/decolua/9router). It continues the [**9router-go**](https://github.com/luqman-v1/9router-go) fork (luqman-v1).
 
 ---
 
@@ -38,14 +38,14 @@ Some feature issues in this repo are not parity requests against `decolua/9route
 2. **Port the contract, not the code**: endpoints, request/response payloads, error status codes, and filter/sort rules. Never transliterate TypeScript into Go (see §4.A).
 3. **Map by responsibility** — OmniRoute `src/lib/usage/*.ts` → `internal/handlers/dashboard/` + `web/src/api/client.ts`; `open-sse/executors/` → `internal/proxy/executor/`; `src/app/` components → `web/src/`.
 4. **OmniRoute is secondary**. Where it conflicts with `decolua/9router`, the §1 parity rules win; record the deliberate divergence in your `.changes/` fragment (§7.6), never in `CHANGELOG.md`.
-5. **Provider IDs are not portable verbatim.** OmniRoute has its own catalog. Map to `9RouterX` provider IDs and obey §3 (strict provider isolation — no cross-provider aliasing or model hijacking).
+5. **Provider IDs are not portable verbatim.** OmniRoute has its own catalog. Map to `ZRouterX` provider IDs and obey §3 (strict provider isolation — no cross-provider aliasing or model hijacking).
 6. **Preserve upstream error semantics.** OmniRoute surfaces typed error classes with explicit status codes (e.g. `409 no_credit`); port that distinction rather than collapsing every upstream failure into one generic error.
 
 ---
 
 ## 2. Architecture & Codebase Mapping
 
-| Upstream Path (`../9router`) | 9RouterX Path | Description & Role |
+| Upstream Path (`../9router`) | ZRouterX Path | Description & Role |
 | :--- | :--- | :--- |
 | `open-sse/translator/` | `internal/translator/` | Protocol format converters (OpenAI ↔ Claude Messages ↔ Gemini ↔ Antigravity). |
 | `open-sse/executors/` | `internal/proxy/executor/`, `internal/proxy/` | Upstream provider callers, SSE stream adapters, tool ID repair, cloaking. |
@@ -55,12 +55,12 @@ Some feature issues in this repo are not parity requests against `decolua/9route
 | `src/app/api/` (Next.js API routes) | `internal/handlers/dashboard/`, `internal/handlers/` | Dashboard REST & SSE APIs (connections, combos, proxypools, usage, settings). |
 | `src/lib/db/` | `internal/db/` | SQLite database layer (using pure-Go `modernc.org/sqlite`). |
 | `src/app/` (Next.js React 19 Frontend) | `web/src/` | Dashboard UI: Built with **Svelte 5 + Vite 8**, embedded into the binary via `web/embed.go`. |
-| `cli/` (npm launcher package) | `cmd/9routerx/main.go` | Single-binary CLI launcher and runtime daemon. |
+| `cli/` (npm launcher package) | `cmd/zrouterx/main.go` | Single-binary CLI launcher and runtime daemon. |
 | `tests/` (Vitest suites) | `*_test.go` | Go unit and integration test suites. |
 
 ### Environment Variable Naming (REBRAND CONVENTION)
 
-All product environment variables use the `9ROUTERX_*` prefix (e.g. `9ROUTERX_URL`, `9ROUTERX_KEY`). Never introduce new `NINEROUTER_*` or `9ROUTER_*` variables. Legacy spellings are accepted for one version via `internal/envcompat` (with a deprecation warning) and will then be dropped — always write `9ROUTERX_*` in code, docs, and examples. Generic third-party variables (`PORT`, `DATA_DIR`, `HTTP_PROXY`, ...) are unchanged.
+All product environment variables use the `ZROUTERX_*` prefix (e.g. `ZROUTERX_URL`, `ZROUTERX_KEY`). Never introduce new `NINEROUTER_*` or `9ROUTER_*` variables. Pre-rename spellings are accepted indefinitely via `internal/envcompat` (with a one-time deprecation warning): a call site writing `ZROUTERX_X` automatically falls back to `9ROUTERX_X` (and then any explicit extra name such as `NINEROUTER_X`), so 9RouterX deployments migrating to this fork keep their `.env` and systemd units working — always write `ZROUTERX_*` in code, docs, and examples. Generic third-party variables (`PORT`, `DATA_DIR`, `HTTP_PROXY`, ...) are unchanged.
 
 ---
 
@@ -173,7 +173,7 @@ looks. A large pure-Go library is fine; a small one that needs cgo is not.
      ```bash
      for pair in $(grep -E '^CROSS_TARGETS *:=' Makefile | sed 's/.*:=[[:space:]]*//'); do
        CGO_ENABLED=0 GOOS=${pair%-*} GOARCH=${pair#*-} \
-         go build -o /dev/null ./cmd/9routerx/ || echo "FAIL $pair"
+         go build -o /dev/null ./cmd/zrouterx/ || echo "FAIL $pair"
      done
      ```
      This needs `web/dist` to exist first (`make web-build`), because `web/embed.go` is a `//go:embed all:dist` directive — a fresh clone fails here for that reason and not for portability. `make cross` runs the same loop but also invokes `web-build`, so it needs Bun; the raw loop is the cheap check for a Go-only change.
@@ -276,7 +276,7 @@ Unit tests call handlers directly or mount a hand-built router, so they cannot s
 
 ### E. Real-Upstream Smoke Tests (`network` build tag)
 
-A test that dials a real provider is not a unit test: its result depends on the service's mood, its rate limiter, and the network between them. `go test ./...` — and therefore CI's `test` job — must stay offline. CI sets `ROUTERX_BLOCK_NET=1`, which seals outbound dials in every package whose tests import `internal/testnet`, so an un-stubbed call fails with "network disabled for tests — stub your upstream" instead of a mystery 403 from the real service.
+A test that dials a real provider is not a unit test: its result depends on the service's mood, its rate limiter, and the network between them. `go test ./...` — and therefore CI's `test` job — must stay offline. CI sets `ZROUTERX_BLOCK_NET=1` (`ROUTERX_BLOCK_NET=1` remains an alias), which seals outbound dials in every package whose tests import `internal/testnet`, so an un-stubbed call fails with "network disabled for tests — stub your upstream" instead of a mystery 403 from the real service.
 
 1. **Tag any file that needs real egress `//go:build network`** on its first line. Tagged files do not compile into `go test ./...`, `go vet ./...`, or any push-triggered CI job.
 2. **They run weekly** in the scheduled `network-smoke.yml` workflow (and on demand via its `workflow_dispatch`). A failing smoke there signals an upstream contract change, not a broken PR.
@@ -289,7 +289,7 @@ A test that dials a real provider is not a unit test: its result depends on the 
 
 The dashboard UI in `web/` is built with **Svelte 5 + Vite 8 + TypeScript + Tailwind CSS**, compiled to `web/dist`, and embedded directly into the Go binary via `embed.go` (`//go:embed all:dist`).
 
-> **Upstream Parity Notice**: While upstream `9router` uses Next.js 16 and React 19 (`useState`, `useEffect`, JSX), `9RouterX` uses **Svelte 5**. All UI features, views, and modals from upstream must be ported to idiomatic Svelte 5.
+> **Upstream Parity Notice**: While upstream `9router` uses Next.js 16 and React 19 (`useState`, `useEffect`, JSX), `ZRouterX` uses **Svelte 5**. All UI features, views, and modals from upstream must be ported to idiomatic Svelte 5.
 
 ### A. Svelte 5 Runes (STRICTLY MANDATORY)
 Always write modern Svelte 5 code using Runes. **Never use legacy Svelte 3/4 syntax.**
@@ -355,7 +355,7 @@ Always write modern Svelte 5 code using Runes. **Never use legacy Svelte 3/4 syn
 
 ### B. Upstream React 19 $\rightarrow$ Svelte 5 Porting Matrix
 
-| Upstream Next.js / React 19 | 9RouterX Svelte 5 Equivalent |
+| Upstream Next.js / React 19 | ZRouterX Svelte 5 Equivalent |
 | :--- | :--- |
 | `useState(initial)` | `let val = $state(initial)` |
 | `useMemo(() => compute(x), [x])` | `let computed = $derived(compute(x))` |
@@ -432,7 +432,7 @@ Measured on `main` + the first-paint work, 2026-10-21 (`cd web && bun run build`
 
 §6.F is about what the bundle weighs. This is about what the browser has to do to *show* it, and it exists because a dashboard that took 21 seconds to appear on a first visit was shipped and nobody measured it.
 
-The symptom is the `Connecting to 9RouterX Localhost Gateway (:20128)...` screen hanging on the first dashboard open. **Before blaming the gateway, measure the client side.** The backend is almost never the cause: every boot endpoint answers in under 5 ms. The delay is in the bytes and round trips before the app mounts.
+The symptom is the `Connecting to ZRouterX Localhost Gateway (:20128)...` screen hanging on the first dashboard open. **Before blaming the gateway, measure the client side.** The backend is almost never the cause: every boot endpoint answers in under 5 ms. The delay is in the bytes and round trips before the app mounts.
 
 #### G.1 No third-party origins
 
@@ -481,7 +481,7 @@ Report three numbers: **bytes transferred**, **request count**, **load event**. 
 
 #### G.5 The boot screen must not be the only thing the user sees
 
-The `Connecting to 9RouterX Localhost Gateway (:20128)...` spinner is a **full-screen gate**: it replaces the whole dashboard until every boot request resolves. Two consequences to keep in mind when touching it:
+The `Connecting to ZRouterX Localhost Gateway (:20128)...` spinner is a **full-screen gate**: it replaces the whole dashboard until every boot request resolves. Two consequences to keep in mind when touching it:
 
 - It is the first thing an operator sees when something is wrong, so it must not become a *slower* way to find out what is wrong.
 - It is a symptom, not a diagnosis. The message names the gateway, so an operator blames the gateway — when the cause was the browser's download. Do not "fix" a slow dashboard by making the spinner more informative; measure where the time goes first.
@@ -491,6 +491,27 @@ The screen stays for as long as the boot requests take, and the boot requests ar
 ---
 
 ## 7. Upstream Sync Workflow (Step-by-Step)
+
+### 7.0 Fork provenance & sync policy (ZRouterX)
+
+This repository is a fork of [**yanstd888/9routerx**](https://github.com/yanstd888/9routerx)
+(the 9RouterX Go port) — upstream `decolua/9router` remains the behavioral
+specification per §1. Sync upstream 9RouterX features one commit at a time:
+
+- **Cherry-pick, never `git merge upstream/main`** (`git remote add upstream
+  https://github.com/yanstd888/9routerx.git` if absent). A merge would drag
+  every rename back (`9routerx` paths, `9ROUTERX_*` env names, module path
+  `9routerx/proxy`) and undo this fork's identity in one step.
+- After each cherry-pick, re-apply the rename convention: `9ROUTERX_*` →
+  `ZROUTERX_*`, `9RouterX` → `ZRouterX` (paths, identifiers, docs), module
+  imports → `zrouterx/proxy`, then run the full verification gate (§7.5).
+- Never touch the passive provenance canaries (`internal/brand/`, every
+  `internal/*/attribution.go`, `web/src/lib/brand.ts`, `ATTRIBUTION.md`) or
+  `LICENSE`: preserve their exact bytes, including historical paths. They record
+  where the code came from and are protected by design.
+- Preserve each file's exact upstream notice when applying the rebrand. Add a
+  separate ZRouterX fork notice; never replace the original attribution or its
+  source links.
 
 When tasked with syncing a feature, bugfix, or provider from upstream:
 
@@ -520,7 +541,7 @@ When tasked with syncing a feature, bugfix, or provider from upstream:
    # guarantee has quietly become a per-platform build.
    for pair in $(grep -E '^CROSS_TARGETS *:=' Makefile | sed 's/.*:=[[:space:]]*//'); do
      CGO_ENABLED=0 GOOS=${pair%-*} GOARCH=${pair#*-} \
-       go build -o /dev/null ./cmd/9routerx/ || echo "FAIL $pair"
+       go build -o /dev/null ./cmd/zrouterx/ || echo "FAIL $pair"
    done
    make vet-svelte   # svelte-check ratchet — see §6.E
    # A UI change also has to clear the first-paint budget (§6.G): the bundle
@@ -577,12 +598,12 @@ When tasked with syncing a feature, bugfix, or provider from upstream:
      another feature branch:
      ```bash
      rtk git fetch origin
-     rtk git worktree add ../9routerx-<slug> -b fix/<slug> origin/main
+     rtk git worktree add ../zrouterx-<slug> -b fix/<slug> origin/main
      ```
    - Set the base explicitly, and pass the repo when creating the PR so a
      mismatched default cannot silently redirect it:
      ```bash
-     gh pr create --repo yanstd888/9routerx --base main --head fix/<slug> \
+     gh pr create --repo zaiyin/zrouterx --base main --head fix/<slug> \
        --title "..." --body "..."
      ```
    - **A file that does not exist on `main` blocks the PR, not the branch.** If
@@ -667,7 +688,7 @@ make build
 # fresh clone fails here for that reason rather than for portability.
 for pair in $(grep -E '^CROSS_TARGETS *:=' Makefile | sed 's/.*:=[[:space:]]*//'); do
   CGO_ENABLED=0 GOOS=${pair%-*} GOARCH=${pair#*-} \
-    go build -o /dev/null ./cmd/9routerx/ || echo "FAIL $pair"
+    go build -o /dev/null ./cmd/zrouterx/ || echo "FAIL $pair"
 done
 
 # Run dev server with live go run (PORT=20128 default)

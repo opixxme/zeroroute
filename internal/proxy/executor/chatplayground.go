@@ -1,4 +1,4 @@
-// 9RouterX — native executor for ChatPlayground's Clerk-authenticated chat API.
+// ZRouterX — native executor for ChatPlayground's Clerk-authenticated chat API.
 // OmniRoute 632d84f5: open-sse/executors/chatplayground.ts and
 // open-sse/services/chatplaygroundAuth.ts.
 package executor
@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/translator"
 )
 
 const (

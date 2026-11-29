@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
@@ -10,8 +11,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"9routerx/proxy/internal/combopresets"
-	"9routerx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/combopresets"
+	"zrouterx/proxy/internal/handlerutil"
 )
 
 // Combo presets (port of upstream src/app/api/combos/presets/route.js).

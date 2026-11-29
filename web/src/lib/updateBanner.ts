@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 /**
  * Update banner helpers: per-OS asset naming, the skip list, and the one
  * place that decides whether a release URL may be linked.
@@ -9,20 +10,20 @@
  */
 
 /** The npm package the banner instructs users to install (Bagian B publishes it). */
-export const NPM_PACKAGE_CMD = 'npm i -g 9routerx@latest'
+export const NPM_PACKAGE_CMD = 'npm i -g zrouterx@latest'
 
 /** localStorage key holding the JSON array of skipped version strings. */
-export const SKIP_STORAGE_KEY = '9routerx.update.skipped'
+export const SKIP_STORAGE_KEY = 'zrouterx.update.skipped'
 
 /**
  * Asset naming convention per OS/arch — the constant map Bagian B names its
- * release assets after. `9routerx_{os}_{arch}` plus the platform suffix:
- * `.exe` on Windows, nothing on the tarballs.
+ * release assets after. `zrouterx-{os}-{arch}` plus `.exe` on Windows;
+ * every asset is a raw executable, not an archive.
  */
 export const ASSET_BY_OS: Record<string, string> = {
-  windows: '9routerx_windows_amd64.exe',
-  macos: '9routerx_darwin_arm64.tar.gz',
-  linux: '9routerx_linux_amd64.tar.gz'
+  windows: 'zrouterx-windows-amd64.exe',
+  macos: 'zrouterx-darwin-arm64',
+  linux: 'zrouterx-linux-amd64'
 }
 
 /**
@@ -32,8 +33,8 @@ export const ASSET_BY_OS: Record<string, string> = {
  *  - "Mac OS X"/"Macintosh" → macos (Apple Silicon is the published default;
  *    Intel macs read the release page — the UA cannot tell them apart)
  *  - anything else (Linux/Android/X11) → linux
- * An empty or unknown UA still answers linux, the tarball that runs
- * everywhere — a banner that cannot detect the OS must not render nothing.
+ * An empty or unknown UA defaults to the Linux amd64 binary; operators on
+ * other platforms must choose the matching asset from the release page.
  */
 export function assetForUserAgent(userAgent: string): string {
   const ua = (userAgent || '').toLowerCase()
@@ -55,7 +56,8 @@ export function releaseUrlTrust(url: string | undefined | null): 'trusted' | 'un
   try {
     const parsed = new URL(url)
     if (parsed.protocol !== 'https:') return 'untrusted'
-    if (!parsed.pathname.toLowerCase().startsWith('/yanstd888/9routerx')) return 'untrusted'
+    const path = parsed.pathname.toLowerCase()
+    if (path !== '/zaiyin/zrouterx' && !path.startsWith('/zaiyin/zrouterx/')) return 'untrusted'
     return TRUSTED_RELEASE_HOSTS.has(parsed.hostname.toLowerCase()) ? 'trusted' : 'untrusted'
   } catch {
     return 'untrusted'

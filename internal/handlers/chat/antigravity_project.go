@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
@@ -12,10 +13,10 @@ import (
 	"sync"
 	"time"
 
-	json "9routerx/proxy/internal/fastjson"
-	"9routerx/proxy/internal/handlers/shared"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/providers"
+	json "zrouterx/proxy/internal/fastjson"
+	"zrouterx/proxy/internal/handlers/shared"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/providers"
 )
 
 // vars (not consts) so tests can point them at a local server.

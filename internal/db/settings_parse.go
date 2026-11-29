@@ -1,9 +1,10 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package db
 
 import (
-	"9routerx/proxy/internal/handlerutil"
 	json "encoding/json/v2"
+	"zrouterx/proxy/internal/handlerutil"
 )
 
 // parseSettings parses the settings row. The bool is false when the blob is

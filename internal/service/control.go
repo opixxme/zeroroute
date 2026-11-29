@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package service
 
 import (
@@ -10,7 +11,7 @@ import (
 
 // ErrNoSupervisor reports that the installed backend has no runtime
 // supervisor: cron only wakes the gateway at boot, so process control falls
-// back to the pid-file daemon (`9routerx start|stop|restart`).
+// back to the pid-file daemon (`zrouterx start|stop|restart`).
 var ErrNoSupervisor = errors.New("service: autostart backend has no supervisor, manage the process directly")
 
 // controlTimeout bounds how long start/stop/restart wait for the supervised
@@ -87,7 +88,7 @@ func controlSystemd(op string) error {
 
 // logHint points at the user journal, the only scope this package manages.
 func logHint() string {
-	return "journalctl --user -u 9routerx.service"
+	return "journalctl --user -u " + unitName
 }
 
 // waitSystemdInactive polls until the unit leaves the active state.

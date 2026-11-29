@@ -1,4 +1,5 @@
 <!-- 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id -->
+<!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { t } from '../../lib/i18n.svelte'
   // Share a provider as one link. The codec is web/src/lib/providerShare.ts; the
@@ -269,14 +270,14 @@
     setTimeout(() => (copied = false), 1500)
   }
 
-  /** Downloads the current links as a `.9routerx.json` file. */
+  /** Downloads the current links as a `.zrouterx.json` file. */
   function downloadFile() {
     if (!fileBody) return
     const blob = new Blob([fileBody], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = '9routerx-providers.json'
+    a.download = 'zrouterx-providers.json'
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -285,7 +286,7 @@
    * Renders a QR code for the scheme token, lazily and without a dependency.
    *
    * The QR encoder is imported on first use: it is a few kilobytes of pure
-   * logic, and a modal that is never switched to the 9routerx:// form should not
+   * logic, and a modal that is never switched to the zrouterx:// form should not
    * pay for it. Cached per token, so re-rendering the same token is free.
    */
   const qrCache = new Map<string, string>()
@@ -318,7 +319,7 @@
   {#snippet children()}
     <div class="flex flex-col gap-4">
       <p class="text-sm text-text-muted">
-        Build a link that adds {providerName || providerId} on another 9RouterX instance.
+        Build a link that adds {providerName || providerId} on another ZRouterX instance.
       </p>
 
       <!-- Scope -->
@@ -523,7 +524,7 @@
       <div class="flex flex-col gap-1.5">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-sm font-medium text-text-main">{t('Share as')}</span>
-          {#each [{ v: 'url', l: 'URL' }, { v: 'scheme', l: '9routerx://' }, { v: 'file', l: '.9routerx.json' }] as opt (opt.v)}
+          {#each [{ v: 'url', l: 'URL' }, { v: 'scheme', l: 'zrouterx://' }, { v: 'file', l: '.zrouterx.json' }] as opt (opt.v)}
             <button
               type="button"
               onclick={() => (outputFormat = opt.v as typeof outputFormat)}
@@ -572,7 +573,7 @@
         {#if shownOutputTier === 'refuse' && outputFormat === 'url'}
           <p class="rounded-lg border border-error/40 bg-error/10 p-3 text-xs text-text-main">
             This URL would be {shownOutput.length} characters, which no client can carry reliably. Use the
-            <strong>{t('9routerx://')}</strong> {t('token or download a')} <strong>{t('.9routerx.json')}</strong>{t('file instead.')}</p>
+            <strong>{t('zrouterx://')}</strong> {t('token or download a')} <strong>{t('.zrouterx.json')}</strong>{t('file instead.')}</p>
         {/if}
       </div>
     </div>

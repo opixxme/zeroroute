@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
@@ -7,9 +8,9 @@ import (
 	"net/http"
 	"strings"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/keikey"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/keikey"
 )
 
 // HandleUpdateApiKey handles PUT /api/keys/{id}.
@@ -47,11 +48,11 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 	defer r.Body.Close()
 
 	var req struct {
-		RateLimitRPM         *int    `json:"rateLimitRpm"`
-		RateLimitTPM         *int    `json:"rateLimitTpm"`
-		RateLimitConcurrency *int    `json:"rateLimitConcurrency"`
-		TokenQuota           *int    `json:"tokenQuota"`
-		QueueTimeoutMs       *int    `json:"queueTimeoutMs"`
+		RateLimitRPM         *int `json:"rateLimitRpm"`
+		RateLimitTPM         *int `json:"rateLimitTpm"`
+		RateLimitConcurrency *int `json:"rateLimitConcurrency"`
+		TokenQuota           *int `json:"tokenQuota"`
+		QueueTimeoutMs       *int `json:"queueTimeoutMs"`
 		// F-2 per-period budget. Pointers so an omitted field leaves the
 		// stored value alone; an explicit 0 / "" is a deliberate "disable this
 		// axis", which is what the dashboard sends when the operator blanks
@@ -61,8 +62,8 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 		BudgetPeriod *string `json:"budgetPeriod"`
 		AlertPct     *int    `json:"alertPct"`
 		HardCutoff   *bool   `json:"hardCutoff"`
-		ExpiresAt            *string `json:"expiresAt"`
-		Metadata             *string `json:"metadata"`
+		ExpiresAt    *string `json:"expiresAt"`
+		Metadata     *string `json:"metadata"`
 		// F-3: the reusable policy template this key inherits from. Pointer so
 		// an omitted field leaves the assignment alone; an empty string is a
 		// deliberate "detach from the plan".

@@ -1,10 +1,8 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
-	json "9routerx/proxy/internal/fastjson"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/proxy/executor"
 	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
@@ -14,6 +12,9 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	json "zrouterx/proxy/internal/fastjson"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/proxy/executor"
 )
 
 // Claude OAuth cloaking — ports the Next.js dashboard's

@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/providers"
 )
 
 type gheCatalogEntry struct {

@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"9routerx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/proxy"
 )
 
 const (

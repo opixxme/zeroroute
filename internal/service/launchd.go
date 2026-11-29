@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package service
 
 import (
@@ -8,10 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"9routerx/proxy/internal/constants"
+	"zrouterx/proxy/internal/constants"
 )
 
-// launchdLabel is the agent label and plist file name.
+// launchdLabel is a persistent ownership ID. Keep the 9RouterX label and
+// filename so installing the zrouterx executable replaces the existing agent.
 const launchdLabel = "com.9routerx.gateway"
 
 func launchdPlistPath() string {

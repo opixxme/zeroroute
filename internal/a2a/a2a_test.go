@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package a2a
 
 import (
@@ -11,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"9routerx/proxy/internal/db"
+	"zrouterx/proxy/internal/db"
 )
 
 func setupA2ATestRepo(t *testing.T) *db.Repo {
@@ -61,6 +62,91 @@ func postRPCAuthorized(s *Server, body string) *httptest.ResponseRecorder {
 	})
 }
 
+func TestEnvEnabledAliases(t *testing.T) {
+	tests := []struct {
+		name string
+		env  [3]string
+		want bool
+	}{
+		{name: "off by default"},
+		{name: "canonical", env: [3]string{"true"}, want: true},
+		{name: "prefork", env: [3]string{"", "1"}, want: true},
+		{name: "legacy", env: [3]string{"", "", "yes"}, want: true},
+		{name: "canonical truthy spelling", env: [3]string{" ON "}, want: true},
+		{name: "canonical false wins", env: [3]string{"false", "true", "true"}},
+		{name: "prefork false wins legacy", env: [3]string{"", "false", "true"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("ZROUTERX_ENABLE_A2A", tt.env[0])
+			t.Setenv("9ROUTERX_ENABLE_A2A", tt.env[1])
+			t.Setenv("ROUTERX_ENABLE_A2A", tt.env[2])
+			if got := envEnabled(); got != tt.want {
+				t.Errorf("envEnabled() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestNewServerTokenEnvAliases(t *testing.T) {
+	tests := []struct {
+		name           string
+		canonical      string
+		prefork        string
+		legacy         string
+		presentedToken string
+		wantStatus     int
+	}{
+		{name: "canonical token", canonical: "canonical-token", presentedToken: "canonical-token", wantStatus: http.StatusOK},
+		{name: "prefork token", prefork: "prefork-token", presentedToken: "prefork-token", wantStatus: http.StatusOK},
+		{name: "legacy token", legacy: "legacy-token", presentedToken: "legacy-token", wantStatus: http.StatusOK},
+		{name: "canonical wins", canonical: "canonical-token", prefork: "prefork-token", legacy: "legacy-token", presentedToken: "canonical-token", wantStatus: http.StatusOK},
+		{name: "prefork wins legacy", prefork: "prefork-token", legacy: "legacy-token", presentedToken: "prefork-token", wantStatus: http.StatusOK},
+		{name: "canonical rejects shadowed prefork", canonical: "canonical-token", prefork: "prefork-token", presentedToken: "prefork-token", wantStatus: http.StatusUnauthorized},
+		{name: "prefork rejects shadowed legacy", prefork: "prefork-token", legacy: "legacy-token", presentedToken: "legacy-token", wantStatus: http.StatusUnauthorized},
+		{name: "missing token fails closed", wantStatus: http.StatusUnauthorized},
+		{name: "missing token rejects presented bearer", presentedToken: "unconfigured-token", wantStatus: http.StatusUnauthorized},
+		{name: "whitespace canonical fails closed", canonical: " \t ", legacy: "legacy-token", presentedToken: "legacy-token", wantStatus: http.StatusUnauthorized},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("ZROUTERX_A2A_TOKEN", tt.canonical)
+			t.Setenv("9ROUTERX_A2A_TOKEN", tt.prefork)
+			t.Setenv("ROUTERX_A2A_TOKEN", tt.legacy)
+			t.Setenv("ZROUTERX_ENABLE_A2A", "")
+			t.Setenv("9ROUTERX_ENABLE_A2A", "")
+			t.Setenv("ROUTERX_ENABLE_A2A", "")
+			t.Setenv("DATA_DIR", t.TempDir())
+			t.Setenv("JWT_SECRET", "a2a-env-alias-test-secret")
+
+			SetEnabled(true)
+			t.Cleanup(func() { SetEnabled(false) })
+			s := NewServer(setupA2ATestRepo(t))
+			t.Cleanup(s.Close)
+			body := `{"jsonrpc":"2.0","id":1,"method":"tasks/list","params":{}}`
+			var rec *httptest.ResponseRecorder
+			if tt.presentedToken == "" {
+				rec = postRPC(s, body)
+			} else {
+				rec = postRPCHeader(s, body, func(r *http.Request) {
+					r.Header.Set("Authorization", "Bearer "+tt.presentedToken)
+				})
+			}
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d: %s", rec.Code, tt.wantStatus, rec.Body.String())
+			}
+			if tt.wantStatus == http.StatusUnauthorized {
+				if rec.Header().Get("WWW-Authenticate") != "Bearer" {
+					t.Error("unauthorized response missing Bearer challenge")
+				}
+				if s.token == "" && !strings.Contains(rec.Body.String(), "A2A token not configured") {
+					t.Errorf("missing-token response = %q, want fail-closed diagnostic", rec.Body.String())
+				}
+			}
+		})
+	}
+}
+
 func TestAgentCardShape(t *testing.T) {
 	s := newTestServer(t, setupA2ATestRepo(t), "")
 
@@ -75,8 +161,8 @@ func TestAgentCardShape(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &card); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if card.Name != "9RouterX" {
-		t.Errorf("name = %q, want 9RouterX", card.Name)
+	if card.Name != "ZRouterX" {
+		t.Errorf("name = %q, want ZRouterX", card.Name)
 	}
 	if card.Description == "" {
 		t.Error("description empty")

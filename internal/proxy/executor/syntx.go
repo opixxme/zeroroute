@@ -1,4 +1,4 @@
-// 9RouterX — native executor for SYNTX.ai's create-chat/generate/stream API.
+// ZRouterX — native executor for SYNTX.ai's create-chat/generate/stream API.
 // OmniRoute 632d84f5: open-sse/executors/syntx.ts, syntxExecute.ts and
 // syntxChat.ts. Image upload and session rollover are not fabricated.
 package executor
@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/translator"
 )
 
 const syntxDefaultBaseURL = "https://api.syntx.ai"

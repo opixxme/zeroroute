@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package webhooks fans gateway events out to operator-configured push
 // destinations (FASE 10.4). It generalizes the FASE 7 Telegram-only push
 // (internal/telegram, which stays untouched and is wrapped as one adapter) to
@@ -23,7 +24,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"9routerx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/handlerutil"
 )
 
 // Event types this gateway pushes. The strings match internal/telegram's

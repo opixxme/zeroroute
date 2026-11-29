@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package app
 
 import (
@@ -9,12 +10,12 @@ import (
 
 	"go.uber.org/fx"
 
-	"9routerx/proxy/internal/config"
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/securitylog"
-	"9routerx/proxy/internal/translator"
-	"9routerx/proxy/internal/vault"
+	"zrouterx/proxy/internal/config"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/securitylog"
+	"zrouterx/proxy/internal/translator"
+	"zrouterx/proxy/internal/vault"
 )
 
 // DatabaseModule handles database initialization and provides *sql.DB and *db.Repo.

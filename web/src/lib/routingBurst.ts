@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 /**
  * Tiny module-level event bus for the "Live Routing Flow" background
  * (spec TASK-9routerX-anim-bg 2.5.2). UI actions call `routingBurst()` to

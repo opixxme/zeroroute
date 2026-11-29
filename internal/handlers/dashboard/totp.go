@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
@@ -7,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/auth"
-	"9routerx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/auth"
+	"zrouterx/proxy/internal/handlerutil"
 )
 
 // TOTP 2FA (E2): the settings endpoints manage the enrollment, and the login
@@ -52,9 +53,9 @@ func (h *DashboardHandler) writeTOTPConfig(cfg auth.TOTPConfig) error {
 func (h *DashboardHandler) HandleTOTPStatus(w http.ResponseWriter, r *http.Request) {
 	cfg := h.readTOTPConfig()
 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
-		"enabled":      cfg.Enabled,
-		"backupCount":  len(cfg.BackupCodes),
-		"enrolledAt":   cfg.EnrolledAt,
+		"enabled":     cfg.Enabled,
+		"backupCount": len(cfg.BackupCodes),
+		"enrolledAt":  cfg.EnrolledAt,
 	})
 }
 
@@ -62,7 +63,7 @@ func (h *DashboardHandler) HandleTOTPStatus(w http.ResponseWriter, r *http.Reque
 // secret + otpauth URI and stages it (not enabled yet) until the first code
 // verifies.
 func (h *DashboardHandler) HandleTOTPEnrollStart(w http.ResponseWriter, r *http.Request) {
-	secret, uri, err := auth.GenerateTOTPSecret("dashboard-owner", "9RouterX")
+	secret, uri, err := auth.GenerateTOTPSecret("dashboard-owner", "ZRouterX")
 	if err != nil {
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -154,9 +155,9 @@ func (h *DashboardHandler) totpLoginGate(w http.ResponseWriter, r *http.Request,
 	// writes for a bad credential — the error never says which factor failed.
 	noStore(w)
 	handlerutil.WriteJSON(w, http.StatusUnauthorized, map[string]any{
-		"success":          false,
-		"totpRequired":     true,
-		"error":            "Authentication failed.",
+		"success":      false,
+		"totpRequired": true,
+		"error":        "Authentication failed.",
 	})
 	return true, false
 }

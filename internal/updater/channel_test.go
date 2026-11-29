@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package updater
 
 import (
@@ -16,8 +17,8 @@ import (
 // metadata, then a `go run` build-cache executable, then the packaged-binary
 // default.
 func TestDetectChannel_Matrix(t *testing.T) {
-	okExec := func() (string, error) { return "/opt/9routerx/bin/9routerx", nil }
-	goRunExec := func() (string, error) { return "/tmp/go-build123456/b001/exe/9routerx", nil }
+	okExec := func() (string, error) { return "/opt/zrouterx/bin/zrouterx", nil }
+	goRunExec := func() (string, error) { return "/tmp/go-build123456/b001/exe/zrouterx", nil }
 	failedExec := func() (string, error) { return "", errors.New("no executable") }
 
 	tests := []struct {
@@ -29,8 +30,8 @@ func TestDetectChannel_Matrix(t *testing.T) {
 		whyContain string
 	}{
 		{"packaged release binary", "1.9.16", okExec, false, ChannelBinary, "packaged"},
-		{"npm marker wins over everything", "1.9.16", okExec, true, ChannelNpm, "9ROUTERX_NPM_INSTALL"},
-		{"npm marker wins over a dev version", "", goRunExec, true, ChannelNpm, "9ROUTERX_NPM_INSTALL"},
+		{"npm marker wins over everything", "1.9.16", okExec, true, ChannelNpm, "ZROUTERX_NPM_INSTALL"},
+		{"npm marker wins over a dev version", "", goRunExec, true, ChannelNpm, "ZROUTERX_NPM_INSTALL"},
 		{"empty version means no version metadata", "", okExec, false, ChannelDev, "version metadata"},
 		{"-dev suffix means source build", "1.9.17-dev", okExec, false, ChannelDev, "-dev"},
 		{"go run executable is a source build", "1.9.16", goRunExec, false, ChannelDev, "go run"},

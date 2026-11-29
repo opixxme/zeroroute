@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package auth implements the dashboard login session: an HS256 JWT stored in
 // an httpOnly `auth_token` cookie. Mirrors upstream src/lib/auth/dashboardSession.js
 // so the Go dashboard can enforce login the way the Next dashboard does.
@@ -22,9 +23,9 @@ import (
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/config"
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/envcompat"
+	"zrouterx/proxy/internal/config"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/envcompat"
 )
 
 const (
@@ -561,7 +562,7 @@ func ResolveClientIP(r *http.Request, trustedCIDRs []netip.Prefix, trustCloudfla
 // only with the per-process peer proof (upstream trustedPeer); a TRUST_PROXY
 // or TRUSTED_PROXIES is honored with right-to-left multi-hop CIDR validation.
 func LoginClientIP(r *http.Request) string {
-	if token := envcompat.Getenv("9ROUTERX_PEER_TOKEN", "NINEROUTER_PEER_TOKEN"); token != "" {
+	if token := envcompat.Getenv("ZROUTERX_PEER_TOKEN", "NINEROUTER_PEER_TOKEN"); token != "" {
 		if subtle.ConstantTimeCompare(
 			[]byte(r.Header.Get("x-9r-peer-token")),
 			[]byte(token),

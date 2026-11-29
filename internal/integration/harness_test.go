@@ -1,6 +1,7 @@
 //go:build integration
 
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package integration
 
 import (
@@ -14,11 +15,11 @@ import (
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/app"
-	"9routerx/proxy/internal/auth"
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/handlers"
-	"9routerx/proxy/internal/handlers/chat"
+	"zrouterx/proxy/internal/app"
+	"zrouterx/proxy/internal/auth"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/handlers"
+	"zrouterx/proxy/internal/handlers/chat"
 )
 
 // testAPIKey is the client key seeded into every Env. The engine routes are
@@ -26,7 +27,7 @@ import (
 // table, so a runnable integration test must own one.
 const testAPIKey = "sk-integration-test-key"
 
-// Env is a fully wired 9routerx instance: the production chi router from
+// Env is a fully wired zrouterx instance: the production chi router from
 // app.ProvideRouter (same middleware stack, same route table), a private
 // on-disk SQLite database built by the real schema bootstrap, and a real HTTP
 // listener on a random port.

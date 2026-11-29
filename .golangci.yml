@@ -1,4 +1,5 @@
 # 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+# ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 # golangci-lint configuration — CI v2.x.
 #
 # This file exists to name the linter set explicitly, not to loosen it. CI runs

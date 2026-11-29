@@ -1,4 +1,4 @@
-// 9RouterX — native executor for Cerebrium deployment endpoints.
+// ZRouterX — native executor for Cerebrium deployment endpoints.
 // OmniRoute 632d84f5: open-sse/executors/cerebrium.ts. Cerebrium has no shared
 // endpoint; each deployment exposes its own OpenAI-compatible /run URL, which
 // the connection must save as its Base URL.
@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	"9routerx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/proxy"
 )
 
 // ForwardCerebrium refuses a request without a deployment URL before any

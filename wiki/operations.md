@@ -11,12 +11,16 @@ maintenance, and the background loops that keep a deployment healthy.
 
 ## Docker
 
+> **Not published yet.** The `ghcr.io/zaiyin/zrouterx:latest` and `:exp` tags
+> are **future, post-publication**. Build from source until the first container
+> release is published.
+
 ```bash
-docker run -d --name 9routerx --restart unless-stopped \
+docker run -d --name zrouterx --restart unless-stopped \
   -p 20128:20128 -v "$HOME/.9router:/data" \
   -e PORT=20128 -e DATA_DIR=/data -e HOST=0.0.0.0 \
   -e INITIAL_PASSWORD=your-secure-password \
-  ghcr.io/yanstd888/9routerx:latest
+  ghcr.io/zaiyin/zrouterx:latest
 ```
 
 `docker-compose.yml` in the repository root is the same shape if you prefer
@@ -24,7 +28,7 @@ compose.
 
 Experimental releases are marked **Pre-release** and are not selected by the
 stable updater. GHCR publishes experimental containers as
-`ghcr.io/yanstd888/9routerx:exp`, separate from `latest`. The example above sets
+`ghcr.io/zaiyin/zrouterx:exp`, separate from `latest`. The example above sets
 `HOST=0.0.0.0` because the default loopback listener cannot serve a published
 container port. Keep strong dashboard authentication enabled.
 
@@ -47,9 +51,13 @@ Tailscale in a container needs the `NET_ADMIN` capability and a TUN device — s
 
 ## Self-update
 
+> **Not published yet.** `zrouterx update` and the `releases/latest` channel
+> are **future, post-publication** paths: the release manifest reports `0.0.0`
+> until the first release is published.
+
 ```bash
-9routerx update        # check and install
-9routerx version       # current version plus an update check
+zrouterx update        # check and install
+zrouterx version       # current version plus an update check
 ```
 
 Or from the dashboard: `POST /api/version/update` and
@@ -65,8 +73,8 @@ how this build was installed — `updater.DetectDistChannel()` classifies it:
 
 | Channel | Detected when | Banner offers |
 |---|---|---|
-| `binary` | a packaged release binary | "Update now" link to the release (only when hosted on the trusted release host), plus the per-OS asset name and sha256 when present. `9routerx update` remains the install path |
-| `npm` | installed through the npm package (`9ROUTERX_NPM_INSTALL=1`) | the `npm i -g 9routerx@latest` command with a copy button |
+| `binary` | a packaged release binary | "Update now" link to the release (only when hosted on the trusted release host), plus the per-OS asset name and sha256 when present. `zrouterx update` remains the install path |
+| `npm` | installed through the npm package (`ZROUTERX_NPM_INSTALL=1`) | the `npm i -g zrouterx@latest` command with a copy button |
 | `dev` | built from source with no version metadata | info line and release link only |
 
 "Skip this version" (binary and npm installs) stores the version in the browser
@@ -75,7 +83,7 @@ manifest, rate limit — degrades silently: the status endpoint answers with the
 last cached result and `stale: true`, and the cause is classified into the
 structured log and the check record. The full contract, including the pinned
 manifest host, lives in
-[`docs/updater-contract.md`](https://github.com/yanstd888/9routerx/blob/main/docs/updater-contract.md).
+[`docs/updater-contract.md`](https://github.com/zaiyin/zrouterx/blob/main/docs/updater-contract.md).
 
 ## Database maintenance
 
@@ -113,7 +121,7 @@ the full SQLite snapshot ([Database](database.md#backup)).
 An optional `remote.kind` selects `telegram`, `github`, or an empty string to
 disable remote delivery. Telegram uses `telegramToken` and `telegramChat`;
 GitHub uses `githubToken`, `githubRepo`, `githubBranch`, and `githubPath`. GitHub
-defaults to branch `main` and path `backups/9routerx-backup.json`. Omitted
+defaults to branch `main` and path `backups/zrouterx-backup.json`. Omitted
 credentials are retained; if you include a `remote` object without `kind`, the
 remote kind is cleared. Configuration responses replace token fields with has-token flags. Status/error
 fields are not equivalently sanitized: `lastRemoteError` can include a Telegram
@@ -201,5 +209,5 @@ rather than configurable. Tune the proxy in front of the gateway instead.
 
 ## Further reading
 
-- [`ARCHITECTURE.md`](https://github.com/yanstd888/9routerx/blob/main/ARCHITECTURE.md)
-- [`DATABASE.md`](https://github.com/yanstd888/9routerx/blob/main/DATABASE.md)
+- [`ARCHITECTURE.md`](https://github.com/zaiyin/zrouterx/blob/main/ARCHITECTURE.md)
+- [`DATABASE.md`](https://github.com/zaiyin/zrouterx/blob/main/DATABASE.md)

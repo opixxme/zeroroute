@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package combopresets builds the Cursor / Claude default combo lists the
 // dashboard offers on the Combos page (port of upstream src/lib/comboPresets.js).
 //
@@ -13,7 +14,7 @@ import (
 	"regexp"
 	"strings"
 
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/providers"
 )
 
 // ErrUnknownSource is returned by Build for anything that is not a preset

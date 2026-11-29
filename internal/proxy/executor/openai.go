@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package executor
 
 import (
@@ -10,14 +11,14 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/constants"
-	"9routerx/proxy/internal/guardrails"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/shutdown"
-	"9routerx/proxy/internal/translator"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"zrouterx/proxy/internal/constants"
+	"zrouterx/proxy/internal/guardrails"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/shutdown"
+	"zrouterx/proxy/internal/translator"
 )
 
 // sseSniffBytes bounds the head read that decides a mislabelled stream: SSE

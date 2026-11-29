@@ -1,4 +1,5 @@
 # 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+# ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 name: Feature request
 description: Propose a new capability or an improvement to an existing one
 title: "feat: "
@@ -57,7 +58,7 @@ body:
       label: Upstream reference
       description: |
         Link to a commit, PR, or issue in `decolua/9router` (or in `diegosouzapw/OmniRoute` if that is where
-        the idea comes from). Leave empty if this is original to 9RouterX.
+        the idea comes from). Leave empty if this is original to ZRouterX.
     validations:
       required: false
 

@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package tray is the logic behind the 9router-tray companion: what state the
 // gateway is in, and which stop paths are permitted from an unprivileged
 // desktop process.
@@ -17,7 +18,7 @@
 package tray
 
 import (
-	"9routerx/proxy/internal/service"
+	"zrouterx/proxy/internal/service"
 )
 
 // StopPath says how, or whether, this process may stop the gateway.

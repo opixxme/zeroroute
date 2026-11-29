@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package executor
 
 import (
@@ -8,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/translator"
 )
 
 // encoding/json/v2 rejects a repeated member name and invalid UTF-8, so a
@@ -182,7 +183,7 @@ func TestHandleClaudeMessagesStream_ResponsesClient(t *testing.T) {
 func TestHandleClaudeMessages_TranslateRespRestoresToolNames(t *testing.T) {
 	const longName = "mcp__server_name__action_detail_something_very_long_indeed_action_12345"
 	const shortName = "mcp__server_name__action_detail_something_very_long_indeed_act_1"
-toolMap := map[string]string{shortName: longName}
+	toolMap := map[string]string{shortName: longName}
 
 	t.Run("stream passthrough", func(t *testing.T) {
 		upstream := strings.Join([]string{

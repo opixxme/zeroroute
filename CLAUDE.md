@@ -1,6 +1,6 @@
-# 9RouterX — Agent & Developer Guide
+# ZRouterX — Agent & Developer Guide
 
-> **Upstream Source of Truth**: This repository (`9RouterX`) is the high-performance Go implementation of [**decolua/9router**](https://github.com/decolua/9router).
+> **Upstream Source of Truth**: This repository (`ZRouterX`) is the high-performance Go implementation of [**decolua/9router**](https://github.com/decolua/9router).
 > The upstream reference implementation is cloned locally at `../9router`.
 > For complete codebase mapping, Golang optimization standards, Svelte 5 frontend standards, standard Go unit testing conventions, and upstream sync protocols, **ALWAYS READ `AGENTS.md`**.
 

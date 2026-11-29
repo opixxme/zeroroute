@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"9routerx/proxy/internal/models"
-	"9routerx/proxy/internal/proxy/ghecopilot"
+	"zrouterx/proxy/internal/models"
+	"zrouterx/proxy/internal/proxy/ghecopilot"
 )
 
 type GHEConnectionStore interface {

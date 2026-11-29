@@ -1,6 +1,6 @@
 {
-  "name": "9RouterX - High-Throughput AI Gateway",
-  "short_name": "9RouterX",
+  "name": "ZRouterX - High-Throughput AI Gateway",
+  "short_name": "ZRouterX",
   "description": "High-throughput AI gateway & infrastructure router in Go",
   "start_url": "/",
   "scope": "/",

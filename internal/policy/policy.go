@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package policy resolves the effective policy for one API key: the reusable
 // plan template assigned to the key, overlaid with the key's own columns.
 //
@@ -21,8 +22,8 @@ package policy
 import (
 	"strings"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/models"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/models"
 )
 
 // PlanSource loads one plan by id. *db.Repo satisfies it.

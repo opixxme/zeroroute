@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package service
 
 import (
@@ -38,10 +39,10 @@ func TestSystemdScope(t *testing.T) {
 func TestRenderSystemdUnit(t *testing.T) {
 	t.Run("user unit wants default target", func(t *testing.T) {
 		t.Setenv("DATA_DIR", "")
-		unit := renderSystemdUnit("/usr/local/bin/9routerx", []string{"--rtk=true"})
+		unit := renderSystemdUnit("/usr/local/bin/zrouterx", []string{"--rtk=true"})
 		for _, want := range []string{
-			"Description=9routerx",
-			"ExecStart=/usr/local/bin/9routerx --rtk=true",
+			"Description=zrouterx",
+			"ExecStart=/usr/local/bin/zrouterx --rtk=true",
 			"WantedBy=default.target",
 			"Restart=always",
 			"WorkingDirectory=/usr/local/bin",
@@ -57,7 +58,7 @@ func TestRenderSystemdUnit(t *testing.T) {
 
 	t.Run("shell DATA_DIR is baked in", func(t *testing.T) {
 		t.Setenv("DATA_DIR", "/data/custom dir")
-		unit := renderSystemdUnit("/usr/local/bin/9routerx", nil)
+		unit := renderSystemdUnit("/usr/local/bin/zrouterx", nil)
 		if !strings.Contains(unit, `Environment="DATA_DIR=/data/custom dir"`) {
 			t.Errorf("unit must preserve exported DATA_DIR:\n%s", unit)
 		}
@@ -65,8 +66,8 @@ func TestRenderSystemdUnit(t *testing.T) {
 
 	t.Run("paths with spaces are quoted", func(t *testing.T) {
 		t.Setenv("DATA_DIR", "")
-		unit := renderSystemdUnit("/opt/my apps/9routerx", nil)
-		if !strings.Contains(unit, `ExecStart="/opt/my apps/9routerx"`) {
+		unit := renderSystemdUnit("/opt/my apps/zrouterx", nil)
+		if !strings.Contains(unit, `ExecStart="/opt/my apps/zrouterx"`) {
 			t.Errorf("ExecStart must quote spaced paths:\n%s", unit)
 		}
 	})
@@ -75,7 +76,7 @@ func TestRenderSystemdUnit(t *testing.T) {
 	// spaced path needs no quoting because whitespace is not a separator there.
 	t.Run("spaced working directory is written verbatim", func(t *testing.T) {
 		t.Setenv("DATA_DIR", "")
-		unit := renderSystemdUnit("/opt/my apps/9routerx", nil)
+		unit := renderSystemdUnit("/opt/my apps/zrouterx", nil)
 		if !strings.Contains(unit, "WorkingDirectory=/opt/my apps\n") {
 			t.Errorf("WorkingDirectory must carry the whole spaced path unquoted:\n%s", unit)
 		}
@@ -100,7 +101,7 @@ func TestRenderSystemdUnit(t *testing.T) {
 	// backslashes on Windows, which systemd cannot resolve.
 	t.Run("working directory carries no backslash on any runner", func(t *testing.T) {
 		t.Setenv("DATA_DIR", "")
-		unit := renderSystemdUnit("/usr/local/bin/9routerx", nil)
+		unit := renderSystemdUnit("/usr/local/bin/zrouterx", nil)
 		for _, line := range strings.Split(unit, "\n") {
 			if strings.HasPrefix(line, "WorkingDirectory=") && strings.Contains(line, `\`) {
 				t.Errorf("WorkingDirectory must be slash-separated on every runner: %s", line)
@@ -110,10 +111,10 @@ func TestRenderSystemdUnit(t *testing.T) {
 }
 
 func TestRenderLaunchdPlist(t *testing.T) {
-	plist := renderLaunchdPlist("/Applications/9routerx", []string{"--rtk=true"})
+	plist := renderLaunchdPlist("/Applications/zrouterx", []string{"--rtk=true"})
 	for _, want := range []string{
 		"<string>com.9routerx.gateway</string>",
-		"<string>/Applications/9routerx</string>",
+		"<string>/Applications/zrouterx</string>",
 		"<string>--rtk=true</string>",
 		"<key>RunAtLoad</key>",
 		"<key>KeepAlive</key>",
@@ -125,10 +126,10 @@ func TestRenderLaunchdPlist(t *testing.T) {
 }
 
 func TestRenderOpenRCScript(t *testing.T) {
-	script := renderOpenRCScript("/usr/local/bin/9routerx", []string{"--rtk=true"})
+	script := renderOpenRCScript("/usr/local/bin/zrouterx", []string{"--rtk=true"})
 	for _, want := range []string{
 		"#!/sbin/openrc-run",
-		"command=/usr/local/bin/9routerx",
+		"command=/usr/local/bin/zrouterx",
 		`command_args="--rtk=true"`,
 		"command_background=\"yes\"",
 		"need net",
@@ -140,26 +141,26 @@ func TestRenderOpenRCScript(t *testing.T) {
 }
 
 func TestRenderRunitRun(t *testing.T) {
-	script := renderRunitRun("/usr/local/bin/9routerx", []string{"--rtk=true"})
+	script := renderRunitRun("/usr/local/bin/zrouterx", []string{"--rtk=true"})
 	if !strings.HasPrefix(script, "#!/bin/sh\n") {
 		t.Errorf("runit run script must start with shebang:\n%s", script)
 	}
-	if !strings.Contains(script, "exec /usr/local/bin/9routerx --rtk=true") {
+	if !strings.Contains(script, "exec /usr/local/bin/zrouterx --rtk=true") {
 		t.Errorf("runit run script must exec the gateway:\n%s", script)
 	}
 }
 
 func TestRenderCronLine(t *testing.T) {
-	line := renderCronLine("/usr/local/bin/9routerx", []string{"--rtk=true"})
-	if !strings.HasPrefix(line, "@reboot /usr/local/bin/9routerx --rtk=true start ") {
+	line := renderCronLine("/usr/local/bin/zrouterx", []string{"--rtk=true"})
+	if !strings.HasPrefix(line, "@reboot /usr/local/bin/zrouterx --rtk=true start ") {
 		t.Errorf("cron line must reboot-start the daemon: %q", line)
 	}
 	if !strings.Contains(line, cronMarker) {
 		t.Errorf("cron line must carry the ownership marker: %q", line)
 	}
 
-	desktop := renderAutostartDesktop("/usr/local/bin/9routerx", nil)
-	for _, want := range []string{"[Desktop Entry]", "Exec=/usr/local/bin/9routerx start", "Terminal=false", cronMarker} {
+	desktop := renderAutostartDesktop("/usr/local/bin/zrouterx", nil)
+	for _, want := range []string{"[Desktop Entry]", "Exec=/usr/local/bin/zrouterx start", "Terminal=false", cronMarker} {
 		if !strings.Contains(desktop, want) {
 			t.Errorf("desktop entry missing %q:\n%s", want, desktop)
 		}
@@ -174,11 +175,11 @@ func TestMergeCronEntry(t *testing.T) {
 	}{
 		{"empty crontab appends", "", false},
 		{"other entries preserved", "0 * * * * /usr/bin/backup\n", false},
-		{"exact line is idempotent", "@reboot /bin/9routerx start " + cronMarker + "\n", true},
+		{"exact line is idempotent", "@reboot /bin/zrouterx start " + cronMarker + "\n", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			line := "@reboot /bin/9routerx start " + cronMarker
+			line := "@reboot /bin/zrouterx start " + cronMarker
 			merged, dup := mergeCronEntry(tt.existing, line)
 			if dup != tt.wantDup {
 				t.Fatalf("mergeCronEntry() dup = %v, want %v", dup, tt.wantDup)
@@ -194,7 +195,7 @@ func TestMergeCronEntry(t *testing.T) {
 }
 
 func TestStripCronEntries(t *testing.T) {
-	existing := "0 * * * * /usr/bin/backup\n@reboot /bin/9routerx start " + cronMarker + "\n"
+	existing := "0 * * * * /usr/bin/backup\n@reboot /bin/zrouterx start " + cronMarker + "\n"
 	content, removed := stripCronEntries(existing)
 	if !removed {
 		t.Fatal("stripCronEntries() removed = false, want true")
@@ -228,7 +229,7 @@ func TestQuoteArg(t *testing.T) {
 		want  string
 	}{
 		{"--rtk=true", "--rtk=true"},
-		{"/opt/my apps/9routerx", `"/opt/my apps/9routerx"`},
+		{"/opt/my apps/zrouterx", `"/opt/my apps/zrouterx"`},
 		{"", "''"},
 	}
 	for _, tt := range tests {

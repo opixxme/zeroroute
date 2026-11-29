@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // The credential-encryption banner is the only surface that tells an operator
 // their credentials are being written unencrypted, and after the
 // ROUTER_MASTER_KEY docs landed its "How to set it" link is the only
@@ -41,7 +42,7 @@ describe('credential encryption banner contract', () => {
   })
 
   it('links "How to set it" to the README credential-encryption anchor', () => {
-    const anchor = 'https://yanstd888.github.io/9routerx/readme.html#credential-encryption'
+    const anchor = 'https://zaiyin.github.io/zrouterx/readme.html#credential-encryption'
     expect(component).toContain(`href="${anchor}"`)
     expect(component).toContain('rel="noopener noreferrer"')
     // The label goes through t() now, so the English text is the dictionary key

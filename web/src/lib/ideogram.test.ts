@@ -1,4 +1,4 @@
-// 9RouterX — pinned Ideogram metadata, model catalog and fallback artwork.
+// ZRouterX — pinned Ideogram metadata, model catalog and fallback artwork.
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'

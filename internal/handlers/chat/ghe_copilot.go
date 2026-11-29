@@ -5,9 +5,9 @@ import (
 	json "encoding/json/v2"
 	"fmt"
 
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/proxy/ghecopilot"
-	"9routerx/proxy/internal/proxy/oauth"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/proxy/ghecopilot"
+	"zrouterx/proxy/internal/proxy/oauth"
 )
 
 func (h *ChatHandler) gheTargetFormat(model, connectionID string) string {

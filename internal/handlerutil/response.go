@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package handlerutil
 
 import (
@@ -10,7 +11,7 @@ import (
 	"net/http"
 	"strings"
 
-	"9routerx/proxy/internal/constants"
+	"zrouterx/proxy/internal/constants"
 )
 
 // deterministicJSON makes Go maps serialize with their keys in sorted order, so

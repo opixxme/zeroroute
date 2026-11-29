@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package resilience
 
 import (
@@ -105,8 +106,8 @@ func TestBurninRescueExitsAfterWindow(t *testing.T) {
 	tr := bnFixture(true)
 	tr.Record("c1", 429)
 	tr.Record("c1", 429)
-	tr.advance(6 * time.Minute) // suspect → heal
-	tr.Record("c1", 429)        // heal → rescue
+	tr.advance(6 * time.Minute)  // suspect → heal
+	tr.Record("c1", 429)         // heal → rescue
 	tr.advance(16 * time.Minute) // rescue window (900s = 15 min) expired
 	// Rescue expired → back to suspect → still dispatches.
 	if !tr.ShouldDispatch("c1") {

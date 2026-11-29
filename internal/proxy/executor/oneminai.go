@@ -1,4 +1,4 @@
-// 9RouterX — native executor for 1min.ai's proprietary Chat with AI API.
+// ZRouterX — native executor for 1min.ai's proprietary Chat with AI API.
 // OmniRoute 632d84f5: open-sse/executors/oneminai.ts. The wire takes one
 // promptObject.prompt string and an API-KEY header, not OpenAI messages.
 package executor
@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/translator"
 )
 
 const oneminaiDefaultBaseURL = "https://api.1min.ai/api/chat-with-ai"

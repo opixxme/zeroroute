@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package executor
 
 import (
@@ -12,9 +13,9 @@ import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/proxy"
 )
 
 // ForwardBedrock forwards to Amazon Bedrock.

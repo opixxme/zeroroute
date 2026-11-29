@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package app_test
 
 import (
@@ -7,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"9routerx/proxy/internal/app"
-	"9routerx/proxy/internal/config"
-	"9routerx/proxy/internal/db"
 	"github.com/go-chi/chi/v5"
 	"go.uber.org/fx"
+	"zrouterx/proxy/internal/app"
+	"zrouterx/proxy/internal/config"
+	"zrouterx/proxy/internal/db"
 )
 
 // newTestServer boots ServerModule the way production does — through fx, so

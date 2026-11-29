@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
@@ -9,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/translator"
 )
 
 // TestE2E_Gemini38_FlashHigh_NonStream_ToolCall verifies end-to-end handling of

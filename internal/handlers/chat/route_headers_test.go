@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
@@ -9,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"9routerx/proxy/internal/db"
+	"zrouterx/proxy/internal/db"
 )
 
 func TestRouteHeaders_SingleModel(t *testing.T) {
 	resetRouteHeadersConfigForTesting()
-	os.Unsetenv("9ROUTERX_ROUTE_HEADERS")
+	os.Unsetenv("ZROUTERX_ROUTE_HEADERS")
 	rec := httptest.NewRecorder()
 	injectRouteHeaders(rec, "anthropic", "claude-3.5-sonnet", "", 1)
 
@@ -35,7 +36,7 @@ func TestRouteHeaders_SingleModel(t *testing.T) {
 
 func TestRouteHeaders_ComboAndAttempts(t *testing.T) {
 	resetRouteHeadersConfigForTesting()
-	os.Unsetenv("9ROUTERX_ROUTE_HEADERS")
+	os.Unsetenv("ZROUTERX_ROUTE_HEADERS")
 	rec := httptest.NewRecorder()
 	injectRouteHeaders(rec, "openai", "gpt-4o", "my-combo", 3)
 
@@ -56,7 +57,7 @@ func TestRouteHeaders_ComboAndAttempts(t *testing.T) {
 
 func TestRouteHeaders_Disabled(t *testing.T) {
 	resetRouteHeadersConfigForTesting()
-	t.Setenv("9ROUTERX_ROUTE_HEADERS", "0")
+	t.Setenv("ZROUTERX_ROUTE_HEADERS", "0")
 	rec := httptest.NewRecorder()
 	injectRouteHeaders(rec, "anthropic", "claude-3", "combo", 1)
 
@@ -66,18 +67,18 @@ func TestRouteHeaders_Disabled(t *testing.T) {
 	}
 
 	resetRouteHeadersConfigForTesting()
-	t.Setenv("9ROUTERX_ROUTE_HEADERS", "false")
+	t.Setenv("ZROUTERX_ROUTE_HEADERS", "false")
 	rec2 := httptest.NewRecorder()
 	injectRouteHeaders(rec2, "anthropic", "claude-3", "combo", 1)
 	resp2 := rec2.Result()
 	if resp2.Header.Get("x-9router-provider") != "" {
-		t.Errorf("expected headers suppressed when 9ROUTERX_ROUTE_HEADERS=false")
+		t.Errorf("expected headers suppressed when ZROUTERX_ROUTE_HEADERS=false")
 	}
 }
 
 func TestRouteHeaders_ClearOnFailure(t *testing.T) {
 	resetRouteHeadersConfigForTesting()
-	os.Unsetenv("9ROUTERX_ROUTE_HEADERS")
+	os.Unsetenv("ZROUTERX_ROUTE_HEADERS")
 	rec := httptest.NewRecorder()
 	injectRouteHeaders(rec, "deepseek", "deepseek-chat", "combo-a", 2)
 
@@ -103,7 +104,7 @@ func TestRouteHeaders_ClearOnFailure(t *testing.T) {
 
 func TestRouteHeaders_DispatchIntegration(t *testing.T) {
 	resetRouteHeadersConfigForTesting()
-	os.Unsetenv("9ROUTERX_ROUTE_HEADERS")
+	os.Unsetenv("ZROUTERX_ROUTE_HEADERS")
 
 	database, cleanup := setupChatTestDB(t)
 	defer cleanup()

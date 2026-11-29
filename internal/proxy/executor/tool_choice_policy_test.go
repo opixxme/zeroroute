@@ -1,9 +1,10 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package executor
 
 import (
-	json "encoding/json/v2"
 	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"testing"
 )
 
@@ -129,9 +130,9 @@ func TestEnsureMessagesMaxTokens_ParallelToolCallsPolicy(t *testing.T) {
 			// tool_choice fragment left a bare comma in the literal, which the
 			// strict jsontext decoder rejects.
 			body := map[string]any{
-				"model":                "combo-wombo",
-				"messages":             []any{map[string]any{"role": "user", "content": "hi"}},
-				"tools":                jsontext.Value(tt.tools),
+				"model":               "combo-wombo",
+				"messages":            []any{map[string]any{"role": "user", "content": "hi"}},
+				"tools":               jsontext.Value(tt.tools),
 				"parallel_tool_calls": false,
 			}
 			if tt.toolChoice != "" {

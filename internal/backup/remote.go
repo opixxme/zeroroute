@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package backup
 
 import (
@@ -16,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/log"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/log"
 )
 
 // Remote push (N8): after a local backup succeeds, the JSON export is pushed
@@ -139,6 +140,7 @@ func pushGithub(ctx context.Context, r db.AutoBackupRemote, payload []byte) erro
 	}
 	target := r.GithubPath
 	if target == "" {
+		// Blank persisted paths must keep updating the historical destination.
 		target = "backups/9routerx-backup.json"
 	}
 	ownerRepo := r.GithubRepo
@@ -172,7 +174,7 @@ func pushGithub(ctx context.Context, r db.AutoBackupRemote, payload []byte) erro
 	}
 
 	payloadBody := map[string]any{
-		"message": "9routerx auto-backup " + time.Now().UTC().Format("2006-01-02T15:04:05Z"),
+		"message": "zrouterx auto-backup " + time.Now().UTC().Format("2006-01-02T15:04:05Z"),
 		"content": base64.StdEncoding.EncodeToString(payload),
 		"branch":  branch,
 	}

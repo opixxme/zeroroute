@@ -1,4 +1,4 @@
-// 9RouterX — native executor for the free Tencent AI Studio web chat lane.
+// ZRouterX — native executor for the free Tencent AI Studio web chat lane.
 // OmniRoute 632d84f5: open-sse/executors/tencent-aistudio-web.ts. The session
 // cookie goes on the /api/chat/<model> hop; no API key or OAuth is involved.
 package executor
@@ -13,8 +13,8 @@ import (
 	"net/url"
 	"strings"
 
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/translator"
 )
 
 var tencentAistudioModels = map[string]string{

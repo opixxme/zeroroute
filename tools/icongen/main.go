@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Command icongen generates the multi-size Windows .ico from the product logo,
 // and dumps an existing .ico back to per-frame PNGs for verification.
 //
@@ -13,10 +14,10 @@
 // that can render an icon. dump extracts each frame as a PNG so the result can
 // be compared against the source artwork (frames land as <dir>/<w>x<h>.png).
 //
-// The generated .ico feeds three consumers: cmd/9routerx-tray/tray.ico (the
+// The generated .ico feeds three consumers: cmd/zrouterx-tray/tray.ico (the
 // runtime tray icon, go:embed'd), and — through go-winres — the embedded
-// RT_GROUP_ICON resource of both release executables (cmd/9routerx and
-// cmd/9routerx-tray). Regenerate with `make icons` after changing the logo.
+// RT_GROUP_ICON resource of both release executables (cmd/zrouterx and
+// cmd/zrouterx-tray). Regenerate with `make icons` after changing the logo.
 package main
 
 import (

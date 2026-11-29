@@ -1,10 +1,8 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package media
 
 import (
-	"9routerx/proxy/internal/handlers/chat"
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/proxy"
 	"bytes"
 	"context"
 	"encoding/base64"
@@ -17,6 +15,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"zrouterx/proxy/internal/handlers/chat"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/proxy"
 )
 
 // Native Leonardo image lane (OmniRoute 632d84f5): UUID models and a poll.

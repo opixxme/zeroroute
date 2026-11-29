@@ -1,4 +1,5 @@
 <!-- 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id -->
+<!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { onMount } from 'svelte'
   import { getAuthHeaders } from '../../api/client'
@@ -65,7 +66,7 @@
       const url = URL.createObjectURL(await res.blob())
       const a = document.createElement('a')
       a.href = url
-      a.download = `9routerx-audit-${new Date().toISOString().slice(0, 10)}.csv`
+      a.download = `zrouterx-audit-${new Date().toISOString().slice(0, 10)}.csv`
       a.click()
       URL.revokeObjectURL(url)
     } catch (err) {

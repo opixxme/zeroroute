@@ -1,4 +1,6 @@
 # Build artifacts
+/zrouterx
+/zrouterx-*
 /9routerx
 /9routerx-*
 /SHA256SUMS.txt
@@ -97,6 +99,7 @@ stitch-screenshots/
 /pr-*.png
 
 # runtime data (test runs)
+/.zrouterx-run/
 /.9routerx-run/
 
 # UI audit capture output (screenshots + geometry JSONL) — local evidence only

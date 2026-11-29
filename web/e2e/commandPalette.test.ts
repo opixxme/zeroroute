@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 /**
  * The search palette runs its query only when the operator asks for it.
  *
@@ -99,7 +100,7 @@ describe('Pinned entries', () => {
 
     await page.locator('ul[role="listbox"] li button[title*="Pin"]').first().click()
     await page.waitForTimeout(300)
-    expect(await page.evaluate(() => localStorage.getItem('9routerx-nav-pinned'))).toContain(
+    expect(await page.evaluate(() => localStorage.getItem('zrouterx-nav-pinned'))).toContain(
       'analytics'
     )
 

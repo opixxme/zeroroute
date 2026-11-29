@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package keikey hashes, verifies and masks client API keys.
 //
 // Keys are never stored in plaintext: the apiKeys table keeps an argon2id
@@ -16,8 +17,8 @@ import (
 	"fmt"
 	"strings"
 
-	"9routerx/proxy/internal/handlerutil"
 	"golang.org/x/crypto/argon2"
+	"zrouterx/proxy/internal/handlerutil"
 )
 
 // Frozen argon2id cost parameters (F-6). Changing any of these invalidates

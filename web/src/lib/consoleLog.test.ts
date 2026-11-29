@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 import { describe, expect, it } from 'bun:test'
 import {
   countByLevel,
@@ -194,7 +195,7 @@ describe('stripAnsi', () => {
 describe('downloadFilename', () => {
   it('stamps the export time', () => {
     expect(downloadFilename(new Date(2026, 9, 3, 7, 8, 9))).toBe(
-      '9routerx-console-20261003-070809.log'
+      'zrouterx-console-20261003-070809.log'
     )
   })
 })

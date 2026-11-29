@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // The pinned sidebar entries, mirrored for the components outside the sidebar
 // itself — the command palette offers "pin this" next to a nav result, and the
 // sidebar draws the section. The list is a per-operator preference, so it lives
@@ -15,7 +16,7 @@ import {
 
 let pinned = $state<string[]>([])
 
-const PINNED_KEY = '9routerx-nav-pinned'
+const PINNED_KEY = 'zrouterx-nav-pinned'
 
 function read(): unknown {
   if (typeof localStorage === 'undefined') return []

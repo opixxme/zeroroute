@@ -1,5 +1,6 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
-// Package testingparity holds contract tests that pin 9RouterX's output to the
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
+// Package testingparity holds contract tests that pin ZRouterX's output to the
 // serenhope reference implementation (FASE 8 task 2): the same input must
 // produce the same output here as `open-sse` produces upstream. Each table
 // names the upstream test case it ports, so a divergence can be traced back to
@@ -16,7 +17,7 @@ import (
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/translator"
 )
 
 // canonicalJSON marshals deterministically so parsed values can be compared

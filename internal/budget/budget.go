@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package budget enforces a per-period spend ceiling for one API key.
 //
 // It is the enforcement half of the F-2 work: the plans table and the
@@ -28,7 +29,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"9routerx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/handlerutil"
 )
 
 // Period is one budget window. The four values are the ones the plans table

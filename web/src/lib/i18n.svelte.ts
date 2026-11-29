@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 import idDict from '../locales/id.json'
 import zhDict from '../locales/zh.json'
 
@@ -25,7 +26,7 @@ function isLocale(value: unknown): value is Locale {
 let currentLocale = $state<Locale>('en')
 
 if (typeof window !== 'undefined') {
-  const saved = localStorage.getItem('9routerx-locale')
+  const saved = localStorage.getItem('zrouterx-locale')
   if (isLocale(saved)) {
     currentLocale = saved
   }
@@ -39,7 +40,7 @@ export function setLocale(loc: Locale) {
   if (isLocale(loc)) {
     currentLocale = loc
     if (typeof window !== 'undefined') {
-      localStorage.setItem('9routerx-locale', loc)
+      localStorage.setItem('zrouterx-locale', loc)
       localStorage.setItem('locale', loc)
     }
   }

@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package routing implements FASE 5 routing strategies: the `auto` candidate
 // score, cache-optimized sticky selection via rendezvous hashing, quota-weighted
 // random selection, and reset-aware ordering. The strategies are pure functions

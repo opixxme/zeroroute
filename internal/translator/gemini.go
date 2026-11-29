@@ -1,15 +1,16 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package translator
 
 import (
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/thinking"
 	"bytes"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
 	"strings"
 	"time"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/thinking"
 )
 
 // ─── OpenAI → Gemini Native Format ───
@@ -524,7 +525,7 @@ func extractThoughtSig(id string) string {
 }
 
 // geminiCleanToolCallID drops the "__ts__<sig>" transport suffix from a tool
-// call id, leaving the id the client actually sees. The suffix is a 9routerx
+// call id, leaving the id the client actually sees. The suffix is a zrouterx
 // encoding for carrying a thought signature back to Gemini, so it must never
 // reach the wire nor appear on one side of a call/response pair only.
 func geminiCleanToolCallID(id string) string {

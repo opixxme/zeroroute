@@ -1,4 +1,4 @@
-// 9RouterX — native executor for Poe's documented OpenAI-compatible API.
+// ZRouterX — native executor for Poe's documented OpenAI-compatible API.
 // OmniRoute 632d84f5: config/providers/registry/poe/index.ts and
 // open-sse/executors/default.ts. `poe` is the API-key lane; the web-cookie
 // GraphQL transport stays on the separate, unported `poe-web` id.
@@ -13,10 +13,10 @@ import (
 	"os"
 	"strings"
 
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/translator"
 )
 
 const (

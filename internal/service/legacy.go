@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package service
 
 import (
@@ -12,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/daemon"
+	"zrouterx/proxy/internal/daemon"
 )
 
 type LegacyKind string
@@ -62,7 +63,7 @@ func legacyPaths(p daemon.ProcessInfo) []string {
 		token = normalizedLegacyPath(token)
 		lower := strings.ToLower(token)
 		absolute := strings.HasPrefix(token, "/") || (len(token) > 2 && token[1] == ':' && token[2] == '/')
-		if absolute && strings.Contains(lower, "9router") && !strings.Contains(lower, "9routerx") {
+		if absolute && strings.Contains(lower, "9router") && !strings.Contains(lower, "zrouterx") && !strings.Contains(lower, "9routerx") {
 			paths = append(paths, token)
 		}
 	}
@@ -71,7 +72,8 @@ func legacyPaths(p daemon.ProcessInfo) []string {
 
 // MatchLegacyCommand never matches a generic node executable alone or any X entry.
 func MatchLegacyCommand(command string, p daemon.ProcessInfo) bool {
-	if strings.Contains(strings.ToLower(command), "9routerx") {
+	lower := strings.ToLower(command)
+	if strings.Contains(lower, "zrouterx") || strings.Contains(lower, "9routerx") {
 		return false
 	}
 	if strings.ContainsAny(strings.TrimSpace(command), "\r\n") {
@@ -123,6 +125,10 @@ func legacyPM2Entries() ([]LegacyEntry, []string) {
 	if err != nil {
 		return nil, []string{err.Error()}
 	}
+	return parseLegacyPM2Entries(out)
+}
+
+func parseLegacyPM2Entries(out string) ([]LegacyEntry, []string) {
 	var apps []struct {
 		ID   *int   `json:"pm_id"`
 		Name string `json:"name"`
@@ -135,7 +141,8 @@ func legacyPM2Entries() ([]LegacyEntry, []string) {
 	}
 	var entries []LegacyEntry
 	for _, app := range apps {
-		if app.ID == nil || *app.ID < 0 || strings.Contains(strings.ToLower(app.Name), "9routerx") {
+		lower := strings.ToLower(app.Name)
+		if app.ID == nil || *app.ID < 0 || strings.Contains(lower, "zrouterx") || strings.Contains(lower, "9routerx") {
 			continue
 		}
 		command := quoteArg(strings.ReplaceAll(app.Env.Path, "\\", "/"))
@@ -211,7 +218,7 @@ func disableLegacyCron(e LegacyEntry) error {
 	lines := strings.Split(out, "\n")
 	for i, line := range lines {
 		if line == e.Command {
-			lines[i] = "# disabled by 9routerx take-over: " + line
+			lines[i] = "# disabled by zrouterx take-over: " + line
 		}
 	}
 	return writeCrontab(strings.Join(lines, "\n"))

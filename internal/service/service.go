@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package service installs the gateway as an autostart service so it comes
 // back after a reboot: a systemd user unit on systemd Linux, a launchd agent
 // on macOS, an OpenRC/runit service where those inits run, a cron @reboot
@@ -14,7 +15,8 @@ import (
 	"strconv"
 	"strings"
 
-	"9routerx/proxy/internal/proc"
+	"zrouterx/proxy/internal/envcompat"
+	"zrouterx/proxy/internal/proc"
 )
 
 // Backend names the init/autostart system an install targets.
@@ -28,11 +30,11 @@ const (
 	BackendRunit       Backend = "runit"
 	BackendCron        Backend = "cron"
 	BackendWindowsTask Backend = "windows-task"
-	BackendOverrideEnv         = "9ROUTERX_SERVICE_BACKEND"
+	BackendOverrideEnv         = "ZROUTERX_SERVICE_BACKEND"
 )
 
 // ErrNotInstalled is returned when no autostart entry exists to remove.
-var ErrNotInstalled = errors.New("9routerx autostart is not installed")
+var ErrNotInstalled = errors.New("zrouterx autostart is not installed")
 
 // Test seams. CI only runs one OS, so the live host facts detection and the
 // Windows guard depend on are read through these instead of the runtime
@@ -89,7 +91,15 @@ func Install(extraArgs []string) (Info, error) {
 	if err != nil {
 		return Info{}, fmt.Errorf("service.Install: locate binary: %w", err)
 	}
-	switch Detect() {
+	backend := Detect()
+	// Never add a second boot mechanism when an existing installation belongs
+	// to another backend. Backend changes require an explicit uninstall first.
+	for _, probe := range statusProbes() {
+		if info, ok := probe(); ok && info.Backend != backend {
+			return info, fmt.Errorf("service.Install: %s autostart already exists at %s; uninstall it before installing %s", info.Backend, info.Path, backend)
+		}
+	}
+	switch backend {
 	case BackendSystemdUser:
 		return installSystemd(exe, extraArgs)
 	case BackendLaunchd:
@@ -135,16 +145,20 @@ func Uninstall() ([]Info, error) {
 	return removed, nil
 }
 
-// Status reports the autostart entry in effect, or false when none exists.
-func Status() (Info, bool) {
-	for _, probe := range []func() (Info, bool){
+func statusProbes() []func() (Info, bool) {
+	return []func() (Info, bool){
 		statusSystemd,
 		statusLaunchd,
 		statusOpenRC,
 		statusRunit,
 		statusCron,
 		statusWindowsTask,
-	} {
+	}
+}
+
+// Status reports the autostart entry in effect, or false when none exists.
+func Status() (Info, bool) {
+	for _, probe := range statusProbes() {
 		if info, ok := probe(); ok {
 			return info, true
 		}
@@ -153,13 +167,13 @@ func Status() (Info, bool) {
 }
 
 // Detect picks the backend Install will use on this machine. The
-// 9ROUTERX_SERVICE_BACKEND env var forces one (systemd, launchd, openrc,
+// ZROUTERX_SERVICE_BACKEND env var forces one (systemd, launchd, openrc,
 // runit, cron) for machines with several inits or for testing. The override is
 // read before the OS short-circuits so it is authoritative on every platform:
 // a pinned backend must win even on Windows, where the schtasks check would
 // otherwise return before the env var is ever consulted.
 func Detect() Backend {
-	if forced := strings.TrimSpace(os.Getenv(BackendOverrideEnv)); forced != "" {
+	if forced := strings.TrimSpace(envcompat.Getenv(BackendOverrideEnv, "NINEROUTER_SERVICE_BACKEND")); forced != "" {
 		switch Backend(forced) {
 		case BackendSystemdUser, BackendLaunchd, BackendOpenRC, BackendRunit, BackendCron:
 			return Backend(forced)

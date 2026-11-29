@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package db
 
 // Master-key rotation for the credential vault (F-5). Split from vault.go so
@@ -9,7 +10,7 @@ import (
 	"errors"
 	"fmt"
 
-	"9routerx/proxy/internal/vault"
+	"zrouterx/proxy/internal/vault"
 )
 
 // errSealedSlotMoved reports that the sealed pair changed between the read and

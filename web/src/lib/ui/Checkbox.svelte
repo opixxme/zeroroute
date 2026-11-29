@@ -1,4 +1,5 @@
 <!-- 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id -->
+<!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   // Custom checkbox (TASK-9routerX-ui-polish §2): tick pops in with a 120ms
   // scale from 0.6 to 1. adapted from uiverse.io/sssynk/tall-octopus-55 (MIT),

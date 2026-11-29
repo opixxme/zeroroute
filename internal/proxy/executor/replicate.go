@@ -1,4 +1,5 @@
 // 9RouterX — ported from OmniRoute open-sse/executors/replicate.ts (pin 632d84f5).
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Replicate's language models take a single prediction input, not Chat
 // Completions: this executor owns the request rebuild, the native stream relay
 // and the bounded polling lifecycle.
@@ -14,8 +15,8 @@ import (
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/providers"
 )
 
 // ForwardReplicate serves the apikey Replicate lane.

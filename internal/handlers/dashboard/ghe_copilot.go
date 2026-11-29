@@ -8,10 +8,10 @@ import (
 	"net/http"
 	"time"
 
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/proxy/ghecopilot"
-	"9routerx/proxy/internal/proxy/oauth"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/proxy/ghecopilot"
+	"zrouterx/proxy/internal/proxy/oauth"
 )
 
 func (h *DashboardHandler) handleGHEModels(w http.ResponseWriter, r *http.Request, id, raw string) {

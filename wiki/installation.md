@@ -6,24 +6,40 @@ section: Getting Started
 
 # Installation
 
-## npm (primary)
+> **Not published yet.** No ZRouterX release has been published. The npm and
+> script-installer sections below are **future, post-publication** install
+> paths — they do not work until the release workflow publishes fork binaries
+> and their SHA-256 checksums. **Build from source** to install today.
+
+## Build from source (current)
+
+Prerequisites: Go 1.27 and Bun 1.x (the dashboard is embedded into the binary, so build web first).
 
 ```bash
-npm install -g 9routerx
+git clone https://github.com/zaiyin/zrouterx.git
+cd zrouterx
+make web-build   # bun install --frozen-lockfile && bun run build
+make build       # embeds VERSION into the Go binary
+```
+
+## npm (future, after first release)
+
+```bash
+npm install -g zrouterx
 ```
 
 The launcher installs the right binary for your OS automatically (Windows, macOS Intel/Apple Silicon, Linux x64/ARM64). Requires Node.js **>= 18**; the gateway binary itself is a single Go executable with no runtime dependencies.
 
-## Alternative — script installer (same binaries)
+## Alternative — script installer (future, after first release; same binaries)
 
 ```bash
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/yanstd888/9routerx/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/zaiyin/zrouterx/main/install.sh | bash
 ```
 
 ```powershell
 # Windows (PowerShell) — writes to %LOCALAPPDATA% + user PATH, no admin needed
-irm https://raw.githubusercontent.com/yanstd888/9routerx/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/zaiyin/zrouterx/main/install.ps1 | iex
 ```
 
 ## Defaults
@@ -41,28 +57,28 @@ No flags required:
 ## Running
 
 ```bash
-9routerx              # run in the foreground
+zrouterx              # run in the foreground
 curl http://localhost:20128/health
-9routerx version
+zrouterx version
 ```
 
 Override only when you need something different (`PORT`, `DATA_DIR`/`DB_PATH` — there are no `--port` flags):
 
 ```bash
-PORT=20129 9routerx
-DATA_DIR=/srv/9router 9routerx
-DB_PATH=/srv/9router/data.sqlite 9routerx
-HOST=127.0.0.1 9routerx
+PORT=20129 zrouterx
+DATA_DIR=/srv/9router zrouterx
+DB_PATH=/srv/9router/data.sqlite zrouterx
+HOST=127.0.0.1 zrouterx
 ```
 
 ## Background mode
 
 ```bash
-9routerx start          # same as: 9RouterX --background   (or -d)
-9routerx status         # pid, dashboard, log
-9routerx restart
-9routerx logs -n 100
-9routerx stop
+zrouterx start          # same as: ZRouterX --background   (or -d)
+zrouterx status         # pid, dashboard, log
+zrouterx restart
+zrouterx logs -n 100
+zrouterx stop
 ```
 
 The detached process records itself in `DATA_DIR/run/gateway.pid` and writes its
@@ -71,17 +87,17 @@ refuses instead of fighting over the port.
 
 > Windows stops the process with `TerminateProcess` instead of `SIGTERM`, so
 > `stop` skips the graceful drain; use the dashboard's Shutdown button or
-> `9routerx restart` when you want in-flight streams to finish first.
+> `zrouterx restart` when you want in-flight streams to finish first.
 
 ## Start on boot
 
 ```bash
-9routerx service install     # systemd user unit, launchd agent, OpenRC/runit service, cron @reboot, or Windows logon task
-9routerx service status
-9routerx service start
-9routerx service restart
-9routerx service stop
-9routerx service uninstall
+zrouterx service install     # systemd user unit, launchd agent, OpenRC/runit service, cron @reboot, or Windows logon task
+zrouterx service status
+zrouterx service start
+zrouterx service restart
+zrouterx service stop
+zrouterx service uninstall
 ```
 
 `install` picks the native backend for the host. systemd, launchd, and cron all
@@ -93,32 +109,25 @@ pick `--backend cron`), and on Windows install registers a scheduled task via
 
 ## Docker
 
+> **Not published yet.** The `ghcr.io/zaiyin/zrouterx:latest` and `:exp` tags
+> are **future, post-publication**. Build from source until the first container
+> release is published.
+
 For container port publishing, explicitly set `HOST=0.0.0.0` inside the
 container; the default loopback listener is not reachable through a published
 port. Require strong dashboard authentication before allowing network access.
 
 ```bash
-docker run -d --name 9routerx --restart unless-stopped \
+docker run -d --name zrouterx --restart unless-stopped \
   -p 20128:20128 -v "$HOME/.9router:/data" \
   -e PORT=20128 -e DATA_DIR=/data -e HOST=0.0.0.0 \
   -e INITIAL_PASSWORD=your-secure-password \
-  ghcr.io/yanstd888/9routerx:latest
+  ghcr.io/zaiyin/zrouterx:latest
 ```
 
 Experimental releases are marked **Pre-release** and are not selected by the
-stable updater. GHCR uses `ghcr.io/yanstd888/9routerx:exp` for experimental
+stable updater. GHCR uses `ghcr.io/zaiyin/zrouterx:exp` for experimental
 containers, separate from `latest`.
-
-## Building from source
-
-Prerequisites: Go 1.27 and Bun 1.x (the dashboard is embedded into the binary, so build web first).
-
-```bash
-git clone https://github.com/yanstd888/9routerx.git
-cd 9routerx
-make web-build   # bun install --frozen-lockfile && bun run build
-make build       # embeds VERSION into the Go binary
-```
 
 ## First login
 
@@ -129,7 +138,7 @@ make build       # embeds VERSION into the Go binary
   password. Either:
   1. Set `INITIAL_PASSWORD` on launch (recommended):
      ```bash
-     INITIAL_PASSWORD="your-secure-password" 9routerx
+     INITIAL_PASSWORD="your-secure-password" zrouterx
      ```
   2. Or access via SSH port-forwarding first:
      ```bash

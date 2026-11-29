@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+# ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 #
 # Live end-to-end check for the deepseek-web executor, driven by you, not by CI.
 #
@@ -77,7 +78,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo "== building"
-go build -o "$workdir/9router" ./cmd/9routerx
+go build -o "$workdir/9router" ./cmd/zrouterx
 
 # auth.CLIToken() derives from two files under DATA_DIR and creates them on first
 # use. Seed them before the server starts, in the exact format

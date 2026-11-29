@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package backup
 
 import (
@@ -14,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"9routerx/proxy/internal/db"
+	"zrouterx/proxy/internal/db"
 )
 
 // remoteFixture builds a manager over a real fixture repo and overrides both
@@ -135,6 +136,105 @@ func TestPushRemoteGithubCreateThenUpdate(t *testing.T) {
 	}
 	if putBodies[1]["sha"] != "abc123" {
 		t.Errorf("update missed the sha: %v", putBodies[1]["sha"])
+	}
+}
+
+// TestPushRemoteGithubPersistedPath preserves the historical blank-path default
+// and explicit destinations for both the SHA lookup and content upload.
+func TestPushRemoteGithubPersistedPath(t *testing.T) {
+	tests := []struct {
+		name     string
+		path     string
+		wantPath string
+	}{
+		{
+			name:     "blank uses historical default",
+			wantPath: "backups/9routerx-backup.json",
+		},
+		{
+			name:     "explicit historical path remains unchanged",
+			path:     "backups/9routerx-backup.json",
+			wantPath: "backups/9routerx-backup.json",
+		},
+		{
+			name:     "explicit rebranded path remains unchanged",
+			path:     "backups/zrouterx-backup.json",
+			wantPath: "backups/zrouterx-backup.json",
+		},
+		{
+			name:     "explicit custom path remains unchanged",
+			path:     "custom/nightly.json",
+			wantPath: "custom/nightly.json",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m, repo, dir := remoteFixture(t)
+			ctx := context.Background()
+			cfg := db.AutoBackupConfig{Remote: db.AutoBackupRemote{
+				Kind: db.RemoteKindGithub, GithubToken: "T", GithubRepo: "o/r", GithubBranch: "main", GithubPath: tt.path,
+			}}
+			if err := repo.SetAutoBackupConfig(ctx, cfg); err != nil {
+				t.Fatalf("SetAutoBackupConfig: %v", err)
+			}
+			cfg, err := repo.GetAutoBackupConfig(ctx)
+			if err != nil {
+				t.Fatalf("GetAutoBackupConfig: %v", err)
+			}
+			if cfg.Remote.GithubPath != tt.path {
+				t.Fatalf("persisted path = %q, want %q", cfg.Remote.GithubPath, tt.path)
+			}
+
+			var mu sync.Mutex
+			var requests []string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				mu.Lock()
+				defer mu.Unlock()
+				requests = append(requests, r.Method+" "+r.URL.RequestURI())
+				switch r.Method {
+				case http.MethodGet:
+					_ = json.NewEncoder(w).Encode(map[string]string{"sha": "existing-sha"})
+				case http.MethodPut:
+					var body struct {
+						SHA string `json:"sha"`
+					}
+					if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+						t.Errorf("decode PUT body: %v", err)
+						http.Error(w, "invalid JSON", http.StatusBadRequest)
+						return
+					}
+					if body.SHA != "existing-sha" {
+						t.Errorf("PUT sha = %q, want existing-sha", body.SHA)
+					}
+					w.WriteHeader(http.StatusOK)
+				default:
+					t.Errorf("unexpected method %s", r.Method)
+					w.WriteHeader(http.StatusMethodNotAllowed)
+				}
+			}))
+			defer srv.Close()
+			ghAPIBase = srv.URL
+
+			kind, status, errMsg := m.PushRemote(ctx, cfg, m.fakeResult(dir))
+			if kind != db.RemoteKindGithub || status != "success" || errMsg != "" {
+				t.Fatalf("push = %s/%s/%q", kind, status, errMsg)
+			}
+			wantRequests := []string{
+				"GET /repos/o/r/contents/" + tt.wantPath + "?ref=main",
+				"PUT /repos/o/r/contents/" + tt.wantPath,
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if len(requests) != len(wantRequests) {
+				t.Fatalf("requests = %v, want %v", requests, wantRequests)
+			}
+			for i, want := range wantRequests {
+				if requests[i] != want {
+					t.Errorf("request %d = %q, want %q", i, requests[i], want)
+				}
+			}
+		})
 	}
 }
 

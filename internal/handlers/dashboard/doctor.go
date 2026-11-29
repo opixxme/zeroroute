@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
@@ -10,9 +11,9 @@ import (
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/auth"
-	"9routerx/proxy/internal/backup"
-	"9routerx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/auth"
+	"zrouterx/proxy/internal/backup"
+	"zrouterx/proxy/internal/handlerutil"
 )
 
 // Doctor (N13): one endpoint that answers "is this install healthy" with

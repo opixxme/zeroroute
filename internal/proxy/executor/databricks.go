@@ -1,4 +1,4 @@
-// 9RouterX — native executor for Databricks Model Serving endpoints.
+// ZRouterX — native executor for Databricks Model Serving endpoints.
 // OmniRoute 632d84f5: open-sse/executors/default.ts routes databricks through
 // normalizeDatabricksChatUrl, which appends /chat/completions to the workspace
 // serving-endpoints host. The pinned provider baseUrl is a placeholder
@@ -11,7 +11,7 @@ import (
 	"net/http"
 	"strings"
 
-	"9routerx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/proxy"
 )
 
 // databricksPlaceholderHost is the pinned registry placeholder workspace. It

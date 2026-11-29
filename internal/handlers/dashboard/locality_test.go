@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
@@ -11,7 +12,7 @@ func TestLocalityNeverTrustsHost(t *testing.T) {
 	t.Setenv("TRUSTED_PROXIES", "")
 	t.Setenv("TRUST_PROXY", "false")
 	t.Setenv("TRUST_CLOUDFLARE", "false")
-	t.Setenv("9ROUTERX_PEER_TOKEN", "")
+	t.Setenv("ZROUTERX_PEER_TOKEN", "")
 	t.Setenv("NINEROUTER_PEER_TOKEN", "")
 	for _, tc := range []struct {
 		peer  string
@@ -41,7 +42,7 @@ func TestLoginLocalityUsesTrustedClientIP(t *testing.T) {
 	t.Setenv("TRUSTED_PROXIES", "127.0.0.1/32")
 	t.Setenv("TRUST_PROXY", "false")
 	t.Setenv("TRUST_CLOUDFLARE", "false")
-	t.Setenv("9ROUTERX_PEER_TOKEN", "")
+	t.Setenv("ZROUTERX_PEER_TOKEN", "")
 	t.Setenv("NINEROUTER_PEER_TOKEN", "")
 	req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1/api/auth/login", nil)
 	req.RemoteAddr = "127.0.0.1:1234"

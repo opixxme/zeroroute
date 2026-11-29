@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
@@ -12,12 +13,12 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/models"
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/proxy/executor"
-	"9routerx/proxy/internal/proxy/oauth"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/models"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/proxy/executor"
+	"zrouterx/proxy/internal/proxy/oauth"
 )
 
 // Port of upstream src/app/api/providers/[id]/test/testUtils.js: a real probe

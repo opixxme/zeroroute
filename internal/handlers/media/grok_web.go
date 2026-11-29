@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package media
 
 import (
@@ -9,8 +10,8 @@ import (
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/handlers/chat"
-	"9routerx/proxy/internal/proxy/executor"
+	"zrouterx/proxy/internal/handlers/chat"
+	"zrouterx/proxy/internal/proxy/executor"
 )
 
 // Grok Imagine's media lane, ported from upstream

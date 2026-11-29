@@ -1,19 +1,8 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
-	"9routerx/proxy/internal/changelogfrag"
-	json "9routerx/proxy/internal/fastjson"
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/middleware"
-	"9routerx/proxy/internal/piivault"
-	"9routerx/proxy/internal/promptcache"
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/semanticcache"
-	"9routerx/proxy/internal/thinking"
-	"9routerx/proxy/internal/translator"
-	"9routerx/proxy/internal/updater"
 	"bytes"
 	"context"
 	"errors"
@@ -24,6 +13,18 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"zrouterx/proxy/internal/changelogfrag"
+	json "zrouterx/proxy/internal/fastjson"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/middleware"
+	"zrouterx/proxy/internal/piivault"
+	"zrouterx/proxy/internal/promptcache"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/semanticcache"
+	"zrouterx/proxy/internal/thinking"
+	"zrouterx/proxy/internal/translator"
+	"zrouterx/proxy/internal/updater"
 )
 
 type cacheCaptureWriter struct {
@@ -567,7 +568,7 @@ func (h *ChatHandler) HandleChangelog(w http.ResponseWriter, r *http.Request) {
 	}
 
 	urls := []string{
-		"https://raw.githubusercontent.com/yanstd888/9routerx/main/CHANGELOG.md",
+		"https://raw.githubusercontent.com/zaiyin/zrouterx/main/CHANGELOG.md",
 		"https://raw.githubusercontent.com/decolua/9router/refs/heads/master/CHANGELOG.md",
 	}
 	client := &http.Client{Timeout: 5 * time.Second}
@@ -645,7 +646,7 @@ func (h *ChatHandler) HandleTriggerUpdate(w http.ResponseWriter, r *http.Request
 	if !info.HasUpdate {
 		handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
 			"status":  "up_to_date",
-			"message": "9RouterX is already on the latest version",
+			"message": "ZRouterX is already on the latest version",
 			"version": info.CurrentVersion,
 		})
 		return

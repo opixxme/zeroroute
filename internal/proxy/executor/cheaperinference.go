@@ -1,4 +1,4 @@
-// 9RouterX — native executor for Cheaper Inference (api.cheaperinference.com).
+// ZRouterX — native executor for Cheaper Inference (api.cheaperinference.com).
 // OmniRoute 632d84f5: open-sse/executors/cheaperinference.ts,
 // utils/ciTransportInput.ts, utils/ciPayloadTransport.ts and
 // utils/ciMixedMedia.ts. The gateway is OpenAI-compatible on both surfaces;
@@ -26,7 +26,7 @@ import (
 	"net/http"
 	"strings"
 
-	"9routerx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/proxy"
 )
 
 const cinfResponsesBase = "https://api.cheaperinference.com/v1/responses"

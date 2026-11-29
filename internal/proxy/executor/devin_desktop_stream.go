@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/translator"
 )
 
 type devinDesktopStreamWriter struct {

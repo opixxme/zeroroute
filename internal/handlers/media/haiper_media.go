@@ -1,4 +1,4 @@
-// 9RouterX — native Haiper image/video generation lane.
+// ZRouterX — native Haiper image/video generation lane.
 // OmniRoute 632d84f5: open-sse/handlers/imageGeneration/providers/haiper.ts and
 // open-sse/handlers/videoGeneration.ts. Haiper uses HAIPER_KEY, a job POST and
 // a bounded /v1/jobs/{job_id} poll for both image and video models.
@@ -17,8 +17,8 @@ import (
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/handlers/chat"
-	"9routerx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/handlers/chat"
+	"zrouterx/proxy/internal/proxy"
 )
 
 const (

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"9routerx/proxy/internal/models"
+	"zrouterx/proxy/internal/models"
 )
 
 func TestRequireRateLimitBodyRegression6MiB(t *testing.T) {

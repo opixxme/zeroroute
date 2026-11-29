@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package proc
 
 import (
@@ -14,7 +15,7 @@ import (
 func longLivedPID(t *testing.T) int {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], "-test.run=TestProcSleepHelper")
-	cmd.Env = append(os.Environ(), "9ROUTERX_PROC_HELPER=1")
+	cmd.Env = append(os.Environ(), "ZROUTERX_PROC_HELPER=1")
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("start helper: %v", err)
 	}
@@ -29,7 +30,7 @@ func longLivedPID(t *testing.T) int {
 
 // TestProcSleepHelper is the payload longLivedPID spawns.
 func TestProcSleepHelper(t *testing.T) {
-	if os.Getenv("9ROUTERX_PROC_HELPER") != "1" {
+	if os.Getenv("ZROUTERX_PROC_HELPER") != "1" {
 		t.Skip("helper payload, only meaningful as a spawned child")
 	}
 	time.Sleep(60 * time.Second)
@@ -62,7 +63,7 @@ func TestAliveReportsRunningProcess(t *testing.T) {
 	}
 }
 
-// Stop must actually end the process — this is what `9routerx stop` depends
+// Stop must actually end the process — this is what `zrouterx stop` depends
 // on, and on Windows the graceful path is a forced TerminateProcess, so both
 // platforms are pinned to "process is gone when Terminate returns".
 func TestTerminateEndsProcess(t *testing.T) {

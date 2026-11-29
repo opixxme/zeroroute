@@ -1,20 +1,21 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
-	json "9routerx/proxy/internal/fastjson"
-	"9routerx/proxy/internal/middleware"
 	"bytes"
 	"fmt"
 	"io"
 	"net/http"
 	"strings"
+	json "zrouterx/proxy/internal/fastjson"
+	"zrouterx/proxy/internal/middleware"
 
-	"9routerx/proxy/internal/constants"
+	"zrouterx/proxy/internal/constants"
 
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/models"
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/models"
+	"zrouterx/proxy/internal/providers"
 )
 
 // multimodalPath returns the sub-endpoint URL for a multimodal service.

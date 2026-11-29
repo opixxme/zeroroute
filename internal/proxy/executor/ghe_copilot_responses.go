@@ -8,9 +8,9 @@ import (
 	"io"
 	"net/http"
 
-	"9routerx/proxy/internal/constants"
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/constants"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/translator"
 )
 
 func gheResponsesResponse(w http.ResponseWriter, req *Request, upstream io.Reader) error {

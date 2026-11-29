@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/proxy"
 )
 
 const Provider = "ghe-copilot"

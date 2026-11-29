@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package daemon
 
 import (
@@ -8,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"9routerx/proxy/internal/proc"
+	"zrouterx/proxy/internal/proc"
 )
 
 // pidLine renders a claim the way writePID does.
@@ -72,7 +73,7 @@ func TestRunningPIDReportsThisProcess(t *testing.T) {
 // parse error — but it carries nothing that can be checked, and an unverifiable
 // claim is not a running daemon.
 func TestParseClaim(t *testing.T) {
-	self := "/usr/local/bin/9routerx"
+	self := "/usr/local/bin/zrouterx"
 
 	tests := []struct {
 		name string
@@ -81,8 +82,8 @@ func TestParseClaim(t *testing.T) {
 	}{
 		{
 			name: "executable path with spaces is preserved",
-			raw:  "20130 C:\\Program Files\\9RouterX\\9routerx.exe\n",
-			want: claim{pid: 20130, exePath: "C:\\Program Files\\9RouterX\\9routerx.exe"},
+			raw:  "20130 C:\\Program Files\\ZRouterX\\zrouterx.exe\n",
+			want: claim{pid: 20130, exePath: "C:\\Program Files\\ZRouterX\\zrouterx.exe"},
 		},
 		{
 			name: "pid with its executable verifies",

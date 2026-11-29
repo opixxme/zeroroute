@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package media
 
 import (
@@ -67,95 +68,82 @@ func TestCLIDetectors_HasAllToolIDs(t *testing.T) {
 }
 
 func TestCLIDetectors_ClaudeHas9Router(t *testing.T) {
-	t.Run("env ANTHROPIC_BASE_URL", func(t *testing.T) {
-		t.Setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:20130/v1")
-		t.Setenv("9ROUTERX_URL", "")
-		if !claudeHas9Router() {
-			t.Fatal("expected claudeHas9Router to be true when ANTHROPIC_BASE_URL is set")
-		}
-	})
-
-	t.Run("env 9ROUTERX_URL", func(t *testing.T) {
-		t.Setenv("ANTHROPIC_BASE_URL", "")
-		t.Setenv("9ROUTERX_URL", "http://127.0.0.1:20130")
-		if !claudeHas9Router() {
-			t.Fatal("expected claudeHas9Router to be true when 9ROUTERX_URL is set")
-		}
-	})
-
-	t.Run("settings.json with ANTHROPIC_BASE_URL", func(t *testing.T) {
-		t.Setenv("ANTHROPIC_BASE_URL", "")
-		t.Setenv("9ROUTERX_URL", "")
-		tmpHome := t.TempDir()
-		t.Setenv("HOME", tmpHome)
-		// Windows resolves the home directory from USERPROFILE first and only
-		// falls back to HOME, so setting HOME alone leaves os.UserHomeDir()
-		// pointing at the real profile: the temp file is never read and the
-		// assertion fails on a machine whose real profile has no config.
-		t.Setenv("USERPROFILE", tmpHome)
-		claudeDir := filepath.Join(tmpHome, ".claude")
-		if err := os.MkdirAll(claudeDir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		content := `{"env": {"ANTHROPIC_BASE_URL": "http://127.0.0.1:20130/v1"}}`
-		if err := os.WriteFile(filepath.Join(claudeDir, "settings.json"), []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-
-		if !claudeHas9Router() {
-			t.Fatal("expected claudeHas9Router to be true from ~/.claude/settings.json")
-		}
-	})
-
-	t.Run("settings.json with jsonc comments", func(t *testing.T) {
-		t.Setenv("ANTHROPIC_BASE_URL", "")
-		t.Setenv("9ROUTERX_URL", "")
-		tmpHome := t.TempDir()
-		t.Setenv("HOME", tmpHome)
-		// Windows resolves the home directory from USERPROFILE first and only
-		// falls back to HOME, so setting HOME alone leaves os.UserHomeDir()
-		// pointing at the real profile: the temp file is never read and the
-		// assertion fails on a machine whose real profile has no config.
-		t.Setenv("USERPROFILE", tmpHome)
-		claudeDir := filepath.Join(tmpHome, ".claude")
-		if err := os.MkdirAll(claudeDir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		content := `{
-			// custom endpoint for 9router
-			"env": {
-				"ANTHROPIC_BASE_URL": "http://127.0.0.1:20130/v1",
+	envVars := []string{"ANTHROPIC_BASE_URL", "ZROUTERX_URL", "9ROUTERX_URL", "NINEROUTER_URL"}
+	tests := []struct {
+		name   string
+		envVar string
+		want   bool
+	}{
+		{"unconfigured", "", false},
+		{"anthropic env", "ANTHROPIC_BASE_URL", true},
+		{"canonical env", "ZROUTERX_URL", true},
+		{"prefork env", "9ROUTERX_URL", true},
+		{"older env", "NINEROUTER_URL", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, envVar := range envVars {
+				t.Setenv(envVar, "")
 			}
-		}`
-		if err := os.WriteFile(filepath.Join(claudeDir, "settings.json"), []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
+			tmpHome := t.TempDir()
+			t.Setenv("HOME", tmpHome)
+			// Windows resolves os.UserHomeDir from USERPROFILE.
+			t.Setenv("USERPROFILE", tmpHome)
+			if tt.envVar != "" {
+				t.Setenv(tt.envVar, "http://127.0.0.1:20130/v1")
+			}
+			if got := claudeHas9Router(); got != tt.want {
+				t.Errorf("claudeHas9Router() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
 
-		if !claudeHas9Router() {
-			t.Fatal("expected claudeHas9Router to be true from JSONC settings.json")
-		}
-	})
-
-	t.Run("unconfigured reports false", func(t *testing.T) {
-		t.Setenv("ANTHROPIC_BASE_URL", "")
-		t.Setenv("9ROUTERX_URL", "")
-		tmpHome := t.TempDir()
-		t.Setenv("HOME", tmpHome)
-		t.Setenv("USERPROFILE", tmpHome)
-
-		claudeDir := filepath.Join(tmpHome, ".claude")
-		if err := os.MkdirAll(claudeDir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		content := `{"env": {}}`
-		if err := os.WriteFile(filepath.Join(claudeDir, "settings.json"), []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-
-		if claudeHas9Router() {
-			t.Fatal("expected claudeHas9Router to be false when unconfigured")
-		}
-	})
+func TestCLIDetectors_ClaudeSavedConfigHas9Router(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+		want    bool
+	}{
+		{"JSON anthropic", `{"env":{"ANTHROPIC_BASE_URL":"http://127.0.0.1:20130/v1"}}`, true},
+		{"JSON canonical", `{"env":{"ZROUTERX_URL":"http://127.0.0.1:20130"}}`, true},
+		{"JSON prefork", `{"env":{"9ROUTERX_URL":"http://127.0.0.1:20130"}}`, true},
+		{"JSON older", `{"env":{"NINEROUTER_URL":"http://127.0.0.1:20130"}}`, true},
+		// An escaped key cannot match the raw-text regex, so this pins the JSON map path.
+		{"JSON escaped prefork key", `{"env":{"\u0039ROUTERX_URL":"http://127.0.0.1:20130"}}`, true},
+		{"JSONC anthropic", "{\n// endpoint\n\"env\":{\"ANTHROPIC_BASE_URL\":\"http://127.0.0.1:20130/v1\",},}", true},
+		{"JSONC canonical", "{\n// endpoint\n\"env\":{\"ZROUTERX_URL\":\"http://127.0.0.1:20130\",},}", true},
+		{"JSONC prefork", "{\n// endpoint\n\"env\":{\"9ROUTERX_URL\":\"http://127.0.0.1:20130\",},}", true},
+		{"JSONC older", "{\n// endpoint\n\"env\":{\"NINEROUTER_URL\":\"http://127.0.0.1:20130\",},}", true},
+		{"empty env", `{"env":{}}`, false},
+		{"empty prefork URL", `{"env":{"9ROUTERX_URL":""}}`, false},
+		{"nonstring prefork URL", `{"env":{"9ROUTERX_URL":123}}`, false},
+		{"unrelated URL", `{"env":{"OTHER_URL":"http://127.0.0.1:20130"}}`, false},
+	}
+	for _, rel := range []string{filepath.Join(".claude", "settings.json"), ".claude.json"} {
+		t.Run(rel, func(t *testing.T) {
+			for _, tt := range tests {
+				t.Run(tt.name, func(t *testing.T) {
+					for _, envVar := range []string{"ANTHROPIC_BASE_URL", "ZROUTERX_URL", "9ROUTERX_URL", "NINEROUTER_URL"} {
+						t.Setenv(envVar, "")
+					}
+					tmpHome := t.TempDir()
+					t.Setenv("HOME", tmpHome)
+					t.Setenv("USERPROFILE", tmpHome)
+					path := filepath.Join(tmpHome, rel)
+					if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(path, []byte(tt.content), 0o644); err != nil {
+						t.Fatal(err)
+					}
+					if got := claudeHas9Router(); got != tt.want {
+						t.Errorf("claudeHas9Router() = %v, want %v", got, tt.want)
+					}
+				})
+			}
+		})
+	}
 }
 
 func TestCLIToolsHandler_AllStatuses_CarriesHas9Router(t *testing.T) {

@@ -1,12 +1,8 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/middleware"
-	"9routerx/proxy/internal/models"
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/updater"
 	"context"
 	json "encoding/json/v2"
 	"errors"
@@ -17,6 +13,11 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/middleware"
+	"zrouterx/proxy/internal/models"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/updater"
 
 	"github.com/google/uuid"
 	"github.com/samber/lo"

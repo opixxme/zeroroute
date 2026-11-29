@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
@@ -11,10 +12,10 @@ import (
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/keikey"
-	"9routerx/proxy/internal/middleware"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/keikey"
+	"zrouterx/proxy/internal/middleware"
 )
 
 // Dashboard access tokens (N5 RBAC): the operator mints a scoped bearer
@@ -105,13 +106,13 @@ func (h *DashboardHandler) HandleMintDashboardToken(w http.ResponseWriter, r *ht
 	// revoked-and-reminted spelling must not outlive the write.
 	middleware.InvalidateDashboardTokenCache()
 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
-		"id":           id,
-		"name":         req.Name,
-		"scope":        req.Scope,
-		"token":        plaintext,
-		"header":       middleware.DashboardAccessTokenHeader,
-		"expiresHint":  "until revoked",
-		"createdAt":    time.Now().UTC().Format(time.RFC3339),
+		"id":          id,
+		"name":        req.Name,
+		"scope":       req.Scope,
+		"token":       plaintext,
+		"header":      middleware.DashboardAccessTokenHeader,
+		"expiresHint": "until revoked",
+		"createdAt":   time.Now().UTC().Format(time.RFC3339),
 	})
 }
 

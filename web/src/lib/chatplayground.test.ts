@@ -1,4 +1,4 @@
-// 9RouterX — pinned ChatPlayground metadata and glyph.
+// ZRouterX — pinned ChatPlayground metadata and glyph.
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'

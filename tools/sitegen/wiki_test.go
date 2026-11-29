@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package main
 
 import (
@@ -191,7 +192,7 @@ func TestGenerateWiki(t *testing.T) {
 		t.Fatalf("MkdirAll(out): %v", err)
 	}
 
-	if err := generateWiki(wiki, out, "yanstd888/9routerx"); err != nil {
+	if err := generateWiki(wiki, out, "zaiyin/zrouterx"); err != nil {
 		t.Fatalf("generateWiki: %v", err)
 	}
 
@@ -450,7 +451,7 @@ func TestNoDuplicateProjectLinkInTheArticle(t *testing.T) {
 	if strings.Contains(wikiTemplate, "wiki-back") {
 		t.Error("the article carries its own back-to-project link; the wordmark already does this")
 	}
-	if strings.Contains(wikiTemplate, "9routerx project") {
+	if strings.Contains(wikiTemplate, "zrouterx project") {
 		t.Error("the article still names the project page in a link label")
 	}
 	// The wordmark must remain the way back, or removing the article link leaves
@@ -812,7 +813,7 @@ func TestGenerateWikiFailsWithoutPages(t *testing.T) {
 	if err := os.MkdirAll(wiki, 0o755); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
-	err := generateWiki(wiki, filepath.Join(root, "_site"), "yanstd888/9routerx")
+	err := generateWiki(wiki, filepath.Join(root, "_site"), "zaiyin/zrouterx")
 	if err == nil {
 		t.Fatal("generateWiki() succeeded with no pages, want an error")
 	}
@@ -846,7 +847,7 @@ func TestHeadingsIgnoresFencedCode(t *testing.T) {
 		"",
 		"```bash",
 		"# a comment inside a sample script",
-		"PORT=20129 ./9routerx",
+		"PORT=20129 ./zrouterx",
 		"```",
 		"",
 		"## Another Real Heading",
@@ -881,7 +882,7 @@ func TestAnchorIDMatchesGoldmarkOutput(t *testing.T) {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
-	if err := generateWiki(wiki, out, "yanstd888/9routerx"); err != nil {
+	if err := generateWiki(wiki, out, "zaiyin/zrouterx"); err != nil {
 		t.Fatalf("generateWiki: %v", err)
 	}
 
@@ -933,18 +934,18 @@ func TestWikiTemplateChrome(t *testing.T) {
 	}
 	// Same brand as the project page: the real 128px logo in the masthead and
 	// the capitalized wordmark — no colored-letter plate, no lowercase name.
-	if !strings.Contains(wikiTemplate, `src="logo-9routerx-128.png"`) {
+	if !strings.Contains(wikiTemplate, `src="logo-zrouterx-128.png"`) {
 		t.Error("the wiki masthead does not use the real 128px logo asset")
 	}
-	if !strings.Contains(wikiTemplate, `<span>9RouterX</span>`) {
-		t.Error("the wiki wordmark text is not the capitalized brand spelling 9RouterX")
+	if !strings.Contains(wikiTemplate, `<span>ZRouterX</span>`) {
+		t.Error("the wiki wordmark text is not the capitalized brand spelling ZRouterX")
 	}
 	if strings.Contains(wikiTemplate, `wordmark-mark" style="background:`) {
 		t.Error("the wiki masthead still carries the colored-letter plate instead of the logo")
 	}
 	// The lazy+sized contract pages.yml enforces on every <img> applies to the
 	// masthead logo on all 20 wiki pages too.
-	logoAt := strings.Index(wikiTemplate, `src="logo-9routerx-128.png"`)
+	logoAt := strings.Index(wikiTemplate, `src="logo-zrouterx-128.png"`)
 	if logoAt < 0 {
 		t.Fatal("the wiki masthead has no logo")
 	}

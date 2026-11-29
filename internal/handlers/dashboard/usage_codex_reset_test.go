@@ -1,18 +1,19 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
 	"io"
 
-	"9routerx/proxy/internal/db"
 	"bytes"
 	json "encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"zrouterx/proxy/internal/db"
 
-	"9routerx/proxy/internal/auth"
-	"9routerx/proxy/internal/codexquota"
+	"zrouterx/proxy/internal/auth"
+	"zrouterx/proxy/internal/codexquota"
 )
 
 // insertResetCreditConn seeds a provider connection the reset-credit handlers

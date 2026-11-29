@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package updater
 
 import (
@@ -15,7 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"9routerx/proxy/internal/log"
+	"zrouterx/proxy/internal/log"
 )
 
 // FetchTimeout bounds one update-check fetch. The check runs against a

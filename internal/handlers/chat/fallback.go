@@ -1,23 +1,8 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/headroom"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/middleware"
-	"9routerx/proxy/internal/observ"
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/proxy/executor"
-	"9routerx/proxy/internal/resilience"
-	"9routerx/proxy/internal/securitylog"
-	"9routerx/proxy/internal/thinking"
-	"9routerx/proxy/internal/tokensaver"
-	"9routerx/proxy/internal/tokensaver/antislop"
-	"9routerx/proxy/internal/tracing"
-	"9routerx/proxy/internal/translator"
-	"9routerx/proxy/internal/usagetracker"
 	"bytes"
 	"context"
 	json "encoding/json/v2"
@@ -29,8 +14,24 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/headroom"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/middleware"
+	"zrouterx/proxy/internal/observ"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/proxy/executor"
+	"zrouterx/proxy/internal/resilience"
+	"zrouterx/proxy/internal/securitylog"
+	"zrouterx/proxy/internal/thinking"
+	"zrouterx/proxy/internal/tokensaver"
+	"zrouterx/proxy/internal/tokensaver/antislop"
+	"zrouterx/proxy/internal/tracing"
+	"zrouterx/proxy/internal/translator"
+	"zrouterx/proxy/internal/usagetracker"
 
-	internalproxy "9routerx/proxy/internal/proxy"
+	internalproxy "zrouterx/proxy/internal/proxy"
 )
 
 // StatusClientClosedRequest is the canonical HTTP status for client connection aborts (nginx 499).

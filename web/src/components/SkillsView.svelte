@@ -1,4 +1,5 @@
 <!-- 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id -->
+<!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { t } from '../lib/i18n.svelte'
   import { copyToClipboard } from '../lib/clipboard'
@@ -12,7 +13,7 @@
     isEntry?: boolean
   }
 
-  const repo = 'yanstd888/9routerx'
+  const repo = 'zaiyin/zrouterx'
   const branch = 'main'
   const baseFolder = 'skills'
   const githubRepoUrl = `https://github.com/${repo}`
@@ -22,7 +23,7 @@
   const skills: Skill[] = [
     {
       id: '9router',
-      name: '9RouterX (Entry)',
+      name: 'ZRouterX (Entry)',
       description:
         'Setup + index of all capabilities. Start here — covers base URL, auth, model discovery, and links to every capability skill.',
       endpoint: null,

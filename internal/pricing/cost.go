@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package pricing
 
 import "strings"
@@ -39,7 +40,7 @@ var (
 	// routed on the keyed paid lane (#410). That divergence is deliberate and
 	// recorded in internal/providers/model_formats_pricing_divergence_test.go,
 	// which fails when a new id starts disagreeing silently.
-	KnownFreeModels     = []string{"big-pickle"}
+	KnownFreeModels = []string{"big-pickle"}
 )
 
 // zeroPricing is what a free-namespace model costs.

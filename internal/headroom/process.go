@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package headroom
 
 import (
@@ -12,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/constants"
-	"9routerx/proxy/internal/proc"
+	"zrouterx/proxy/internal/constants"
+	"zrouterx/proxy/internal/proc"
 )
 
 // StartupTimeout is how long start waits for the proxy to stay up.

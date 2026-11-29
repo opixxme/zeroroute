@@ -1,11 +1,12 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package tray
 
 import (
 	"errors"
 	"fmt"
 
-	"9routerx/proxy/internal/service"
+	"zrouterx/proxy/internal/service"
 )
 
 // State is what the menu renders. Four values, not two: §C5 forbids showing
@@ -112,12 +113,12 @@ func (s Snapshot) CanStop() bool {
 func (s Snapshot) Title() string {
 	switch s.State {
 	case StateRunning:
-		return fmt.Sprintf("9RouterX (Port %d)", s.Port)
+		return fmt.Sprintf("ZRouterX (Port %d)", s.Port)
 	case StateStopped:
-		return "9RouterX (Stopped)"
+		return "ZRouterX (Stopped)"
 	case StatePortConflict:
-		return fmt.Sprintf("9RouterX (Port %d in use by foreign process (PID %d))", s.Port, s.PID)
+		return fmt.Sprintf("ZRouterX (Port %d in use by foreign process (PID %d))", s.Port, s.PID)
 	default:
-		return "9RouterX (Unknown)"
+		return "ZRouterX (Unknown)"
 	}
 }

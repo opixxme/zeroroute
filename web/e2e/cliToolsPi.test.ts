@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 /**
  * Issue #165: the CLI Tools page had no card for the pi / Oh My Pi coding
  * agents, so a user who connects them through `models.json` / `models.yml` had
@@ -27,8 +28,8 @@ import { startDashboard, type Dashboard } from './harness'
  * because that is the only line the card can keep now that the secret itself is
  * not readable from the dashboard. */
 const AGENTS = [
-  { card: 'Pi', id: 'pi', configPath: '.pi/agent/models.json', credentialLine: '<your-9routerx-api-key>' },
-  { card: 'Oh My Pi', id: 'omp', configPath: '.omp/agent/models.yml', credentialLine: '9ROUTERX_API_KEY' },
+  { card: 'Pi', id: 'pi', configPath: '.pi/agent/models.json', credentialLine: '<your-zrouterx-api-key>' },
+  { card: 'Oh My Pi', id: 'omp', configPath: '.omp/agent/models.yml', credentialLine: 'ZROUTERX_API_KEY' },
 ] as const
 
 let app: Dashboard
@@ -166,7 +167,7 @@ describe('CLI Tools page lists the pi / Oh My Pi agents (#165)', () => {
 
     const dialog = await openTool('Pi')
     const text = (await dialog.innerText()).replace(/\s+/g, ' ')
-    expect(text).toContain('<your-9routerx-api-key>')
+    expect(text).toContain('<your-zrouterx-api-key>')
     // An empty apiKey is not a placeholder: pi would send the provider without
     // auth and fail at runtime with a far less obvious error.
     expect(text).not.toContain('"apiKey":""')

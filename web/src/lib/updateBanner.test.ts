@@ -1,4 +1,7 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import {
   ASSET_BY_OS,
@@ -13,9 +16,19 @@ import {
 
 describe('asset per-OS mapping', () => {
   it('follows the documented naming convention', () => {
-    expect(ASSET_BY_OS.windows).toBe('9routerx_windows_amd64.exe')
-    expect(ASSET_BY_OS.macos).toBe('9routerx_darwin_arm64.tar.gz')
-    expect(ASSET_BY_OS.linux).toBe('9routerx_linux_amd64.tar.gz')
+    expect(ASSET_BY_OS.windows).toBe('zrouterx-windows-amd64.exe')
+    expect(ASSET_BY_OS.macos).toBe('zrouterx-darwin-arm64')
+    expect(ASSET_BY_OS.linux).toBe('zrouterx-linux-amd64')
+  })
+
+  it('names binaries uploaded by the release workflow', () => {
+    const workflow = readFileSync(join(import.meta.dirname, '../../../.github/workflows/release.yml'), 'utf8')
+    const uploadedAssets = workflow.match(/files: \|\n((?:[ \t]+[^\n]*\n)+)/)?.[1]
+    expect(uploadedAssets).toBeDefined()
+    const names = uploadedAssets!.trim().split(/\s+/)
+    for (const asset of Object.values(ASSET_BY_OS)) {
+      expect(names).toContain(asset)
+    }
   })
 
   it('maps a Windows UA to the windows asset', () => {
@@ -32,25 +45,30 @@ describe('asset per-OS mapping', () => {
     expect(assetForUserAgent('Mozilla/5.0 (X11; Linux x86_64)')).toBe(ASSET_BY_OS.linux)
   })
 
-  it('degrades to the linux tarball for an unknown or empty UA', () => {
+  it('degrades to the linux binary for an unknown or empty UA', () => {
     expect(assetForUserAgent('')).toBe(ASSET_BY_OS.linux)
     expect(assetForUserAgent('weird-robot-browser')).toBe(ASSET_BY_OS.linux)
   })
 })
 
 describe('release URL trust (anti link injection)', () => {
-  it('links the real release host', () => {
-    expect(releaseUrlTrust('https://github.com/yanstd888/9RouterX/releases/tag/v0.6.0')).toBe('trusted')
+  it('links the fork release host', () => {
+    expect(releaseUrlTrust('https://github.com/zaiyin/zrouterx/releases/tag/v0.6.0')).toBe('trusted')
+    expect(releaseUrlTrust('https://github.com/zaiyin/zrouterx/releases')).toBe('trusted')
+    expect(releaseUrlTrust('https://github.com/zaiyin/zrouterx/releases/latest')).toBe('trusted')
   })
 
   it('refuses lookalike hosts and other repos', () => {
-    expect(releaseUrlTrust('https://github.com.evil.example/yanstd888/9routerx/releases')).toBe('untrusted')
-    expect(releaseUrlTrust('https://github.com/other/9routerx/releases/latest')).toBe('untrusted')
-    expect(releaseUrlTrust('https://gitlab.com/yanstd888/9routerx/releases')).toBe('untrusted')
+    expect(releaseUrlTrust('https://github.com.evil.example/zaiyin/zrouterx/releases')).toBe('untrusted')
+    expect(releaseUrlTrust('https://github.com/other/zrouterx/releases/latest')).toBe('untrusted')
+    expect(releaseUrlTrust('https://gitlab.com/zaiyin/zrouterx/releases')).toBe('untrusted')
+    expect(releaseUrlTrust('https://github.com/zaiyin/zrouterx-lookalike/releases')).toBe('untrusted')
+    expect(releaseUrlTrust('https://github.com/yanstd888/9routerx/releases')).toBe('untrusted')
+    expect(releaseUrlTrust('https://github.com/zaiyin/zrouterx.evil/releases')).toBe('untrusted')
   })
 
   it('refuses non-https and non-URL values', () => {
-    expect(releaseUrlTrust('http://github.com/yanstd888/9routerx/releases')).toBe('untrusted')
+    expect(releaseUrlTrust('http://github.com/zaiyin/zrouterx/releases')).toBe('untrusted')
     expect(releaseUrlTrust('javascript:alert(1)')).toBe('untrusted')
     expect(releaseUrlTrust('not a url')).toBe('untrusted')
   })
@@ -125,6 +143,6 @@ describe('skip list (localStorage)', () => {
   })
 
   it('the npm command is the static, documented string', () => {
-    expect(NPM_PACKAGE_CMD).toBe('npm i -g 9routerx@latest')
+    expect(NPM_PACKAGE_CMD).toBe('npm i -g zrouterx@latest')
   })
 })

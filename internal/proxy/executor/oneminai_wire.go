@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"strings"
 
-	"9routerx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/proxy"
 )
 
 func oneminaiGuard(ctx context.Context, raw string) (context.Context, error) {

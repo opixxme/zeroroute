@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package resilience
 
 import (
@@ -7,7 +8,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
 )
 
 // Auto-prune permanently dead connections.
@@ -23,9 +23,9 @@ import (
 // so an operator can observe the would-evict lines before arming eviction.
 
 type autopruneConfig struct {
-	Enabled  bool
+	Enabled   bool
 	Threshold int
-	DryRun   bool
+	DryRun    bool
 }
 
 func loadAutoPruneConfig() autopruneConfig {
@@ -53,9 +53,9 @@ const autopruneWindow = time.Hour
 
 // autopruneState tracks consecutive permanent failures for one connection.
 type autopruneState struct {
-	count     int
-	firstAt   time.Time // when the current streak started
-	lastAt    time.Time
+	count   int
+	firstAt time.Time // when the current streak started
+	lastAt  time.Time
 }
 
 // AutoPruneTracker tracks permanent credential failures per connection and

@@ -193,6 +193,14 @@ func splice(changelog string, frags []string) string {
 
 	at := strings.Index(changelog, unreleasedHeading)
 	if at < 0 {
+		if end, ok := titleEnd(changelog); ok {
+			// After a release merge there is no [Unreleased] heading. Put the
+			// pending block under the H1, not above it: the dashboard renders
+			// the title first and release notes are extracted from headings
+			// below it.
+			return strings.TrimRight(changelog[:end], "\n") + "\n\n" + block + "\n\n" +
+				strings.TrimLeft(changelog[end:], "\n")
+		}
 		return block + "\n" + strings.TrimLeft(changelog, "\n")
 	}
 

@@ -221,3 +221,20 @@ func TestAssembleSeparatesFragmentsWithBlankLine(t *testing.T) {
 		}
 	}
 }
+
+func TestAssembleKeepsTitleWhenNoUnreleasedHeading(t *testing.T) {
+	root := newRepo(t, map[string]string{
+		"CHANGELOG.md":         "# Changelog\n\n## [v1.9.9] - 2026-10-01\n\n- initial\n",
+		".changes/219-chat.md": "### chat fix",
+	})
+	got := Assemble(root)
+	if got.Err != nil {
+		t.Fatalf("Assemble: %v", got.Err)
+	}
+	if !strings.HasPrefix(got.Markdown, "# Changelog") {
+		t.Fatalf("title lost when splicing after a release merge:\n%s", got.Markdown)
+	}
+	if !strings.Contains(got.Markdown, "## [Unreleased]") || !strings.Contains(got.Markdown, "### chat fix") {
+		t.Fatalf("pending fragment missing:\n%s", got.Markdown)
+	}
+}

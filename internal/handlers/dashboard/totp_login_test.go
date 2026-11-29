@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
@@ -13,7 +14,7 @@ import (
 	"github.com/pquerna/otp/totp"
 	"golang.org/x/crypto/bcrypt"
 
-	"9routerx/proxy/internal/auth"
+	"zrouterx/proxy/internal/auth"
 )
 
 func totpLoginRequest(t *testing.T, h *DashboardHandler, path, password, code string) *httptest.ResponseRecorder {

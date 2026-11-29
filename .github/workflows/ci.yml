@@ -189,7 +189,7 @@ jobs:
           printf '%s\n' "${CHANGED}"
           echo
 
-          if printf '%s\n' "${CHANGED}" | grep -qx 'CHANGELOG.md'; then
+          if grep -qx 'CHANGELOG.md' <<< "${CHANGED}"; then
             echo "::error::this PR edits CHANGELOG.md."
             echo "That file is written only by 'make changelog-merge' at release"
             echo "time. Move the entry into a new fragment instead:"
@@ -225,7 +225,7 @@ jobs:
             exit 0
           fi
 
-          if ! printf '%s\n' "${CHANGED}" | grep -qE '^\.changes/[^/]+\.md$'; then
+          if ! grep -qE '^\.changes/[^/]+\.md$' <<< "${CHANGED}"; then
             echo "::error::no changelog fragment in .changes/."
             echo "Add one named after this PR, containing the entry as it would"
             echo "appear under ## [Unreleased]:"

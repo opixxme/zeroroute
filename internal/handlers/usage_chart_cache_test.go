@@ -12,6 +12,23 @@ import (
 	"zrouterx/proxy/internal/db"
 )
 
+// todaySeedTime stays inside the daily window and on the same UTC date as the
+// chart's final bucket. The chart anchors its window at local midnight but
+// keys buckets by UTC date, so a fixed "-1 hour" offset (or local midnight
+// alone in a UTC+zone) can land in the previous bucket.
+func todaySeedTime(now time.Time) time.Time {
+	localStart := localMidnight(now)
+	utc := now.UTC()
+	seed := time.Date(utc.Year(), utc.Month(), utc.Day(), 0, 0, 0, 0, time.UTC).Add(time.Second)
+	if seed.Before(localStart) {
+		seed = localStart.Add(time.Second)
+	}
+	if !seed.Before(now) {
+		seed = now
+	}
+	return seed
+}
+
 // chartBodies runs the chart handler and decodes the bucket list it wrote.
 func chartBodies(t *testing.T, repo *db.Repo, period string) []chartBucket {
 	t.Helper()
@@ -54,7 +71,7 @@ func TestUsageChartSingleScanPerCacheEntry(t *testing.T) {
 
 	scans := chartScanCounter(t)
 
-	now := time.Now().UTC()
+	now := time.Now()
 	// 40 days of history: enough that the rollup range read and the history
 	// scan are real work, and that a 30d window's span is fully covered.
 	for i := 1; i <= 40; i++ {
@@ -81,7 +98,7 @@ func TestUsageChartSingleScanPerCacheEntry(t *testing.T) {
 
 	// A row written after the first read must fold into today's bucket by the
 	// second read — without a second full-range scan.
-	seedDailyHistoryAt(t, repo, now.Add(-time.Minute), "sk-test", 40, 20, 0.001)
+	seedDailyHistoryAt(t, repo, todaySeedTime(now), "sk-test", 40, 20, 0.001)
 	second := chartBodies(t, repo, "30d")
 	if *scans != 1 {
 		t.Fatalf("history scans after a repeat poll = %d, want still 1 (the delta must fold from the watermark)", *scans)
@@ -115,9 +132,9 @@ func TestUsageChartAllPeriodSingleScan(t *testing.T) {
 
 	scans := chartScanCounter(t)
 
-	now := time.Now().UTC()
+	now := time.Now()
 	seedDailyHistoryAt(t, repo, now.AddDate(0, 0, -100), "sk-test", 100, 50, 0.01)
-	seedDailyHistoryAt(t, repo, now.Add(-time.Hour), "sk-test", 10, 5, 0.001)
+	seedDailyHistoryAt(t, repo, todaySeedTime(now), "sk-test", 10, 5, 0.001)
 
 	if got := chartBodies(t, repo, "all"); len(got) < 101 {
 		t.Fatalf("all buckets = %d, want at least 101 (oldest day through today)", len(got))
@@ -150,7 +167,7 @@ func TestUsageChartRollupOnlyChangeRebuilds(t *testing.T) {
 
 	scans := chartScanCounter(t)
 
-	now := time.Now().UTC()
+	now := time.Now()
 	seedDailyHistoryAt(t, repo, now.AddDate(0, 0, -3), "sk-test", 100, 50, 0.01)
 
 	if got := chartBodies(t, repo, "7d"); len(got) != 7 {

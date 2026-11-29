@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package service
 
 import (
@@ -16,7 +17,7 @@ func TestInstallLaunchdWritesPlistAndLoads(t *testing.T) {
 	home := setHome(t)
 	calls := stubRun(t)
 
-	info, err := installLaunchd("/Applications/9routerx", []string{"--rtk=true"})
+	info, err := installLaunchd("/Applications/zrouterx", []string{"--rtk=true"})
 	if err != nil {
 		t.Fatalf("installLaunchd() error = %v", err)
 	}
@@ -45,7 +46,7 @@ func TestInstallLaunchdLoadFailure(t *testing.T) {
 		return "", nil
 	})
 
-	info, err := installLaunchd("/Applications/9routerx", nil)
+	info, err := installLaunchd("/Applications/zrouterx", nil)
 	if err == nil {
 		t.Fatal("installLaunchd() error = nil, want error when load fails")
 	}
@@ -176,7 +177,7 @@ func TestControlLaunchd(t *testing.T) {
 // TestLaunchdPlistRoundTripsThroughXMLParser checks the plist is well-formed and
 // that args with &, <, > and quotes decode back byte for byte.
 func TestLaunchdPlistRoundTripsThroughXMLParser(t *testing.T) {
-	exe := "/Applications/9routerx"
+	exe := "/Applications/zrouterx"
 	args := []string{"--rtk=true", "--name=A & B <c> \"d\""}
 	dict, version := parseLaunchdPlist(t, renderLaunchdPlist(exe, args))
 
@@ -205,7 +206,7 @@ func TestLaunchdPlistRoundTripsThroughXMLParser(t *testing.T) {
 // skipped where neither exists.
 func TestLaunchdPlistAcceptedByValidator(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "agent.plist")
-	plist := renderLaunchdPlist("/Applications/9routerx", []string{"--rtk=true", "--name=A & B"})
+	plist := renderLaunchdPlist("/Applications/zrouterx", []string{"--rtk=true", "--name=A & B"})
 	if err := os.WriteFile(path, []byte(plist), 0o644); err != nil {
 		t.Fatal(err)
 	}

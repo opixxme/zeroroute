@@ -1,4 +1,4 @@
-// 9RouterX — native executor for Naver CLOVA Studio Chat Completions v3.
+// ZRouterX — native executor for Naver CLOVA Studio Chat Completions v3.
 // OmniRoute 632d84f5: open-sse/executors/clova-studio.ts and the paired
 // openai-to-clova / clova-to-openai translators. CLOVA is a proprietary format
 // and always streams upstream, even for non-streaming clients.
@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/translator"
 )
 
 // ForwardClovaStudio translates OpenAI chat traffic to the pinned v3 endpoint

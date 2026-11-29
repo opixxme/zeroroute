@@ -12,9 +12,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/translator"
 	"google.golang.org/protobuf/encoding/protowire"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/translator"
 )
 
 type devinDesktopTestTransport func(*http.Request) (*http.Response, error)

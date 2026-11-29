@@ -1,19 +1,20 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
 	"net/http"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/freeresilience"
-	"9routerx/proxy/internal/handlers/shared"
-	"9routerx/proxy/internal/middleware"
-	"9routerx/proxy/internal/modelhealth"
-	"9routerx/proxy/internal/observ"
-	"9routerx/proxy/internal/resilience"
-	"9routerx/proxy/internal/semanticcache"
-	"9routerx/proxy/internal/webexec"
 	"github.com/go-chi/chi/v5"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/freeresilience"
+	"zrouterx/proxy/internal/handlers/shared"
+	"zrouterx/proxy/internal/middleware"
+	"zrouterx/proxy/internal/modelhealth"
+	"zrouterx/proxy/internal/observ"
+	"zrouterx/proxy/internal/resilience"
+	"zrouterx/proxy/internal/semanticcache"
+	"zrouterx/proxy/internal/webexec"
 )
 
 // Default probe URLs for proxy pool health checks.

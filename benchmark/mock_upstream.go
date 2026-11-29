@@ -1,6 +1,7 @@
 //go:build ignore
 
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package main
 
 import (
@@ -49,9 +50,9 @@ type mockFeatures struct {
 // problem to report, not the mock's.
 func detectMockFeatures(body []byte) mockFeatures {
 	var req struct {
-		Model           string `json:"model"`
-		Tools           []any  `json:"tools"`
-		ReasoningEffort string `json:"reasoning_effort"`
+		Model            string `json:"model"`
+		Tools            []any  `json:"tools"`
+		ReasoningEffort  string `json:"reasoning_effort"`
 		IncludeReasoning bool   `json:"include_reasoning"`
 	}
 	if err := json.Unmarshal(body, &req); err != nil {
@@ -155,7 +156,7 @@ func main() {
 			return
 		}
 		var body struct {
-			Stream bool `json:"stream"`
+			Stream bool  `json:"stream"`
 			Tools  []any `json:"tools"`
 		}
 		if err := json.Unmarshal(raw, &body); err != nil {

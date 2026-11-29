@@ -1,14 +1,15 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dbtest
 
 import (
 	"database/sql"
 	"fmt"
 
-	"9routerx/proxy/internal/db"
+	"zrouterx/proxy/internal/db"
 )
 
-// SchemaStatements returns all CREATE TABLE statements used by 9routerx tests.
+// SchemaStatements returns all CREATE TABLE statements used by zrouterx tests.
 // Matches the canonical schema shared with the Next.js dashboard.
 func SchemaStatements() []string {
 	return []string{

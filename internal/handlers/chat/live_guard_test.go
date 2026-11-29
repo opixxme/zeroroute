@@ -1,11 +1,13 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
 	"net/http"
-	"os"
 	"strings"
 	"testing"
+
+	"zrouterx/proxy/internal/envcompat"
 )
 
 // Live tests reach a real provider over the network using the operator's own
@@ -28,15 +30,14 @@ import (
 //
 //	make test-live
 //
-// which is `9ROUTERX_LIVE_TESTS=1 go test ./internal/handlers/chat/ -v -run 'Live|MuseSpark'`.
+// which is `ZROUTERX_LIVE_TESTS=1 go test ./internal/handlers/chat/ -v -run 'Live|MuseSpark'`.
 
-// liveUpstreamEnv is the opt-in variable. The 9ROUTER_ prefix keeps it from
-// colliding with a real runtime setting and makes it greppable.
-const liveUpstreamEnv = "9ROUTERX_LIVE_TESTS"
+// liveUpstreamEnv is the opt-in variable for real-provider tests.
+const liveUpstreamEnv = "ZROUTERX_LIVE_TESTS"
 
 // liveUpstreamEnabled reports whether live upstream tests were opted into.
 func liveUpstreamEnabled() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv(liveUpstreamEnv))) {
+	switch strings.ToLower(strings.TrimSpace(envcompat.Getenv(liveUpstreamEnv))) {
 	case "1", "true", "yes", "on":
 		return true
 	default:

@@ -1,4 +1,5 @@
 # 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+# ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 name: CI
 
 on:
@@ -281,33 +282,33 @@ jobs:
       - name: Vet
         run: go vet ./...
 
-      # ROUTERX_BLOCK_NET=1 boots every package whose tests import
+      # ZROUTERX_BLOCK_NET=1 boots every package whose tests import
       # internal/testnet with outbound network sealed: a test that forgot to
       # stub its upstream fails with "network disabled for tests — stub your
       # upstream" instead of whatever the real service's rate limiter answers
       # that day. httptest servers are loopback and stay reachable.
       - name: Test
         env:
-          ROUTERX_BLOCK_NET: "1"
+          ZROUTERX_BLOCK_NET: "1"
         run: go test ./... -v
 
       # The binary is built with Go's default -pgo=auto, which silently stops
-      # applying cmd/9routerx/default.pgo the moment that file is renamed,
+      # applying cmd/zrouterx/default.pgo the moment that file is renamed,
       # gitignored, .dockerignore'd, or a -pgo=off flag creeps in. Nothing about
       # the build would fail — it would just quietly get slower, so the flag is
       # asserted here instead of trusted.
       - name: Build
-        run: go build -ldflags="-s -w" -o /tmp/9routerx ./cmd/9routerx/
+        run: go build -ldflags="-s -w" -o /tmp/zrouterx ./cmd/zrouterx/
 
       - name: Assert PGO is applied
         run: |
-          go version -m /tmp/9routerx | grep -q -- '-pgo=' || {
+          go version -m /tmp/zrouterx | grep -q -- '-pgo=' || {
             echo "::error::PGO profile not applied to the release binary."
-            echo "Check that cmd/9routerx/default.pgo is committed and that"
+            echo "Check that cmd/zrouterx/default.pgo is committed and that"
             echo "no build step passes -pgo=off."
             exit 1
           }
-          go version -m /tmp/9routerx | grep -- '-pgo='
+          go version -m /tmp/zrouterx | grep -- '-pgo='
 
       # Every gate above is structurally blind to the DOM. `tsc` reads types,
       # `vite build` bundles, the ratchet counts diagnostics, and `go test`
@@ -317,7 +318,7 @@ jobs:
       # dropped the confirm() on delete and regenerate, and every gate stayed
       # green. This job drives the real binary in a real browser.
       - name: Build binary for E2E
-        run: go build -o 9routerx ./cmd/9routerx/
+        run: go build -o zrouterx ./cmd/zrouterx/
 
       - name: Install Chromium
         working-directory: web
@@ -372,7 +373,7 @@ jobs:
       # platform where systray needs no cgo or pkg-config, so the build that
       # proves the file still compiles is free here and exists nowhere else.
       - name: Build tray binary
-        run: go build -o /dev/null ./cmd/9routerx-tray/
+        run: go build -o /dev/null ./cmd/zrouterx-tray/
 
   # The `test` job above runs `go test ./...` without -race, so a data race
   # could merge green and only surface on a user's machine under load. The
@@ -470,7 +471,7 @@ jobs:
         run: go test -tags=integration -race -count=1 -timeout 10m ./internal/integration/... -v
 
   # The Dockerfile was only ever built by release.yml, on a tag. Every breakage
-  # it can suffer — a .dockerignore entry that swallows cmd/9routerx/, a
+  # it can suffer — a .dockerignore entry that swallows cmd/zrouterx/, a
   # go.mod bump that misses a stage, web/embed.go failing on a missing dist —
   # stayed invisible until a release, where the only fix is re-tagging. This
   # job builds the image on every PR and pushes nothing.
@@ -488,7 +489,7 @@ jobs:
           context: .
           platforms: linux/amd64
           load: true
-          tags: 9routerx:ci
+          tags: zrouterx:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -499,13 +500,13 @@ jobs:
       # Docker build context.
       - name: Assert PGO survived the Docker build context
         run: |
-          cid=$(docker create 9routerx:ci)
-          docker cp "$cid":/usr/local/bin/9routerx /tmp/from-image
+          cid=$(docker create zrouterx:ci)
+          docker cp "$cid":/usr/local/bin/zrouterx /tmp/from-image
           docker rm "$cid" >/dev/null
           go version -m /tmp/from-image | grep -q -- '-pgo=' || {
             echo "::error::PGO profile missing inside the Docker image."
             echo "Check .dockerignore for an entry that would drop"
-            echo "cmd/9routerx/default.pgo from the build context."
+            echo "cmd/zrouterx/default.pgo from the build context."
             exit 1
           }
           go version -m /tmp/from-image | grep -- '-pgo='
@@ -606,12 +607,12 @@ jobs:
                 ;;
             esac
           }
-          check 9routerx-linux-amd64        linux/amd64   "x86-64"
-          check 9routerx-linux-arm64        linux/arm64   "aarch64"
-          check 9routerx-darwin-amd64       darwin/amd64  "Mach-O 64-bit x86_64"
-          check 9routerx-darwin-arm64       darwin/arm64  "Mach-O 64-bit arm64"
-          check 9routerx-windows-amd64.exe  windows/amd64 "PE32+"
-          check 9routerx-tray-windows-amd64.exe windows/amd64 "PE32+"
+          check zrouterx-linux-amd64        linux/amd64   "x86-64"
+          check zrouterx-linux-arm64        linux/arm64   "aarch64"
+          check zrouterx-darwin-amd64       darwin/amd64  "Mach-O 64-bit x86_64"
+          check zrouterx-darwin-arm64       darwin/arm64  "Mach-O 64-bit arm64"
+          check zrouterx-windows-amd64.exe  windows/amd64 "PE32+"
+          check zrouterx-tray-windows-amd64.exe windows/amd64 "PE32+"
           exit "$fail"
 
       # The updater verifies a download against SHA256SUMS.txt before it renames
@@ -621,9 +622,9 @@ jobs:
       - name: Assert SHA256SUMS covers every artifact
         run: |
           set -euo pipefail
-          for f in 9routerx-linux-amd64 9routerx-linux-arm64 \
-                   9routerx-darwin-amd64 9routerx-darwin-arm64 \
-                   9routerx-windows-amd64.exe 9routerx-tray-windows-amd64.exe; do
+          for f in zrouterx-linux-amd64 zrouterx-linux-arm64 \
+                   zrouterx-darwin-amd64 zrouterx-darwin-arm64 \
+                   zrouterx-windows-amd64.exe zrouterx-tray-windows-amd64.exe; do
             grep -q "  $f\$" SHA256SUMS.txt || {
               echo "::error::SHA256SUMS.txt has no entry for $f"
               exit 1

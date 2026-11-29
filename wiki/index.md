@@ -4,11 +4,11 @@ order: 1
 section: Getting Started
 ---
 
-# 9RouterX
+# ZRouterX
 
 **Never stop coding. Save 20-40% tokens with RTK + auto-fallback to FREE & cheap AI models.**
 
-9routerx is a single Go binary that serves both the proxy APIs and the dashboard — no Node.js at runtime. This page is the entry point to the whole wiki.
+zrouterx is a single Go binary that serves both the proxy APIs and the dashboard — no Node.js at runtime. This page is the entry point to the whole wiki.
 
 ## Start here
 
@@ -37,7 +37,7 @@ section: Getting Started
 ## Running in 30 seconds
 
 ```bash
-9routerx
+zrouterx
 # Dashboard: http://localhost:20128 (initial password: 123456)
 ```
 
@@ -49,7 +49,7 @@ lane; Kiro still requires a supported credential flow.
 ## Which version am I on?
 
 ```bash
-9routerx version
+zrouterx version
 ```
 
 Some features on this site arrived in a specific release. Where that matters, the

@@ -1,11 +1,12 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
 	"slices"
 	"testing"
 
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/providers"
 )
 
 // nodeIDPrefixes and providers.CompatibleNodeWires describe the same set of

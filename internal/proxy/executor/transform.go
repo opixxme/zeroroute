@@ -1,16 +1,17 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package executor
 
 import (
-	"9routerx/proxy/internal/log"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
 	"regexp"
 	"slices"
 	"strings"
+	"zrouterx/proxy/internal/log"
 
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/providers"
 )
 
 // ExtractSimpleText extracts text from jsontext.Value (string or array[text]).

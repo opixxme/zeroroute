@@ -1,9 +1,8 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package media
 
 import (
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/providers"
 	"context"
 	"database/sql"
 	"encoding/base64"
@@ -15,6 +14,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/providers"
 )
 
 var ideogramImageBytes = []byte("ideogram-fake-png-bytes")

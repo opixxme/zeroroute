@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/translator"
 )
 
 func TestDevinDesktopMalformedStreamNeverSucceeds(t *testing.T) {

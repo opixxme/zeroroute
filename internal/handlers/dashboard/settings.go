@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
@@ -18,17 +19,17 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"9routerx/proxy/internal/auth"
-	"9routerx/proxy/internal/budget"
-	"9routerx/proxy/internal/config"
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/handlers/chat"
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/piivault"
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/proxy/executor"
-	"9routerx/proxy/internal/thinking"
-	"9routerx/proxy/internal/updater"
+	"zrouterx/proxy/internal/auth"
+	"zrouterx/proxy/internal/budget"
+	"zrouterx/proxy/internal/config"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/handlers/chat"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/piivault"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/proxy/executor"
+	"zrouterx/proxy/internal/thinking"
+	"zrouterx/proxy/internal/updater"
 )
 
 // Dashboard client headers, matching the Next dashboard settings/database route.
@@ -219,7 +220,7 @@ func (h *DashboardHandler) HandleExportDatabase(w http.ResponseWriter, r *http.R
 	}
 
 	nowStr := time.Now().Format("2006-01-02")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="9routerx-backup-%s.json"`, nowStr))
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="zrouterx-backup-%s.json"`, nowStr))
 	handlerutil.WriteJSONIndented(w, http.StatusOK, payload)
 }
 

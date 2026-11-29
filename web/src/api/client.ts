@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 export interface DatabaseStats {
   databaseSizeBytes: number
   reclaimableBytes: number
@@ -16,7 +17,7 @@ export interface PruneUsageResult {
   carriedTokens?: number
   cutoff: string
 }
-// Typed API client for the 9RouterX native dashboard
+// Typed API client for the ZRouterX native dashboard
 
 export interface ProviderConnection {
   id: string
@@ -1320,7 +1321,7 @@ export interface JailbreakMatch {
 
 export function isAuthenticated(): boolean {
   if (typeof window === 'undefined') return false
-  if (sessionStorage.getItem('9routerx_auth') === 'true' || localStorage.getItem('9routerx_auth') === 'true') {
+  if (sessionStorage.getItem('zrouterx_auth') === 'true' || localStorage.getItem('zrouterx_auth') === 'true') {
     return true
   }
   if (typeof document !== 'undefined' && document.cookie.includes('auth_token=')) {
@@ -1337,7 +1338,7 @@ export function isUsableAPIKey(value: string): boolean {
 
 export function getStoredAPIKey(): string {
   if (typeof localStorage === 'undefined') return ''
-  const value = (localStorage.getItem('9routerx_key') || '').trim()
+  const value = (localStorage.getItem('zrouterx_key') || '').trim()
   return isUsableAPIKey(value) ? value : ''
 }
 
@@ -1429,11 +1430,11 @@ export function handleUnauthorized(path?: string) {
 
   // Clear stale local auth session tokens and invalid stored keys
   if (typeof sessionStorage !== 'undefined') {
-    sessionStorage.removeItem('9routerx_auth')
+    sessionStorage.removeItem('zrouterx_auth')
   }
   if (typeof localStorage !== 'undefined') {
-    localStorage.removeItem('9routerx_auth')
-    localStorage.removeItem('9routerx_key')
+    localStorage.removeItem('zrouterx_auth')
+    localStorage.removeItem('zrouterx_key')
   }
 
   // Debounce multiple concurrent 401 responses
@@ -2507,7 +2508,7 @@ export const api = {
       }
     } catch {}
     try {
-      const res = await fetch('https://raw.githubusercontent.com/yanstd888/9routerx/main/CHANGELOG.md')
+      const res = await fetch('https://raw.githubusercontent.com/zaiyin/zrouterx/main/CHANGELOG.md')
       if (res.ok) {
         const text = await res.text()
         if (text && text.trim().length > 0) return text
@@ -2839,8 +2840,8 @@ export const api = {
       const data = await res.json()
       // The server sets the httpOnly auth_token cookie; this flag only drives
       // the client-side gate (isAuthenticated) since JS cannot read it.
-      sessionStorage.setItem('9routerx_auth', 'true')
-      localStorage.setItem('9routerx_auth', 'true')
+      sessionStorage.setItem('zrouterx_auth', 'true')
+      localStorage.setItem('zrouterx_auth', 'true')
       return { success: true, mustChangePassword: !!data.mustChangePassword }
     }
     let errText = 'Invalid password'
@@ -2920,8 +2921,8 @@ export const api = {
       // Server-side revocation is best-effort: if it cannot be reached the
       // local session must still be cleared and the user signed out.
     }
-    sessionStorage.removeItem('9routerx_auth')
-    localStorage.removeItem('9routerx_auth')
+    sessionStorage.removeItem('zrouterx_auth')
+    localStorage.removeItem('zrouterx_auth')
   },
   // Jailbreak
   getJailbreak: () => request<JailbreakDoc>('/api/jailbreak'),

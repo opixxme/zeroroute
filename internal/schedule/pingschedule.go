@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package schedule holds the anchored ping schedule: the wall-clock slots at
 // which a provider connection is pinged so a fresh quota window starts on time
 // (port of upstream src/shared/services/quotaPingSchedule.js).

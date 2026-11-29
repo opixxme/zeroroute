@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package providers
 
 import (
@@ -168,7 +169,7 @@ func TestTokenHarborFreeDeepseekIsNotUnknown(t *testing.T) {
 }
 
 // Port of upstream tests/unit/gpt-6-context-window.test.js (89ffac5a), minus
-// the gateway rows 9routerx does not carry (Kiro 272k / Codex 272k+372k /
+// the gateway rows zrouterx does not carry (Kiro 272k / Codex 272k+372k /
 // Devin CLI 200k live in this port's provider tables, not in capabilities.js).
 // The order of the tier rows is the load-bearing part: move mini/nano below
 // *gpt-5.4* and they silently report 1.05M.

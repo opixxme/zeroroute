@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package semanticcache
 
 import (
@@ -10,8 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/translator"
 )
 
 // Cache coordinates prompt/response caching with thread-safety and TTL support.

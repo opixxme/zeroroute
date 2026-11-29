@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package middleware
 
 import (
@@ -33,7 +34,7 @@ import (
 //     TLS (directly or through a proxy that set x-forwarded-proto=https).
 //     Sending HSTS on plain HTTP is ignored by browsers, so it is simply
 //     omitted until it can do anything.
-const CSPScriptHash = "'sha256-pBeg18co1lmot6fRw3+Vt7tSkHpVPNdT1rJbVN3ir5c='"
+const CSPScriptHash = "'sha256-yC3teMaUd0wLo+qGl2KiePSK47yGJtlnyw9H63LTbwk='"
 
 // contentSecurityPolicy is one string so the header and its test cannot drift
 // apart: the test asserts the pinned script hash still matches the inline

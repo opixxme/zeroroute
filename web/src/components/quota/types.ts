@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Port of 9router Next.js ProviderLimits/utils.js for the native Go dashboard.
 // Pure helpers + localStorage quota cache + quota visibility filtering.
 import { getModelsByProviderId } from '../../lib/models'

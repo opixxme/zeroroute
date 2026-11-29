@@ -1,4 +1,5 @@
 <!-- 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id -->
+<!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { t } from '../lib/i18n.svelte'
   import { onMount, onDestroy } from 'svelte'
@@ -761,7 +762,7 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
 
   onMount(async () => {
     try {
-      const savedLocale = localStorage.getItem('9routerx-locale') || localStorage.getItem('locale')
+      const savedLocale = localStorage.getItem('zrouterx-locale') || localStorage.getItem('locale')
       if (savedLocale) locale = savedLocale
     } catch {
       // localStorage throws in private-browsing modes; the default locale is

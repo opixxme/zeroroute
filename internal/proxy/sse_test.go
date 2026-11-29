@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package proxy
 
 import (
@@ -8,9 +9,9 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"testing/iotest"
-	"sync"
 	"time"
 )
 
@@ -188,7 +189,6 @@ func (m *mockResponseWriter) wasFlushed() bool {
 	defer m.mu.Unlock()
 	return m.flushed
 }
-
 
 func TestHeartbeatWriter_EmitsKeepAliveWhenIdle(t *testing.T) {
 	rec := &mockResponseWriter{}

@@ -1,8 +1,8 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package executor
 
 import (
-	"9routerx/proxy/internal/log"
 	"bytes"
 	"context"
 	"crypto/hmac"
@@ -18,13 +18,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"zrouterx/proxy/internal/log"
 
 	"github.com/google/uuid"
 
-	"9routerx/proxy/internal/constants"
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/constants"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/translator"
 )
 
 // jsonErrorBody renders an error payload as JSON.

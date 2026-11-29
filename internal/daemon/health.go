@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package daemon
 
 import (
@@ -11,7 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/proc"
+	"zrouterx/proxy/internal/envcompat"
+	"zrouterx/proxy/internal/proc"
 )
 
 // Flag names and the environment marker shared by the CLI, the child argument
@@ -24,7 +26,7 @@ const (
 	// BackgroundAlias is the short form as it appears in argv.
 	BackgroundAlias = "-d"
 	// EnvBackground marks a process started as a background daemon.
-	EnvBackground = "9ROUTERX_BACKGROUND"
+	EnvBackground = "ZROUTERX_BACKGROUND"
 )
 
 // HealthPath is the endpoint Start polls; it is public and answers without a
@@ -33,7 +35,7 @@ const HealthPath = "/health"
 
 // IsBackgroundProcess reports whether this process was spawned as a daemon.
 func IsBackgroundProcess() bool {
-	return os.Getenv(EnvBackground) == "1"
+	return envcompat.Getenv(EnvBackground, "NINEROUTER_BACKGROUND") == "1"
 }
 
 // healthClient skips the shared transport pool: this one request is made once,

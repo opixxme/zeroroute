@@ -1,20 +1,21 @@
 //go:build integration
 
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package integration
 
 import (
 	"io"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/envcompat"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/translator"
 )
 
 // A keyless live call to the OpenCode free tier.
@@ -27,7 +28,7 @@ import (
 //
 // Two consequences:
 //
-//   - It is opt-in via 9ROUTERX_LIVE_OPENCODE=1. CI never sets it, so a run
+//   - It is opt-in via ZROUTERX_LIVE_OPENCODE=1. CI never sets it, so a run
 //     without the variable skips instead of reaching the network.
 //   - A refusal from the provider is not this gateway's defect. The free tier
 //     is shared and rate limited per IP, so 403/429/5xx skip with the body
@@ -36,12 +37,12 @@ import (
 //
 // Run it with:
 //
-//	9ROUTERX_LIVE_OPENCODE=1 go test -tags=integration ./internal/integration/ \
+//	ZROUTERX_LIVE_OPENCODE=1 go test -tags=integration ./internal/integration/ \
 //	    -run TestLiveOpenCode -v
-const liveOpenCodeEnv = "9ROUTERX_LIVE_OPENCODE"
+const liveOpenCodeEnv = "ZROUTERX_LIVE_OPENCODE"
 
 func liveOpenCodeEnabled() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv(liveOpenCodeEnv))) {
+	switch strings.ToLower(strings.TrimSpace(envcompat.Getenv(liveOpenCodeEnv))) {
 	case "1", "true", "yes", "on":
 		return true
 	default:

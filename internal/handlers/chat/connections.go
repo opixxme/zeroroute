@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
@@ -8,23 +9,23 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
-	"strconv"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"9routerx/proxy/internal/constants"
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/models"
-	"9routerx/proxy/internal/providers"
-	internalproxy "9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/proxy/oauth"
-	"9routerx/proxy/internal/translator"
-	"9routerx/proxy/internal/updater"
+	"zrouterx/proxy/internal/constants"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/models"
+	"zrouterx/proxy/internal/providers"
+	internalproxy "zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/proxy/oauth"
+	"zrouterx/proxy/internal/translator"
+	"zrouterx/proxy/internal/updater"
 )
 
 // CredentialFallbacks maps search/tool providers to the primary chat provider whose API key can be reused.

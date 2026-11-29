@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package proxy
 
 import (
@@ -11,7 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"9routerx/proxy/internal/constants"
+	"zrouterx/proxy/internal/constants"
 )
 
 // newPoolTransport builds the transport shape the chat handler caches per
@@ -111,7 +112,7 @@ func TestDoRequestStrictProxyRefusesWhenProxyIsUnreachable(t *testing.T) {
 	upstream, directHits := okUpstream(t)
 	deadPort := closedProxyPort(t)
 
-	client := ForbidDirectReplay(poolClient("http://"+deadPort))
+	client := ForbidDirectReplay(poolClient("http://" + deadPort))
 	if _, err := DoRequest(context.Background(), client, http.MethodPost, upstream.URL, nil, []byte(`{}`)); err == nil {
 		t.Fatal("an unreachable strict proxy must fail the request")
 	}

@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package testnet seals the test process against outbound network access.
 //
 // P0 Step 4 of the program plan requires the suite to be safe with outbound
@@ -22,16 +23,22 @@ import (
 	"net/http"
 	"os"
 	"syscall"
+
+	"zrouterx/proxy/internal/envcompat"
 )
 
 func init() {
-	// The CI test job sets ROUTERX_BLOCK_NET=1 so every package whose tests
+	// The CI test job sets ZROUTERX_BLOCK_NET=1 so every package whose tests
 	// blank-import this one boots sealed; packages whose TestMain calls Seal
 	// explicitly are sealed either way (Seal is idempotent). Without the env
 	// the import is inert and local runs behave exactly as before.
-	if os.Getenv("ROUTERX_BLOCK_NET") == "1" {
+	if blockNetEnabled() {
 		Seal()
 	}
+}
+
+func blockNetEnabled() bool {
+	return envcompat.Getenv("ZROUTERX_BLOCK_NET", "ROUTERX_BLOCK_NET") == "1"
 }
 
 // dialer is the loopback-only replacement for the transport dialer.

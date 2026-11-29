@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 /**
  * The four surfaces #224 collapsed that the API-key suite does not already
  * cover: the top bar, the quota tracker header, the proxy-pool add dialog, and

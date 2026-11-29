@@ -1,12 +1,12 @@
 {
-  "name": "9routerx-web",
+  "name": "zrouterx-web",
   "private": true,
   "version": "1.5.64",
-  "description": "9RouterX native Svelte 5 dashboard — providers, combos, API keys, usage and settings for the Go gateway",
+  "description": "ZRouterX native Svelte 5 dashboard — providers, combos, API keys, usage and settings for the Go gateway",
   "author": "Muhammad Dian (yanstd888) <https://github.com/yanstd888/>",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/yanstd888/9routerx.git",
+    "url": "git+https://github.com/zaiyin/zrouterx.git",
     "directory": "web"
   },
   "license": "MIT",

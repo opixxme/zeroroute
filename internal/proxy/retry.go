@@ -1,15 +1,15 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package proxy
 
 import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
-	"strconv"
 	"time"
 
-	"9routerx/proxy/internal/log"
+	"zrouterx/proxy/internal/envcompat"
+	"zrouterx/proxy/internal/log"
 )
 
 // transientRetryPolicy is the Go form of upstream's DEFAULT_RETRY_CONFIG
@@ -46,12 +46,12 @@ func resolveSeatBudget(ctx context.Context) int {
 			return val
 		}
 	}
-	for _, envVar := range []string{"SEAT_ATTEMPT_BUDGET_MS", "9ROUTERX_SEAT_ATTEMPT_BUDGET_MS", "NINEROUTER_SEAT_ATTEMPT_BUDGET_MS"} {
-		if val := os.Getenv(envVar); val != "" {
-			if ms, err := strconv.Atoi(val); err == nil && ms > 0 {
-				return ms
-			}
-		}
+	if ms, ok := envcompat.GetPositiveInt(
+		"SEAT_ATTEMPT_BUDGET_MS",
+		"ZROUTERX_SEAT_ATTEMPT_BUDGET_MS",
+		"NINEROUTER_SEAT_ATTEMPT_BUDGET_MS",
+	); ok {
+		return ms
 	}
 	return 0
 }

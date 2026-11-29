@@ -1,23 +1,23 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package handlers
 
 import (
 	json "encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
-	"9routerx/proxy/internal/auth"
-	"9routerx/proxy/internal/db"
+	"zrouterx/proxy/internal/auth"
+	"zrouterx/proxy/internal/db"
 
 	"github.com/go-chi/chi/v5"
 )
 
 // TestSetupServerRouter_MCPTokenAuthenticatesWithoutSession pins the MCP HTTP
-// lane to its own credential. The MCP client carries only ROUTERX_MCP_TOKEN;
+// lane to its own credential. The MCP client carries only ZROUTERX_MCP_TOKEN;
 // it never has a dashboard session or a client API key, so the endpoint must
 // sit outside the RequireDashboardAuth group — mounted inside it, the gate
 // answered "dashboard session required" to the very token the endpoint was
@@ -31,7 +31,9 @@ import (
 //   - no session cookie involved anywhere
 func TestSetupServerRouter_MCPTokenAuthenticatesWithoutSession(t *testing.T) {
 	t.Setenv("JWT_SECRET", "mcp-router-test-secret")
-	t.Setenv("ROUTERX_MCP_TOKEN", "mcp-test-token")
+	t.Setenv("ZROUTERX_MCP_TOKEN", "mcp-test-token")
+	t.Setenv("9ROUTERX_MCP_TOKEN", "")
+	t.Setenv("ROUTERX_MCP_TOKEN", "")
 	database, cleanup := setupTestDB(t)
 	defer cleanup()
 	repo := db.NewRepo(database)
@@ -99,22 +101,13 @@ func TestSetupServerRouter_MCPTokenAuthenticatesWithoutSession(t *testing.T) {
 }
 
 // TestSetupServerRouter_MCPDisabledWithoutToken pins the safe default: with no
-// ROUTERX_MCP_TOKEN the HTTP endpoint refuses every call with 403 instead of
-// serving an unauthenticated surface.
+// ZROUTERX_MCP_TOKEN or legacy alias the HTTP endpoint refuses every call with
+// 403 instead of serving an unauthenticated surface.
 func TestSetupServerRouter_MCPDisabledWithoutToken(t *testing.T) {
 	t.Setenv("JWT_SECRET", "mcp-router-test-secret")
+	t.Setenv("ZROUTERX_MCP_TOKEN", "")
+	t.Setenv("9ROUTERX_MCP_TOKEN", "")
 	t.Setenv("ROUTERX_MCP_TOKEN", "")
-	// t.Setenv cannot unset; restore the variable the surrounding process may
-	// have, since an inherited token would flip the expectation below.
-	orig, had := os.LookupEnv("ROUTERX_MCP_TOKEN")
-	t.Cleanup(func() {
-		if had {
-			os.Setenv("ROUTERX_MCP_TOKEN", orig)
-		} else {
-			os.Unsetenv("ROUTERX_MCP_TOKEN")
-		}
-	})
-	os.Unsetenv("ROUTERX_MCP_TOKEN")
 
 	database, cleanup := setupTestDB(t)
 	defer cleanup()

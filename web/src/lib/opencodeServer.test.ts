@@ -1,4 +1,4 @@
-// 9RouterX — pinned OpenCode CLI Server metadata, model catalog and glyph.
+// ZRouterX — pinned OpenCode CLI Server metadata, model catalog and glyph.
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'

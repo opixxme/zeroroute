@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package middleware
 
 import (
@@ -8,12 +9,12 @@ import (
 	"sync"
 	"time"
 
-	"9routerx/proxy/internal/auth"
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/models"
-	"9routerx/proxy/internal/observ"
-	"9routerx/proxy/internal/securitylog"
+	"zrouterx/proxy/internal/auth"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/models"
+	"zrouterx/proxy/internal/observ"
+	"zrouterx/proxy/internal/securitylog"
 )
 
 // keypolicy_requests.go is the per-interval request cap of the serenhope

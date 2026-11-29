@@ -1,4 +1,5 @@
 /* 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id */
+/* ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn-svelte/tailwind.css";
@@ -10,7 +11,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * 9RouterX design tokens — glyph edition.
+ * ZRouterX design tokens — glyph edition.
  *
  * DARK is the shipped default (`<html class="dark">` in index.html); the
  * `.dark` block rebinds every token to the glyph dark palette. LIGHT is the
@@ -1352,7 +1353,7 @@ body {
 }
 
 /*
- * 9RouterX glyph dashboard reskin — FASE UI-GLEPH commit 3 (spec TASK-9routerX-ui-glyph.md §4).
+ * ZRouterX glyph dashboard reskin — FASE UI-GLEPH commit 3 (spec TASK-9routerX-ui-glyph.md §4).
  *
  * Skin only: nothing here changes behaviour. Every rule restyles markup that
  * already exists — Card.svelte carries `.glyph-surface`, the usage tables carry

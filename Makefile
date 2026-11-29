@@ -1,5 +1,5 @@
 BINARY_SUFFIX := $(if $(findstring Windows_NT,$(OS)),.exe,)
-BINARY_NAME := 9routerx$(BINARY_SUFFIX)
+BINARY_NAME := zrouterx$(BINARY_SUFFIX)
 # A bare `make` builds the binary and stops there — it never runs the server.
 # `run`/`dev` are explicit, separate goals on purpose.
 .DEFAULT_GOAL := build
@@ -44,7 +44,7 @@ BUILD_EPOCH ?= $(strip $(shell date +%s 2>/dev/null))
 
 # Double quotes, not single: cmd.exe treats ' as a literal character, so the
 # single-quoted form passed a quoted symbol name straight to the linker.
-LDFLAGS := -s -w -X "9routerx/proxy/internal/updater.CurrentVersion=$(VERSION)" -X "9routerx/proxy/internal/brand.buildEpoch=$(BUILD_EPOCH)"
+LDFLAGS := -s -w -X "zrouterx/proxy/internal/updater.CurrentVersion=$(VERSION)" -X "zrouterx/proxy/internal/brand.buildEpoch=$(BUILD_EPOCH)"
 
 .PHONY: build build-optimized run dev version update test test-short test-live test-integration vet vet-integration bench bench-go cross mitm-enable mitm-disable mitm-status docker docker-build clean help web-build web-dev changelog-merge
 
@@ -66,7 +66,7 @@ web-build:
 
 ## build — compile binary with version embedding
 build: web-build
-	go build -ldflags="$(LDFLAGS)" -o $(BINARY_NAME) ./cmd/9routerx/
+	go build -ldflags="$(LDFLAGS)" -o $(BINARY_NAME) ./cmd/zrouterx/
 
 ## build-optimized — release-grade build: stripped, reproducible, no cgo
 #
@@ -85,9 +85,9 @@ build: web-build
 # soft heap cap bounds worst-case memory while the raised GC target lets the
 # collector run less often on the proxy's steady allocation stream.
 build-optimized: web-build
-	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o $(BINARY_NAME) ./cmd/9routerx/
+	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o $(BINARY_NAME) ./cmd/zrouterx/
 
-# `PORT=20128 ./9routerx` is POSIX env-assignment prefix syntax. cmd.exe does
+# `PORT=20128 ./zrouterx` is POSIX env-assignment prefix syntax. cmd.exe does
 # not parse it: it tried to execute a program literally named "PORT" and failed
 # with "'PORT' is not recognized as an internal or external command". GNU Make's
 # export directive is portable, so use it and drop the prefix entirely.
@@ -119,7 +119,7 @@ run: build
 
 ## dev — start with go run (auto-rebuild)
 dev:
-	go run -ldflags="$(LDFLAGS)" ./cmd/9routerx/ $(if $(RTK),--rtk=$(RTK)) $(if $(CAVEMAN),--caveman=$(CAVEMAN)) $(if $(PONYTAIL),--ponytail=$(PONYTAIL)) --auto-update=$(AUTO_UPDATE)
+	go run -ldflags="$(LDFLAGS)" ./cmd/zrouterx/ $(if $(RTK),--rtk=$(RTK)) $(if $(CAVEMAN),--caveman=$(CAVEMAN)) $(if $(PONYTAIL),--ponytail=$(PONYTAIL)) --auto-update=$(AUTO_UPDATE)
 
 ## web-dev — Vite dev server (HMR) on :5173, API proxied to Go :20128. FE changes hot-reload without rebuilding the binary.
 web-dev:
@@ -181,7 +181,7 @@ test-race:
 # left inactive will make every test skip for the wrong reason.
 ## test-live — run the live upstream tests against real providers (local only)
 test-live:
-	9ROUTER_LIVE_TESTS=1 go test -count=1 -v ./internal/handlers/chat/ -run 'Live|MuseSpark'
+	ZROUTERX_LIVE_TESTS=1 go test -count=1 -v ./internal/handlers/chat/ -run 'Live|MuseSpark'
 
 ## vet-svelte — svelte-check ratchet: blocks unresolved identifiers, pins type debt
 vet-svelte:
@@ -213,7 +213,7 @@ bench-go:
 ## cross — cross-compile Linux/macOS/Windows release binaries
 #
 # `GOOS=linux GOARCH=amd64 go build` is a POSIX env-assignment prefix, and
-# cmd.exe chokes on it the same way it choked on `PORT=20128 ./9routerx`.
+# cmd.exe chokes on it the same way it choked on `PORT=20128 ./zrouterx`.
 # Instead the per-target OS/ARCH go through `export`, which is a Make directive
 # and therefore identical under sh and cmd. The export is scoped to cross-one
 # so an empty GOARCH can never leak into the normal build target.
@@ -225,10 +225,10 @@ export GOARCH := $(CROSS_ARCH)
 endif
 
 # CROSS_BIN names the release artifacts: install.sh/install.ps1 download the
-# 9routerx-* assets (install.sh:31, install.ps1:42) and release.yml publishes
+# zrouterx-* assets (install.sh:31, install.ps1:42) and release.yml publishes
 # that exact list, so `make cross` must produce the same names. BINARY_NAME
 # above is the local dev binary only.
-CROSS_BIN := 9routerx
+CROSS_BIN := zrouterx
 
 cross-linux-amd64:
 	@$(MAKE) --no-print-directory cross-one CROSS_OS=linux CROSS_ARCH=amd64 OUT=$(CROSS_BIN)-linux-amd64
@@ -255,20 +255,20 @@ cross: web-build
 	@cat SHA256SUMS.txt
 .PHONY: cross-one cross-tray-one $(CROSS_BUILD_TARGETS)
 cross-one:
-	go build -ldflags="$(LDFLAGS)" -o $(OUT) ./cmd/9routerx/
+	go build -ldflags="$(LDFLAGS)" -o $(OUT) ./cmd/zrouterx/
 
 cross-tray-one:
-	go build -ldflags="$(LDFLAGS)" -o $(OUT) ./cmd/9routerx-tray/
+	go build -ldflags="$(LDFLAGS)" -o $(OUT) ./cmd/zrouterx-tray/
 
 ## icons — regenerate the Windows icon assets from the logo
 #
-# web/public/logo-9routerx.png is the single source. icongen writes the
+# web/public/logo-zrouterx.png is the single source. icongen writes the
 # multi-frame .ico (16/24/32/48/64/128/256, 32-bit BGRA + AND mask) into
-# cmd/9routerx-tray/tray.ico (the runtime tray icon, go:embed'd) and
-# cmd/9routerx/icon.ico; go-winres then turns each .ico into an
+# cmd/zrouterx-tray/tray.ico (the runtime tray icon, go:embed'd) and
+# cmd/zrouterx/icon.ico; go-winres then turns each .ico into an
 # rsrc_windows_amd64.syso resource object. `go build` links a .syso that
-# matches the target GOOS/GOARCH automatically, so BOTH 9routerx.exe and
-# 9routerx-tray.exe carry the new icon with no extra build step.
+# matches the target GOOS/GOARCH automatically, so BOTH zrouterx.exe and
+# zrouterx-tray.exe carry the new icon with no extra build step.
 #
 # The generated .ico and .syso files are committed: this target only runs when
 # the logo changes. go-winres is pinned and invoked module-lessly (`go run
@@ -276,10 +276,10 @@ cross-tray-one:
 GO_WINRES := go run github.com/tc-hib/go-winres@v0.3.3
 
 icons:
-	go run ./tools/icongen make web/public/logo-9routerx.png cmd/9routerx-tray/tray.ico
-	go run ./tools/icongen make web/public/logo-9routerx.png cmd/9routerx/icon.ico
-	cd cmd/9routerx && $(GO_WINRES) make --in winres/winres.json --arch amd64 --out rsrc
-	cd cmd/9routerx-tray && $(GO_WINRES) make --in winres/winres.json --arch amd64 --out rsrc
+	go run ./tools/icongen make web/public/logo-zrouterx.png cmd/zrouterx-tray/tray.ico
+	go run ./tools/icongen make web/public/logo-zrouterx.png cmd/zrouterx/icon.ico
+	cd cmd/zrouterx && $(GO_WINRES) make --in winres/winres.json --arch amd64 --out rsrc
+	cd cmd/zrouterx-tray && $(GO_WINRES) make --in winres/winres.json --arch amd64 --out rsrc
 
 .PHONY: icons
 ## mitm-enable — start MITM proxy
@@ -319,7 +319,7 @@ clean:
 
 ## help — show targets
 	help:
-	@echo "9RouterX — Makefile targets:"
+	@echo "ZRouterX — Makefile targets:"
 	@grep -E '^## ' Makefile | sed 's/## /  make /' | sed 's/ — /  /'
 	@echo ""
 	@echo "Options:"

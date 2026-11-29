@@ -1,4 +1,4 @@
-// 9RouterX — native executor for Conol's cookie-authenticated session chat API.
+// ZRouterX — native executor for Conol's cookie-authenticated session chat API.
 // OmniRoute 632d84f5: open-sse/executors/conol-web.ts and
 // open-sse/services/conol{Auth,Models,SessionModel}.ts.
 // Image upload and persisted session bindings are not fabricated.
@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/translator"
 )
 
 const (

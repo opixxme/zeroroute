@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
@@ -7,8 +8,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"9routerx/proxy/internal/db"
-	internalproxy "9routerx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/db"
+	internalproxy "zrouterx/proxy/internal/proxy"
 )
 
 // setupProxyPools gives the handler a repo that can store proxy pools and

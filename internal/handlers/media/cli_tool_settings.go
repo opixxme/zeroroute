@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package media
 
 import (
@@ -11,9 +12,9 @@ import (
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/clientconfig"
-	chathandlers "9routerx/proxy/internal/handlers/chat"
-	"9routerx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/clientconfig"
+	chathandlers "zrouterx/proxy/internal/handlers/chat"
+	"zrouterx/proxy/internal/handlerutil"
 )
 
 // Handler for the nine CLI-client config adapters.

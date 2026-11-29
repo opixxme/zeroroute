@@ -1,4 +1,5 @@
 # 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+# ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 name: Network smoke
 
 # Tests tagged //go:build network (AGENTS.md §5.E) smoke real upstreams, so
@@ -39,7 +40,7 @@ jobs:
           go-version: "1.27"
           cache: true
 
-      # Deliberately no ROUTERX_BLOCK_NET here: reaching real upstreams is the
+      # Deliberately no ZROUTERX_BLOCK_NET here: reaching real upstreams is the
       # point of this job. Push-triggered jobs keep the seal and stay offline.
       - name: Test network-tagged suites
         run: go test -tags=network ./... -count=1 -timeout 20m

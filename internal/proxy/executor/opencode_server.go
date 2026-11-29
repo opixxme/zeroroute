@@ -1,4 +1,4 @@
-// 9RouterX — native executor for the OpenCode CLI Server (OmniRoute 632d84f5).
+// ZRouterX — native executor for the OpenCode CLI Server (OmniRoute 632d84f5).
 // The local server is keyless: no credential is read, forwarded or stored here.
 package executor
 
@@ -9,8 +9,8 @@ import (
 	"net/http"
 	"time"
 
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/translator"
 )
 
 // ForwardOpenCodeServer serves the pinned v1 CLI Server protocol through one

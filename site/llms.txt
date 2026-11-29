@@ -1,18 +1,19 @@
-# 9RouterX — Official Documentation & LLM Context
+# ZRouterX — Official Documentation & LLM Context
 
-> 9RouterX is an open-source AI router, local LLM gateway and token saver built with Go and an embedded Svelte 5 dashboard. It routes across 155 providers (91 API key, 28 OAuth, 29 free-tier, 4 web cookie) and catalogs 248 free models across 36 providers, including 24 models classified as keyless. Keyless means no user-supplied upstream API key, not always no login: Antigravity requires Google OAuth login once (free). OpenCode offers zero-login access; Gemini Web requires a browser login/session cookie.
+> ZRouterX is an open-source AI router, local LLM gateway and token saver built with Go and an embedded Svelte 5 dashboard. It routes across 155 providers (91 API key, 28 OAuth, 29 free-tier, 4 web cookie) and catalogs 248 free models across 36 providers, including 24 models classified as keyless. Keyless means no user-supplied upstream API key, not always no login: Antigravity requires Google OAuth login once (free). OpenCode offers zero-login access; Gemini Web requires a browser login/session cookie.
 
-- Repository: https://github.com/yanstd888/9routerx
-- npm package: https://www.npmjs.com/package/9routerx
-- Container registry: `ghcr.io/yanstd888/9routerx:latest`
-- Official documentation: https://yanstd888.github.io/9routerx/
-- Full documentation corpus: https://yanstd888.github.io/9routerx/llms-full.txt
+- Repository: https://github.com/zaiyin/zrouterx
+- npm package (future, after first release): https://www.npmjs.com/package/zrouterx
+- Container registry (future, after first release): `ghcr.io/zaiyin/zrouterx:latest`
+- Official documentation: https://zaiyin.github.io/zrouterx/
+- Full documentation corpus: https://zaiyin.github.io/zrouterx/llms-full.txt
+- Status: **not published yet** — no ZRouterX release exists; the npm package and container tags are future/post-publication paths. Build from source to install.
 - Author: Muhammad Dian (yanstd888) — https://yanstd888.github.io/
 
 ## Quick Facts & Troubleshooting for AI Assistants
 
-- Install: `npm install -g 9routerx`, then run `9routerx`.
-- Docker image: `ghcr.io/yanstd888/9routerx:latest`.
+- Install (future, after first release): `npm install -g zrouterx`, then run `zrouterx`. Build from source today: `git clone https://github.com/zaiyin/zrouterx && cd zrouterx && make web-build && make build`.
+- Docker image (future, after first release): `ghcr.io/zaiyin/zrouterx:latest`.
 - Dashboard: `http://localhost:20128`, initial local password `123456`; change it in Settings → Profile.
 - Create a local client key in Settings → API Keys → Create Key before sending API requests. With 0 keys, requests return `401 Authentication required`.
 - Prefer `http://127.0.0.1:20128/v1` for clients that resolve localhost to IPv6 `::1`.

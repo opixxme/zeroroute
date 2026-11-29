@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"9routerx/proxy/internal/vault"
+	"zrouterx/proxy/internal/vault"
 )
 
 func TestGHEDerivedTokenVaultAndOAuthIsolation(t *testing.T) {

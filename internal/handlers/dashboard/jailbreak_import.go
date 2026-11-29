@@ -1,9 +1,8 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/handlerutil"
 	"context"
 	"encoding/json"
 	"errors"
@@ -21,6 +20,8 @@ import (
 	"syscall"
 	"time"
 	"unicode"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/handlerutil"
 )
 
 // GitHub import for the jailbreak preset library. An operator points the
@@ -802,7 +803,7 @@ func (imp *jailbreakImporter) fetchText(ctx context.Context, u string, limit int
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("User-Agent", "9routerx")
+	req.Header.Set("User-Agent", "zrouterx")
 	resp, err := imp.client.Do(req)
 	if err != nil {
 		return "", err
@@ -828,7 +829,7 @@ func (imp *jailbreakImporter) fetchBytes(ctx context.Context, u string, limit in
 	if err != nil {
 		return nil, "", err
 	}
-	req.Header.Set("User-Agent", "9routerx")
+	req.Header.Set("User-Agent", "zrouterx")
 	resp, err := imp.client.Do(req)
 	if err != nil {
 		return nil, "", err

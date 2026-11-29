@@ -1,6 +1,7 @@
 //go:build !windows
 
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package proc
 
 import (
@@ -45,6 +46,7 @@ func pidAlive(pid int) bool {
 	}
 	return true
 }
+
 // requestStop sends SIGTERM, the port's "drain in-flight work and exit" signal.
 func requestStop(pid int) error {
 	return syscall.Kill(pid, syscall.SIGTERM)

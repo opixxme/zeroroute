@@ -1,5 +1,6 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
-// Package a2a implements the Agent-to-Agent protocol surface for 9RouterX: an
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
+// Package a2a implements the Agent-to-Agent protocol surface for ZRouterX: an
 // Agent Card served at /.well-known/agent.json and a JSON-RPC 2.0 endpoint at
 // POST /api/a2a carrying the message/send, message/stream, tasks/get,
 // tasks/list and tasks/cancel methods.
@@ -11,11 +12,11 @@
 // read, which is exactly the surface the dashboard already guards.
 //
 // The surface is off by default: it answers requests only once
-// ROUTERX_ENABLE_A2A (or the equivalent config flag) turns it on, and while
+// ZROUTERX_ENABLE_A2A (or the equivalent config flag) turns it on, and while
 // it is off the JSON-RPC methods refuse with HTTP 503 and error code -32000
 // while GET /api/a2a/status reports {status: "disabled", online: false}.
 //
-// Auth is a bearer token from ROUTERX_A2A_TOKEN compared constant-time.
+// Auth is a bearer token from ZROUTERX_A2A_TOKEN compared constant-time.
 // Enabled servers without a configured token fail closed with 401.
 package a2a
 
@@ -30,7 +31,8 @@ import (
 	"sync"
 	"time"
 
-	"9routerx/proxy/internal/db"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/envcompat"
 )
 
 // DefaultTaskTTL is how long a task stays queryable. Terminal tasks are swept
@@ -63,8 +65,8 @@ const (
 
 // Agent identity advertised on the Agent Card and the health skill.
 const (
-	agentName        = "9RouterX"
-	agentDescription = "9RouterX read-only gateway agent: API keys, combos, models, usage and resilience state."
+	agentName        = "ZRouterX"
+	agentDescription = "ZRouterX read-only gateway agent: API keys, combos, models, usage and resilience state."
 	// protocolVersion is the A2A protocol revision this surface speaks.
 	protocolVersion = "0.3"
 )
@@ -81,7 +83,7 @@ var (
 
 // Enabled reports whether the A2A surface is switched on. It is false until an
 // operator sets it: explicitly through SetEnabled, or through the
-// ROUTERX_ENABLE_A2A environment variable when nothing has set it.
+// ZROUTERX_ENABLE_A2A environment variable when nothing has set it.
 func Enabled() bool {
 	flagMu.RLock()
 	set, value := flagIsSet, flagValue
@@ -109,9 +111,9 @@ func SetEnabled(v bool) {
 // as: the value arrives from config, it is not a request.
 func EnabledFrom(v bool) { SetEnabled(v) }
 
-// envEnabled reads ROUTERX_ENABLE_A2A, accepting the usual truthy spellings.
+// envEnabled reads ZROUTERX_ENABLE_A2A, accepting the usual truthy spellings.
 func envEnabled() bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("ROUTERX_ENABLE_A2A"))) {
+	switch strings.ToLower(strings.TrimSpace(envcompat.Getenv("ZROUTERX_ENABLE_A2A", "ROUTERX_ENABLE_A2A"))) {
 	case "1", "true", "yes", "on":
 		return true
 	}
@@ -127,12 +129,12 @@ type Server struct {
 }
 
 // NewServer builds an A2A server over the given repo. The auth token is read
-// once from ROUTERX_A2A_TOKEN; an empty token refuses enabled requests.
+// once from ZROUTERX_A2A_TOKEN; an empty token refuses enabled requests.
 // The task sweeper starts here and stops on Close.
 func NewServer(repo *db.Repo) *Server {
 	return &Server{
 		repo:  repo,
-		token: strings.TrimSpace(os.Getenv("ROUTERX_A2A_TOKEN")),
+		token: strings.TrimSpace(envcompat.Getenv("ZROUTERX_A2A_TOKEN", "ROUTERX_A2A_TOKEN")),
 		tasks: NewTaskManager(DefaultTaskTTL),
 	}
 }
@@ -212,7 +214,7 @@ func (s *Server) ServeJSONRPC(w http.ResponseWriter, r *http.Request) {
 	}
 	if !Enabled() {
 		writeRPCError(w, http.StatusServiceUnavailable, nil, errDisabled,
-			"A2A endpoint is disabled (set ROUTERX_ENABLE_A2A to enable)")
+			"A2A endpoint is disabled (set ZROUTERX_ENABLE_A2A to enable)")
 		return
 	}
 

@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package auth
 
 import (
@@ -21,7 +22,7 @@ import (
 // is useless without the hash — and a code burns on use, so a replay is dead
 // on arrival.
 //
-// Recovery: losing the phone is never a lock-out — the CLI `9routerx
+// Recovery: losing the phone is never a lock-out — the CLI `zrouterx
 // reset-2fa` command clears the enrollment after a dashboard-password
 // confirmation, and the backup codes exist precisely for this path.
 

@@ -1,4 +1,5 @@
 // 9RouterX — ported from OmniRoute open-sse/executors/replicate.ts (pin 632d84f5).
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package executor
 
 import (

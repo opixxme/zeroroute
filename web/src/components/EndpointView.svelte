@@ -1,4 +1,5 @@
 <!-- 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id -->
+<!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { onMount } from 'svelte'
   import { notifications } from '../lib/notifications'
@@ -852,7 +853,7 @@
       const res = await api.createApiKey({ name: newKeyName.trim() })
       if (res.key) {
         newlyCreatedKey = res.key
-        localStorage.setItem('9routerx_key', res.key)
+        localStorage.setItem('zrouterx_key', res.key)
         newKeyName = ''
         isCreateKeyOpen = false
         await loadStatus()
@@ -905,7 +906,7 @@
       bulkKeyResults = created
       // The last key minted is the one the snippets and the session use, so a
       // batch leaves the dashboard pointed at a credential that exists.
-      localStorage.setItem('9routerx_key', created[created.length - 1].key)
+      localStorage.setItem('zrouterx_key', created[created.length - 1].key)
       bulkKeyText = ''
       await loadStatus()
       onRefresh?.()
@@ -925,7 +926,7 @@
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = '9routerx-api-keys.txt'
+    a.download = 'zrouterx-api-keys.txt'
     a.click()
     URL.revokeObjectURL(url)
   }

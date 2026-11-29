@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // OAuth callback handoff protocol (dashboard tab <-> provider callback tab).
 //
 // Flow: user clicks Login -> dashboard opens provider auth URL in a new tab
@@ -11,9 +12,9 @@
 // Storage ciphers (localStorage keys):
 //   pendingKey  -> OAuthPending[]  (written at authorize time)
 //   callbackKey -> OAuthCallback   (written by the /callback page, consumed once)
-export const OAUTH_CHANNEL = '9routerx-oauth'
-export const OAUTH_PENDING_KEY = '9routerx.oauth.pending.v1'
-export const OAUTH_CALLBACK_KEY = '9routerx.oauth.callback.v1'
+export const OAUTH_CHANNEL = 'zrouterx-oauth'
+export const OAUTH_PENDING_KEY = 'zrouterx.oauth.pending.v1'
+export const OAUTH_CALLBACK_KEY = 'zrouterx.oauth.callback.v1'
 // Pending sessions older than this are ignored (stale Login clicks).
 export const PENDING_TTL_MS = 15 * 60 * 1000
 

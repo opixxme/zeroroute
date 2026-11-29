@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package media
 
 import (
@@ -9,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/constants"
-	"9routerx/proxy/internal/handlers/chat"
-	"9routerx/proxy/internal/handlers/shared"
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/log"
+	"zrouterx/proxy/internal/constants"
+	"zrouterx/proxy/internal/handlers/chat"
+	"zrouterx/proxy/internal/handlers/shared"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/log"
 )
 
 // SoundGenerationRequest is the caller's body for /v1/audio/sound-generation.

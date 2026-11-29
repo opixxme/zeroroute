@@ -1,10 +1,8 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
-	json "9routerx/proxy/internal/fastjson"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/translator"
 	"bytes"
 	"context"
 	"fmt"
@@ -14,6 +12,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	json "zrouterx/proxy/internal/fastjson"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/translator"
 )
 
 // AntigravityModelQuota represents live quota information for a single model on an Antigravity connection.

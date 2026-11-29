@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
@@ -11,15 +12,15 @@ import (
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/auth"
-	"9routerx/proxy/internal/config"
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/securitylog"
+	"zrouterx/proxy/internal/auth"
+	"zrouterx/proxy/internal/config"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/securitylog"
 )
 
 // resetHint mirrors upstream RESET_HINT in src/app/api/auth/login/route.js.
-const resetHint = "Forgot password? Reset to default via 9RouterX CLI → Settings → Reset Password to Default."
+const resetHint = "Forgot password? Reset to default via ZRouterX CLI → Settings → Reset Password to Default."
 
 // HandleAuthLogin handles POST /api/auth/login: verify the dashboard password
 // and issue the session cookie. Mirrors upstream

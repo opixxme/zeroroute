@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package db
 
 import (
@@ -6,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"9routerx/proxy/internal/freeresilience"
+	"zrouterx/proxy/internal/freeresilience"
 )
 
 // freeresilience.go persists the free-tier resilience suite's state:
@@ -354,4 +355,3 @@ func (r *Repo) LoadFreeProviderRadar() (map[string]freeresilience.RadarRow, erro
 	}
 	return out, rows.Err()
 }
-

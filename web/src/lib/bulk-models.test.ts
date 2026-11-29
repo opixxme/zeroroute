@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Guards the bulk-model parser: what the operator pasted must arrive as the ids
 // they meant, and nothing may be dropped without being reported — an id that
 // quietly disappears between the paste and the table looks exactly like a typo,

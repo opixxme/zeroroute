@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package mcpserver
 
 import (
@@ -6,12 +7,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"9routerx/proxy/internal/db"
+	"zrouterx/proxy/internal/db"
 )
 
 func setupMCPTestRepo(t *testing.T) *db.Repo {
@@ -26,6 +26,57 @@ func setupMCPTestRepo(t *testing.T) *db.Repo {
 		t.Fatalf("EnsureCoreSchema: %v", err)
 	}
 	return db.NewRepo(conn)
+}
+
+func TestMCPServerTokenEnvAliases(t *testing.T) {
+	tests := []struct {
+		name      string
+		canonical string
+		prefork   string
+		legacy    string
+		presented string
+		wantCode  int
+	}{
+		{name: "canonical token", canonical: "canonical-token", presented: "canonical-token", wantCode: http.StatusOK},
+		{name: "prefork token", prefork: "prefork-token", presented: "prefork-token", wantCode: http.StatusOK},
+		{name: "legacy token", legacy: "legacy-token", presented: "legacy-token", wantCode: http.StatusOK},
+		{name: "canonical wins", canonical: "canonical-token", prefork: "prefork-token", legacy: "legacy-token", presented: "canonical-token", wantCode: http.StatusOK},
+		{name: "prefork wins legacy", prefork: "prefork-token", legacy: "legacy-token", presented: "prefork-token", wantCode: http.StatusOK},
+		{name: "canonical rejects shadowed prefork", canonical: "canonical-token", prefork: "prefork-token", presented: "prefork-token", wantCode: http.StatusUnauthorized},
+		{name: "prefork rejects shadowed legacy", prefork: "prefork-token", legacy: "legacy-token", presented: "legacy-token", wantCode: http.StatusUnauthorized},
+		{name: "missing token disables server", wantCode: http.StatusForbidden},
+		{name: "missing token rejects presented bearer", presented: "unconfigured-token", wantCode: http.StatusForbidden},
+		{name: "whitespace canonical disables server", canonical: " \t ", legacy: "legacy-token", presented: "legacy-token", wantCode: http.StatusForbidden},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("ZROUTERX_MCP_TOKEN", tt.canonical)
+			t.Setenv("9ROUTERX_MCP_TOKEN", tt.prefork)
+			t.Setenv("ROUTERX_MCP_TOKEN", tt.legacy)
+			s := NewMCPServer(setupMCPTestRepo(t))
+			if tt.wantCode == http.StatusOK && !s.authorize(tt.presented) {
+				t.Fatalf("selected token %q did not authorize its matching credential", tt.presented)
+			}
+
+			req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`))
+			if tt.presented != "" {
+				req.Header.Set("Authorization", "Bearer "+tt.presented)
+			}
+			rec := httptest.NewRecorder()
+			s.ServeHTTP(rec, req)
+			if rec.Code != tt.wantCode {
+				t.Fatalf("status = %d, want %d: %s", rec.Code, tt.wantCode, rec.Body.String())
+			}
+			if tt.wantCode == http.StatusForbidden {
+				if s.Enabled() {
+					t.Fatal("server enabled without token")
+				}
+				if err := s.ServeStdio(context.Background()); err == nil {
+					t.Error("stdio accepted missing token")
+				}
+			}
+		})
+	}
 }
 
 func TestMCPServerJSONRPCToolList(t *testing.T) {
@@ -142,9 +193,10 @@ func TestMCPServerAuthRequired(t *testing.T) {
 }
 
 func TestMCPServerDisabledWithoutToken(t *testing.T) {
+	t.Setenv("ZROUTERX_MCP_TOKEN", "")
+	t.Setenv("9ROUTERX_MCP_TOKEN", "")
+	t.Setenv("ROUTERX_MCP_TOKEN", "")
 	s := NewMCPServer(setupMCPTestRepo(t))
-	s.token = ""
-	os.Unsetenv("ROUTERX_MCP_TOKEN")
 
 	if s.Enabled() {
 		t.Error("expected Enabled() = false without token")

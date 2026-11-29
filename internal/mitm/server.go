@@ -1,8 +1,8 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package mitm
 
 import (
-	"9routerx/proxy/internal/log"
 	"bufio"
 	"crypto"
 	"crypto/tls"
@@ -14,8 +14,9 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"zrouterx/proxy/internal/log"
 
-	"9routerx/proxy/internal/mitm/handlers"
+	"zrouterx/proxy/internal/mitm/handlers"
 )
 
 // toolDomains maps SNI hostname → handler function.

@@ -1,15 +1,16 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
-	"9routerx/proxy/internal/resilience"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"zrouterx/proxy/internal/resilience"
 
-	"9routerx/proxy/internal/db"
+	"zrouterx/proxy/internal/db"
 )
 
 func TestComboFallbackChain_Success(t *testing.T) {

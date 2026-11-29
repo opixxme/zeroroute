@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package main
 
 import (
@@ -95,10 +96,30 @@ func TestCorpusInlineCode(t *testing.T) {
 	}
 }
 
+func TestSoftwareSchemaPreservesUpstreamAuthor(t *testing.T) {
+	var schema struct {
+		Name   string `json:"name"`
+		URL    string `json:"url"`
+		Author struct {
+			Name string `json:"name"`
+			URL  string `json:"url"`
+		} `json:"author"`
+	}
+	if err := json.Unmarshal(softwareSchema("1.5.64"), &schema); err != nil {
+		t.Fatal(err)
+	}
+	if schema.Name != "ZRouterX" || schema.URL != siteBaseURL {
+		t.Errorf("fork identity = %q, %q", schema.Name, schema.URL)
+	}
+	if schema.Author.Name != "Muhammad Dian" || schema.Author.URL != "https://yanstd888.github.io/" {
+		t.Errorf("upstream author changed: %+v", schema.Author)
+	}
+}
+
 func TestStructuredData(t *testing.T) {
 	body := []byte(`<h1 id="readme">Readme</h1><h2>Frequently Asked Questions (FAQ)</h2><details><summary>Can I use &quot;quotes&quot;?</summary><p>Yes, with &lt;/script&gt; escaped.</p></details><h2>Other</h2><details><summary>Not an FAQ</summary><p>Exclude this answer.</p></details>`)
 	for _, version := range []string{"9.9.9", ""} {
-		output, err := renderPage(body, "yanstd888/9routerx", heroStats{Version: version})
+		output, err := renderPage(body, "zaiyin/zrouterx", heroStats{Version: version})
 		if err != nil {
 			t.Fatal(err)
 		}

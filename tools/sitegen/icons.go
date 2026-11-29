@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package main
 
 import "strings"
@@ -106,7 +107,7 @@ func iconSVG(name string) string {
 
 // headingIcons maps every current README section id to its inline icon.
 var headingIcons = map[string]string{
-	"why-9routerx":                    "help-circle",
+	"why-zrouterx":                    "help-circle",
 	"system-architecture":             "layers",
 	"key-features":                    "lightbulb",
 	"quick-start":                     "zap",
@@ -117,7 +118,7 @@ var headingIcons = map[string]string{
 	"provider-categories-breakdown-154-providers":  "globe",
 	"embedded-dashboard-overview":                  "monitor",
 	"setup-guide-summary-and-wiki-documentation":   "settings",
-	"9routerx-vs-9router-vs-omniroute":             "arrow-left-right",
+	"zrouterx-vs-9router-vs-omniroute":             "arrow-left-right",
 	"architecture-comparison":                      "compass",
 	"credential-encryption":                        "lock",
 	"claude-web-unofficial-opt-in":                 "cloud",

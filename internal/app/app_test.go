@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package app_test
 
 import (
@@ -10,16 +11,16 @@ import (
 	"path/filepath"
 	"testing"
 
-	"9routerx/proxy/internal/app"
-	"9routerx/proxy/internal/config"
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/handlers"
-	"9routerx/proxy/internal/shutdown"
 	"github.com/go-chi/chi/v5"
 	"github.com/spf13/viper"
 	"github.com/urfave/cli/v2"
 	"go.uber.org/fx"
 	_ "modernc.org/sqlite"
+	"zrouterx/proxy/internal/app"
+	"zrouterx/proxy/internal/config"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/handlers"
+	"zrouterx/proxy/internal/shutdown"
 )
 
 func TestAppModule_Validate(t *testing.T) {

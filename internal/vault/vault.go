@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package vault implements envelope encryption for provider credentials.
 //
 // A random data-encryption key (DEK) encrypts the secret; the master key —
@@ -35,7 +36,7 @@ import (
 	"os"
 	"strings"
 
-	"9routerx/proxy/internal/log"
+	"zrouterx/proxy/internal/log"
 )
 
 // MasterKeyEnv names the base64 32-byte key-encryption key.

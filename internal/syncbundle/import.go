@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Bundle import: decrypt (or accept plaintext), validate the schema, and
 // upsert every section through the repo's own setters.
 //
@@ -20,8 +21,8 @@ import (
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/models"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/models"
 )
 
 // SectionCount is one section's import outcome. Skipped counts entries too
@@ -81,8 +82,8 @@ func Import(repo *db.Repo, blob []byte) (ImportReport, error) {
 	if bundle.Version != BundleVersion {
 		return ImportReport{}, fmt.Errorf("syncbundle.Import: unsupported bundle version %d (want %d)", bundle.Version, BundleVersion)
 	}
-	if bundle.Gateway != "" && bundle.Gateway != Gateway {
-		return ImportReport{}, fmt.Errorf("syncbundle.Import: bundle is from %q, not %q", bundle.Gateway, Gateway)
+	if bundle.Gateway != "" && bundle.Gateway != Gateway && bundle.Gateway != displayGateway {
+		return ImportReport{}, fmt.Errorf("syncbundle.Import: bundle is from %q, not %q", bundle.Gateway, displayGateway)
 	}
 
 	report := ImportReport{}

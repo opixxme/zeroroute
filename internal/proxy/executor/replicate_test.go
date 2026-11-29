@@ -1,4 +1,4 @@
-// 9RouterX — offline fixtures for the pinned Replicate executor (OmniRoute 632d84f5).
+// ZRouterX — offline fixtures for the pinned Replicate executor (OmniRoute 632d84f5).
 package executor
 
 import (
@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/proxy"
 )
 
 const replicateTestModel = "meta/meta-llama-3-70b-instruct"

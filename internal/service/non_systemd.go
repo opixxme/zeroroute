@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package service
 
 import (
@@ -7,11 +8,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"9routerx/proxy/internal/constants"
+	"zrouterx/proxy/internal/constants"
 )
 
-// openRCServicePath is the service script location on OpenRC hosts. It is a
-// var so tests can redirect the system-owned path onto a temp dir.
+// openRCServicePath retains the 9RouterX ownership ID so installs replace the
+// existing script. It is a var so tests can redirect it onto a temp dir.
 var openRCServicePath = "/etc/init.d/9routerx"
 
 // openRCName is the service name OpenRC knows: the basename of the script in
@@ -23,20 +24,21 @@ func openRCName() string {
 }
 
 // runitSystemDir and runitSystemLink are the root-owned runit locations: the
-// supervised service directory and its /var/service activation symlink. They
-// are vars so tests can exercise the root branch without privileges.
+// supervised service directory and its /var/service activation symlink. Keep
+// their ownership IDs stable across the rebrand to avoid a second supervisor.
+// They are vars so tests can exercise the root branch without privileges.
 var (
 	runitSystemDir  = "/etc/sv/9routerx"
 	runitSystemLink = "/var/service/9routerx"
 )
 
 // renderOpenRCScript renders the OpenRC service script. It supervises the
-// gateway directly instead of forking a `9routerx start` daemon, so there
+// gateway directly instead of forking a `zrouterx start` daemon, so there
 // is exactly one supervisor and one pid file owner.
 func renderOpenRCScript(exe string, args []string) string {
 	return "#!/sbin/openrc-run\n" +
-		"# 9routerx gateway — managed by `9routerx service install/uninstall`.\n" +
-		"description=\"9routerx AI API proxy gateway\"\n" +
+		"# zrouterx gateway — managed by `zrouterx service install/uninstall`.\n" +
+		"description=\"zrouterx AI API proxy gateway\"\n" +
 		"command=" + quoteArg(exe) + "\n" +
 		"command_args=\"" + openRCArgs(args) + "\"\n" +
 		"command_background=\"yes\"\n" +
@@ -125,7 +127,7 @@ func runitTarget() string {
 // process in the foreground.
 func renderRunitRun(exe string, args []string) string {
 	return "#!/bin/sh\n" +
-		"# 9routerx gateway — managed by `9routerx service install/uninstall`.\n" +
+		"# zrouterx gateway — managed by `zrouterx service install/uninstall`.\n" +
 		"exec " + commandLine(exe, args) + "\n"
 }
 

@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package updater
 
 import (
@@ -52,7 +53,7 @@ func TestParityForkFallbackStaysOnConfiguredRepository(t *testing.T) {
 		githubReleasesAPI, CurrentVersion = oldAPI, oldVersion
 	})
 	digest := strings.Repeat("a", 64)
-	asset := "9routerx_" + runtime.GOOS + "_" + runtime.GOARCH
+	asset := "zrouterx_" + runtime.GOOS + "_" + runtime.GOARCH
 	var base string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -126,7 +127,7 @@ func TestParityHalfConfiguredChannelStillChecks(t *testing.T) {
 
 	t.Run("repo only", func(t *testing.T) {
 		digest := strings.Repeat("a", 64)
-		asset := "9routerx_" + runtime.GOOS + "_" + runtime.GOARCH
+		asset := "zrouterx_" + runtime.GOOS + "_" + runtime.GOARCH
 		var base string
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.URL.Path {

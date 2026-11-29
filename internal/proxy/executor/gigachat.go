@@ -1,4 +1,4 @@
-// 9RouterX — native executor for GigaChat's Basic-to-Bearer token exchange.
+// ZRouterX — native executor for GigaChat's Basic-to-Bearer token exchange.
 // OmniRoute 632d84f5: open-sse/services/gigachatAuth.ts and
 // config/providers/registry/gigachat/index.ts. The stored credential is an
 // API key encoded as Basic for the token endpoint; inference uses a short-lived
@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"9routerx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/proxy"
 )
 
 const (

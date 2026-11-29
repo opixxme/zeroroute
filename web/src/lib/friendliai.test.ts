@@ -1,4 +1,4 @@
-// 9RouterX — pinned FriendliAI metadata and artwork.
+// ZRouterX — pinned FriendliAI metadata and artwork.
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'

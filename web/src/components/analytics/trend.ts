@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Frontend aggregation for the shadcn dashboard charts (TASK-9routerX-shadcn-dashboard §2):
 // pure functions over the EXISTING /api/usage/chart response — no new endpoints.
 

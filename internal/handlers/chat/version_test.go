@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
@@ -11,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/updater"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/updater"
 )
 
 func TestHandleVersion(t *testing.T) {
@@ -87,7 +88,7 @@ func TestHandleToggleAutoUpdate(t *testing.T) {
 // falls through to the release API that can. This manifest carries the digest
 // precisely so it still answers on its own — the fallthrough is covered in
 // internal/updater. Without it this test would be asserting the old
-// manifest-always-wins behaviour, where `9routerx update` always failed
+// manifest-always-wins behaviour, where `zrouterx update` always failed
 // with "release carries no checksum".
 func TestHandleCheckUpdate_Mock(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

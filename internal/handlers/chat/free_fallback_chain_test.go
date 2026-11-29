@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
@@ -8,13 +9,44 @@ import (
 	"strings"
 	"testing"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/freeresilience"
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/freeresilience"
+	"zrouterx/proxy/internal/providers"
 )
 
 // chatCompletionBody is a minimal 200 answer the second upstream serves.
 const chatCompletionBody = `{"id":"chatcmpl-chain","object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":"served by the fallback"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}`
+
+func TestSetFallbackResponseHeaders_CompatibilityAliases(t *testing.T) {
+	tests := []struct {
+		name      string
+		chain     string
+		paid      string
+		wantChain string
+		wantPaid  string
+	}{
+		{name: "free chain", chain: "groq→nvidia", wantChain: "groq→nvidia"},
+		{name: "paid fallback", chain: "groq→nvidia→baseten", paid: "baseten", wantChain: "groq→nvidia→baseten", wantPaid: "baseten"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			setFallbackResponseHeaders(rec.Header(), tt.chain, tt.paid)
+
+			for _, name := range []string{HeaderFallbackChain, HeaderFallbackChainLegacy} {
+				if got := rec.Header().Get(name); got != tt.wantChain {
+					t.Errorf("%s = %q, want %q", name, got, tt.wantChain)
+				}
+			}
+			for _, name := range []string{HeaderFallbackPaid, HeaderFallbackPaidLegacy} {
+				if got := rec.Header().Get(name); got != tt.wantPaid {
+					t.Errorf("%s = %q, want %q", name, got, tt.wantPaid)
+				}
+			}
+		})
+	}
+}
 
 // TestFreeFallbackChain_Groq429ToNvidia is the B.1 contract end to end:
 // provider A (groq, free) answers 429, the chain retries the same model on

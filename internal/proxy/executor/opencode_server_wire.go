@@ -8,8 +8,8 @@ import (
 	"net/url"
 	"strings"
 
-	"9routerx/proxy/internal/netguard"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/netguard"
+	"zrouterx/proxy/internal/translator"
 )
 
 // OpenCode CLI Server message parts. The server accepts bare text parts and
@@ -284,5 +284,5 @@ func opencodeServerTitle(messages []opencodeServerChatMessage) string {
 			return text
 		}
 	}
-	return "9RouterX"
+	return "ZRouterX"
 }

@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package web_test
 
 import (
@@ -11,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"9routerx/proxy/web"
+	"zrouterx/proxy/web"
 )
 
 // The dashboard bundle is served from the gateway itself, so the bytes cross

@@ -1,22 +1,24 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package headroom
 
-// Live probe against a real Headroom proxy. Skipped unless 9ROUTERX_HEADROOM_LIVE
+// Live probe against a real Headroom proxy. Skipped unless ZROUTERX_HEADROOM_LIVE
 // is set, because it needs a proxy process the test cannot start.
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
+
+	"zrouterx/proxy/internal/envcompat"
 )
 
 func TestLiveCompressAgainstRealProxy(t *testing.T) {
-	url := os.Getenv("9ROUTERX_HEADROOM_LIVE")
+	url := envcompat.Getenv("ZROUTERX_HEADROOM_LIVE")
 	if url == "" {
-		t.Skip("set 9ROUTERX_HEADROOM_LIVE=http://127.0.0.1:8787 to run")
+		t.Skip("set ZROUTERX_HEADROOM_LIVE=http://127.0.0.1:8787 to run")
 	}
 	lines := make([]string, 200)
 	for i := range lines {
@@ -53,9 +55,9 @@ func TestLiveCompressAgainstRealProxy(t *testing.T) {
 }
 
 func TestLiveGuardStopsRealProxy(t *testing.T) {
-	url := os.Getenv("9ROUTERX_HEADROOM_LIVE")
+	url := envcompat.Getenv("ZROUTERX_HEADROOM_LIVE")
 	if url == "" {
-		t.Skip("set 9ROUTERX_HEADROOM_LIVE to run")
+		t.Skip("set ZROUTERX_HEADROOM_LIVE to run")
 	}
 	// Same long log, but carried by a Read tool result. If the guard works the
 	// proxy is never contacted; the body comes back byte-identical.

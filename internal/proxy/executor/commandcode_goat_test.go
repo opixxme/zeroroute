@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/providers"
 )
 
 func TestForwardCommandcodeGoat_RoutesToMessagesForClaude(t *testing.T) {

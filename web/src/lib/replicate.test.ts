@@ -1,4 +1,4 @@
-// 9RouterX — pinned Replicate metadata and genuine artwork evidence.
+// ZRouterX — pinned Replicate metadata and genuine artwork evidence.
 import { describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'

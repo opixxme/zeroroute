@@ -1,6 +1,117 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
-import { describe, expect, it } from 'bun:test'
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
+import { afterEach, describe, expect, it } from 'bun:test'
+import { get } from 'svelte/store'
 import { maskEmail, formatEmailLabel, submittedConnectionName } from './privacy'
+
+describe('emailPrivacy persisted preference compatibility', () => {
+  const canonicalKey = 'zrouterx_mask_email'
+  const legacyKey = '9routerx_mask_email'
+  const previousGlobals = ['window', 'localStorage'].map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const
+  )
+  let moduleCase = 0
+
+  afterEach(() => {
+    for (const [key, descriptor] of previousGlobals) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  })
+
+  async function loadPreference(initial: Record<string, string> = {}, failWrites = false) {
+    const values = new Map(Object.entries(initial))
+    const writes: [string, string][] = []
+    const listeners: ((event: { key: string; newValue: string | null }) => void)[] = []
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem(key: string, value: string) {
+          if (failWrites) throw new Error('storage write blocked')
+          writes.push([key, value])
+          values.set(key, value)
+        },
+      },
+    })
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: {
+        addEventListener(type: string, listener: (event: { key: string; newValue: string | null }) => void) {
+          if (type === 'storage') listeners.push(listener)
+        },
+      },
+    })
+    // Each import gets fresh initialization without changing the public store API.
+    const { emailPrivacy } = await import(`./privacy.ts?compat=${++moduleCase}`)
+    return {
+      emailPrivacy,
+      values,
+      writes,
+      fireStorage(key: string, newValue: string | null) {
+        for (const listener of listeners) listener({ key, newValue })
+      },
+    }
+  }
+
+  for (const value of ['true', 'false']) {
+    it(`reads and migrates legacy ${value} when the canonical key is absent`, async () => {
+      const h = await loadPreference({ [legacyKey]: value })
+      expect(get(h.emailPrivacy)).toBe(value === 'true')
+      expect(h.values.get(canonicalKey)).toBe(value)
+      expect(h.values.get(legacyKey)).toBe(value)
+      expect(h.writes).toEqual([[canonicalKey, value]])
+    })
+
+    it(`preserves explicit canonical ${value} over the opposite legacy value`, async () => {
+      const h = await loadPreference({
+        [canonicalKey]: value,
+        [legacyKey]: String(value !== 'true'),
+      })
+      expect(get(h.emailPrivacy)).toBe(value === 'true')
+      expect(h.values.get(canonicalKey)).toBe(value)
+      expect(h.writes).toEqual([])
+    })
+  }
+
+  it('keeps the default false without creating a preference when neither key exists', async () => {
+    const h = await loadPreference()
+    expect(get(h.emailPrivacy)).toBe(false)
+    expect(h.writes).toEqual([])
+  })
+
+  it('retains legacy masking in memory if the migration write fails', async () => {
+    const h = await loadPreference({ [legacyKey]: 'true' }, true)
+    expect(get(h.emailPrivacy)).toBe(true)
+    expect(h.values.has(canonicalKey)).toBe(false)
+  })
+
+  it('persists set and toggle using only the canonical key after migration', async () => {
+    const h = await loadPreference({ [legacyKey]: 'true' })
+    h.emailPrivacy.set(false)
+    expect(get(h.emailPrivacy)).toBe(false)
+    h.emailPrivacy.toggle()
+    expect(get(h.emailPrivacy)).toBe(true)
+    expect(h.writes).toEqual([
+      [canonicalKey, 'true'],
+      [canonicalKey, 'false'],
+      [canonicalKey, 'true'],
+    ])
+    expect(h.values.get(legacyKey)).toBe('true')
+  })
+
+  it('still applies canonical storage events after migration', async () => {
+    const h = await loadPreference({ [legacyKey]: 'true' })
+    h.fireStorage(canonicalKey, 'false')
+    expect(get(h.emailPrivacy)).toBe(false)
+    h.fireStorage(canonicalKey, 'true')
+    expect(get(h.emailPrivacy)).toBe(true)
+    h.fireStorage(canonicalKey, null)
+    h.fireStorage('unrelated', 'false')
+    expect(get(h.emailPrivacy)).toBe(true)
+    expect(h.writes).toEqual([[canonicalKey, 'true']])
+  })
+})
 
 describe('privacy email masking', () => {
   it('masks standard email addresses', () => {

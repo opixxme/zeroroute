@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package app_test
 
 import (
@@ -10,13 +11,13 @@ import (
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/app"
-	"9routerx/proxy/internal/config"
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/handlers/chat"
-	"9routerx/proxy/internal/translator"
 	"github.com/go-chi/chi/v5"
 	"go.uber.org/fx"
+	"zrouterx/proxy/internal/app"
+	"zrouterx/proxy/internal/config"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/handlers/chat"
+	"zrouterx/proxy/internal/translator"
 )
 
 // TestHandlersModule_ProvidesTheEngineChatHandler pins that the fx graph hands

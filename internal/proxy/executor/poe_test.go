@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/translator"
 )
 
 type poeCapture struct {

@@ -1,17 +1,18 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
-	json "9routerx/proxy/internal/fastjson"
-	"9routerx/proxy/internal/freeresilience"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/providers"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
 	"sort"
 	"strings"
+	json "zrouterx/proxy/internal/fastjson"
+	"zrouterx/proxy/internal/freeresilience"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/providers"
 )
 
 // Free-provider fallback chain (task B.1).
@@ -22,7 +23,7 @@ import (
 // provider that serves the same model, instead of answering the client with
 // the refusal. The chain never silently reroutes onto a paid provider: paid
 // candidates only run after every free candidate failed, and the response
-// then carries x-9routerx-fallback-paid so the operator can see it happened.
+// then carries x-zrouterx-fallback-paid so the operator can see it happened.
 //
 // The chain runs at the single-model dispatch level, after the failed
 // provider's own account rotation (handleAccountFallback) is exhausted: that
@@ -36,12 +37,24 @@ const (
 	// order, arrow-separated: "groq→nvidia". Set before the first chain
 	// attempt and extended as the walk proceeds, so a success carries the
 	// full path and a failure carries how far it got.
-	HeaderFallbackChain = "x-9routerx-fallback-chain"
+	HeaderFallbackChain       = "x-zrouterx-fallback-chain"
+	HeaderFallbackChainLegacy = "x-9routerx-fallback-chain"
 	// HeaderFallbackPaid marks a response that was served by a PAID provider
 	// after every free candidate failed. The operator pays for that turn;
 	// the marking is what keeps it from happening silently.
-	HeaderFallbackPaid = "x-9routerx-fallback-paid"
+	HeaderFallbackPaid       = "x-zrouterx-fallback-paid"
+	HeaderFallbackPaidLegacy = "x-9routerx-fallback-paid"
 )
+
+func setFallbackResponseHeaders(header http.Header, chain, paidProvider string) {
+	header.Set(HeaderFallbackChain, chain)
+	header.Set(HeaderFallbackChainLegacy, chain)
+	if paidProvider == "" {
+		return
+	}
+	header.Set(HeaderFallbackPaid, paidProvider)
+	header.Set(HeaderFallbackPaidLegacy, paidProvider)
+}
 
 // isFreeRoutableProvider reports whether the provider id (or alias) is one
 // the free-tier suite governs: it has catalogued free models, or its registry
@@ -159,7 +172,7 @@ func upstreamErrorParts(err error) (int, []byte) {
 // injection. Returns nil when a candidate served the response (headers are
 // already on the writer); otherwise it returns origErr unchanged — the client
 // hears about the provider it actually asked for, with the chain's progress
-// in the log and in x-9routerx-fallback-chain.
+// in the log and in x-zrouterx-fallback-chain.
 func (h *ChatHandler) runFreeFallbackChain(
 	ctx context.Context,
 	cw *committedResponseWriter,
@@ -200,10 +213,11 @@ func (h *ChatHandler) runFreeFallbackChain(
 		}
 		attempts++
 		chain = append(chain, cand)
-		cw.Header().Set(HeaderFallbackChain, strings.Join(chain, "→"))
+		paidProvider := ""
 		if paid {
-			cw.Header().Set(HeaderFallbackPaid, cand)
+			paidProvider = cand
 		}
+		setFallbackResponseHeaders(cw.Header(), strings.Join(chain, "→"), paidProvider)
 		// Pristine body per candidate: the client's model id back, rewritten
 		// for this provider's wire, jailbreak resolved for this leg.
 		var attemptBody map[string]any

@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package service
 
 import (
@@ -9,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"9routerx/proxy/internal/daemon"
+	"zrouterx/proxy/internal/daemon"
 )
 
 func TestLinuxLegacyMigrationPreservesForeignEntries(t *testing.T) {
@@ -31,15 +32,15 @@ func TestLinuxLegacyMigrationPreservesForeignEntries(t *testing.T) {
 		switch name {
 		case "systemctl":
 			if slices.Contains(args, "list-unit-files") {
-				return "9router.service enabled\nforeign-router.service enabled\n9routerx.service enabled\n", nil
+				return "9router.service enabled\nforeign-router.service enabled\nzrouterx.service enabled\n", nil
 			}
 			if slices.Contains(args, "show") {
 				script := "/opt/foreign/server.js"
 				if slices.Contains(args, "9router.service") {
 					script = "/opt/9router/server.js"
 				}
-				if slices.Contains(args, "9routerx.service") {
-					script = "/opt/9routerx/server.js"
+				if slices.Contains(args, "zrouterx.service") {
+					script = "/opt/zrouterx/server.js"
 				}
 				return "{ path=/usr/bin/node ; argv[]=/usr/bin/node " + script + " ; }", nil
 			}
@@ -86,7 +87,7 @@ func TestLinuxLegacyMigrationPreservesForeignEntries(t *testing.T) {
 	if !strings.Contains(*cron, "@reboot /usr/bin/node /opt/foreign/server.js\n0 * * * * /usr/bin/backup\n") {
 		t.Fatal("unrelated cron content changed", *cron)
 	}
-	if strings.Count(*cron, "# disabled by 9routerx take-over:") != 2 {
+	if strings.Count(*cron, "# disabled by zrouterx take-over:") != 2 {
 		t.Fatal("both matching cron entries must be disabled", *cron)
 	}
 	if !deleted || !saved || !slices.Contains(mutations, "systemctl --user disable --now 9router.service") {
@@ -131,7 +132,7 @@ func TestMacLegacyLaunchAgentMigration(t *testing.T) {
 }
 func TestCronConfigurationFlagsPrecedeStart(t *testing.T) {
 	args := []string{"--port=20129", "--data-dir=/tmp/router-data", "--service-process"}
-	for _, rendered := range []string{renderCronLine("/bin/9routerx", args), renderAutostartDesktop("/bin/9routerx", args)} {
+	for _, rendered := range []string{renderCronLine("/bin/zrouterx", args), renderAutostartDesktop("/bin/zrouterx", args)} {
 		if !strings.Contains(rendered, "--service-process start") {
 			t.Fatal("global flags would be rejected after start:", rendered)
 		}

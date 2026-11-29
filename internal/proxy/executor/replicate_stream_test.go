@@ -1,4 +1,4 @@
-// 9RouterX — offline SSE fixtures for the pinned Replicate executor.
+// ZRouterX — offline SSE fixtures for the pinned Replicate executor.
 package executor
 
 import (
@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/providers"
 )
 
 var replicateDeltaRE = regexp.MustCompile(`"delta":\{"content":"([^"]*)"\}`)

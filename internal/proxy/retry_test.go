@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package proxy
 
 import (
@@ -11,6 +12,52 @@ import (
 	"testing"
 	"time"
 )
+
+func TestResolveSeatBudget(t *testing.T) {
+	envVars := []string{"SEAT_ATTEMPT_BUDGET_MS", "ZROUTERX_SEAT_ATTEMPT_BUDGET_MS", "9ROUTERX_SEAT_ATTEMPT_BUDGET_MS", "NINEROUTER_SEAT_ATTEMPT_BUDGET_MS"}
+	tests := []struct {
+		name string
+		ctx  context.Context
+		env  [4]string
+		want int
+	}{
+		{"unset with nil context", nil, [4]string{}, 0},
+		{"unset with background context", context.Background(), [4]string{}, 0},
+		{"positive context wins", WithSeatBudget(context.Background(), 5000), [4]string{"1000", "2000", "3000", "4000"}, 5000},
+		{"zero context falls through", WithSeatBudget(context.Background(), 0), [4]string{"1000", "2000", "3000", "4000"}, 1000},
+		{"negative context falls through", WithSeatBudget(context.Background(), -1), [4]string{"", "2000", "3000", "4000"}, 2000},
+		{"generic wins", nil, [4]string{"1000", "2000", "3000", "4000"}, 1000},
+		{"canonical wins over legacy aliases", nil, [4]string{"", "2000", "3000", "4000"}, 2000},
+		{"prefork wins over older alias", nil, [4]string{"", "", "3000", "4000"}, 3000},
+		{"older alias alone", nil, [4]string{"", "", "", "4000"}, 4000},
+		{"invalid generic falls through", nil, [4]string{"invalid", "2000", "3000", "4000"}, 2000},
+		{"zero generic falls through", nil, [4]string{"0", "2000", "3000", "4000"}, 2000},
+		{"negative generic falls through", nil, [4]string{"-1", "2000", "3000", "4000"}, 2000},
+		{"invalid canonical falls through", nil, [4]string{"", "invalid", "3000", "4000"}, 3000},
+		{"zero canonical falls through", nil, [4]string{"", "0", "3000", "4000"}, 3000},
+		{"negative canonical falls through", nil, [4]string{"", "-1", "3000", "4000"}, 3000},
+		{"invalid prefork falls through", nil, [4]string{"", "", "invalid", "4000"}, 4000},
+		{"zero prefork falls through", nil, [4]string{"", "", "0", "4000"}, 4000},
+		{"negative prefork falls through", nil, [4]string{"", "", "-1", "4000"}, 4000},
+		{"invalid older alias falls through", nil, [4]string{"", "", "", "invalid"}, 0},
+		{"zero older alias falls through", nil, [4]string{"", "", "", "0"}, 0},
+		{"negative older alias falls through", nil, [4]string{"", "", "", "-1"}, 0},
+		{"invalid candidates fall through to older alias", nil, [4]string{"invalid", "0", "-1", "4000"}, 4000},
+		{"all invalid candidates use default", nil, [4]string{"invalid", "0", "-1", "invalid"}, 0},
+		{"whitespace is not trimmed", nil, [4]string{" 1000 ", "2000", "3000", "4000"}, 2000},
+		{"overflow falls through", nil, [4]string{"9999999999999999999999999999999999999999", "2000", "3000", "4000"}, 2000},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for i, envVar := range envVars {
+				t.Setenv(envVar, tt.env[i])
+			}
+			if got := resolveSeatBudget(tt.ctx); got != tt.want {
+				t.Errorf("resolveSeatBudget() = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
 
 // The delays are seconds upstream, so a test that exercises them for real would
 // run for minutes. The policy table is exercised directly; only the attempt

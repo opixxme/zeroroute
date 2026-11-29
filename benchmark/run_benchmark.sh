@@ -1,5 +1,6 @@
 #!/bin/bash
 # 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+# ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 # Benchmark: Go proxy vs Legacy Next.js 9Router
 # Uses a mock upstream server for fair, reproducible comparison.
 set -e
@@ -102,7 +103,7 @@ echo "  Benchmark DB ready at $BENCH_DB"
 # Step 3: Build and start Go proxy
 echo -e "${GREEN}[3/5] Building and starting Go proxy on :$GO_PORT...${NC}"
 cd "$GO_PROXY_DIR"
-go build -o /tmp/9router-bench-proxy ./cmd/9routerx/
+go build -o /tmp/9router-bench-proxy ./cmd/zrouterx/
 DATA_DIR="$BENCH_DB_DIR" PORT=$GO_PORT /tmp/9router-bench-proxy &
 GO_PID=$!
 sleep 2

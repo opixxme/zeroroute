@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package shutdown
 
 import (
@@ -88,8 +89,8 @@ func TestReset() {
 // port (Windows cannot rebind a port held by a live listener at all), so main
 // runs the hook after fxApp.Stop rather than the requester spawning eagerly.
 var (
-	afterMu    sync.Mutex
-	afterStop  func()
+	afterMu   sync.Mutex
+	afterStop func()
 )
 
 // RestartAfterStop registers fn to run once this process has drained, then

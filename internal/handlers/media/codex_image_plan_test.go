@@ -1,11 +1,12 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package media
 
 import (
 	"encoding/base64"
 	"testing"
 
-	"9routerx/proxy/internal/handlers/chat"
+	"zrouterx/proxy/internal/handlers/chat"
 )
 
 // Upstream b08f12d5: the codex image lane resolves the ChatGPT plan at request

@@ -28,15 +28,15 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     VERSION=${VERSION:-$(cat VERSION 2>/dev/null || cat version.json | sed -n 's/.*"latestVersion": *"\([^"]*\)".*/\1/p')} && \
     echo "Building version $VERSION for ${TARGETOS:-linux}/${TARGETARCH:-amd64} on $BUILDPLATFORM" && \
     CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} \
-    go build -ldflags="-s -w -X '9routerx/proxy/internal/updater.CurrentVersion=${VERSION}'" -o 9routerx ./cmd/9routerx/
+    go build -ldflags="-s -w -X 'zrouterx/proxy/internal/updater.CurrentVersion=${VERSION}'" -o zrouterx ./cmd/zrouterx/
 
 # Stage 3: Minimal runtime image for target platform
 FROM alpine:3.21
 RUN apk add --no-cache ca-certificates tzdata
-COPY --from=builder /app/9routerx /usr/local/bin/9routerx
+COPY --from=builder /app/zrouterx /usr/local/bin/zrouterx
 EXPOSE 20128
 # Probe the public /health endpoint (router.go:651) so orchestrators see a
 # wedged listener; busybox wget ships with alpine, nothing extra to install.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=15s --retries=3 \
     CMD wget -qO- http://127.0.0.1:20128/health || exit 1
-ENTRYPOINT ["9routerx"]
+ENTRYPOINT ["zrouterx"]

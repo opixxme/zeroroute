@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package app
 
 import (
@@ -15,27 +16,28 @@ import (
 
 	"go.uber.org/fx"
 
-	"9routerx/proxy/internal/a2a"
-	"9routerx/proxy/internal/backup"
-	"9routerx/proxy/internal/config"
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/freeresilience"
-	"9routerx/proxy/internal/handlers/chat"
-	"9routerx/proxy/internal/handlers/dashboard"
-	appLog "9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/mcpserver"
-	"9routerx/proxy/internal/notifications"
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/proxy/executor"
-	"9routerx/proxy/internal/proxy/oauth"
-	"9routerx/proxy/internal/schedule"
-	"9routerx/proxy/internal/shutdown"
-	"9routerx/proxy/internal/tlsstealth"
-	"9routerx/proxy/internal/updater"
-	"9routerx/proxy/internal/uptime"
-	"9routerx/proxy/internal/webexec"
-	"9routerx/proxy/internal/webhooks"
+	"zrouterx/proxy/internal/a2a"
+	"zrouterx/proxy/internal/backup"
+	"zrouterx/proxy/internal/config"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/envcompat"
+	"zrouterx/proxy/internal/freeresilience"
+	"zrouterx/proxy/internal/handlers/chat"
+	"zrouterx/proxy/internal/handlers/dashboard"
+	appLog "zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/mcpserver"
+	"zrouterx/proxy/internal/notifications"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/proxy/executor"
+	"zrouterx/proxy/internal/proxy/oauth"
+	"zrouterx/proxy/internal/schedule"
+	"zrouterx/proxy/internal/shutdown"
+	"zrouterx/proxy/internal/tlsstealth"
+	"zrouterx/proxy/internal/updater"
+	"zrouterx/proxy/internal/uptime"
+	"zrouterx/proxy/internal/webexec"
+	"zrouterx/proxy/internal/webhooks"
 )
 
 // ServerModule provides *http.Server and manages its lifecycle and background tasks.
@@ -177,11 +179,11 @@ func ProvideServer(p ServerParams) *http.Server {
 			// router constructors.
 			startWebExecHealthJob(shutdown.Context(), p.Repo)
 			// FASE 10.2 A2A + FASE 10.7 TLS stealth flags. Both ship OFF:
-			// the A2A surface refuses with 503 until ROUTERX_ENABLE_A2A,
+			// the A2A surface refuses with 503 until ZROUTERX_ENABLE_A2A,
 			// and the stealth lane keeps its plain client until
-			// ROUTERX_TLS_STEALTH.
+			// ZROUTERX_TLS_STEALTH.
 			a2a.SetEnabled(p.Config.EnableA2A)
-			if p.Config.EnableA2A && strings.TrimSpace(os.Getenv("ROUTERX_A2A_TOKEN")) == "" {
+			if p.Config.EnableA2A && strings.TrimSpace(envcompat.Getenv("ZROUTERX_A2A_TOKEN", "ROUTERX_A2A_TOKEN")) == "" {
 				appLog.Warn("a2a", "A2A token not configured; enabled requests are refused")
 			}
 			tlsstealth.SetEnabled(p.Config.EnableTLSStealth)
@@ -224,7 +226,7 @@ func ProvideServer(p ServerParams) *http.Server {
 			mcpSrv := mcpserver.NewMCPServer(p.Repo)
 			mcpSrv.RunStdio(shutdown.Context())
 
-			log.Printf("9RouterX Proxy (%s) starting on port %d", updater.CurrentVersion, p.Config.Port)
+			log.Printf("ZRouterX Proxy (%s) starting on port %d", updater.CurrentVersion, p.Config.Port)
 
 			go func() {
 				if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
@@ -232,7 +234,7 @@ func ProvideServer(p ServerParams) *http.Server {
 				}
 			}()
 
-			fmt.Fprintf(os.Stdout, "\n  🚀 9RouterX Proxy (%s) on %s\n\n", updater.CurrentVersion, addr)
+			_, _ = fmt.Fprintf(os.Stdout, "\n  🚀 ZRouterX Proxy (%s) on %s\n\n", updater.CurrentVersion, addr)
 			log.Printf("Server is ready to handle requests at %s", addr)
 			return nil
 		},

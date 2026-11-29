@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package providers
 
 import (
@@ -574,7 +575,7 @@ var KnownProviders = map[string]ProviderConfig{
 		FetchMethod:   "GET",
 		SearchURL:     "https://api.keenable.ai/v1/search/public",
 		SearchMethod:  "POST",
-		StaticHeaders: map[string]string{"X-Keenable-Title": "9RouterX"},
+		StaticHeaders: map[string]string{"X-Keenable-Title": "ZRouterX"},
 	},
 	"oneminai": {
 		BaseURL:    "https://api.1min.ai/api/chat-with-ai",

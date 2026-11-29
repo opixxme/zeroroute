@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package modelhealth holds the automatic model-health loop: it probes the
 // models an operator has already looked at, counts consecutive failures, and
 // disables a model that has failed often enough to be considered dead — then

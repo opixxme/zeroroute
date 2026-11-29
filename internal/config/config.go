@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package config
 
 import (
@@ -14,15 +15,16 @@ import (
 
 	"github.com/spf13/viper"
 
-	"9routerx/proxy/internal/constants"
-	"9routerx/proxy/internal/log"
+	"zrouterx/proxy/internal/constants"
+	"zrouterx/proxy/internal/envcompat"
+	"zrouterx/proxy/internal/log"
 )
 
 // DefaultPort is the port the gateway binds when PORT is unset. It lives here
 // so the validation error can name the fallback instead of a magic number.
 // It is 20128 to match the 9Router / 9router-go ecosystem default, making
-// 9routerX drop-in compatible: a client pointed at 9Router works against
-// 9routerX with zero config changes. Set PORT=888 to keep the old behavior.
+// ZRouterX drop-in compatible: a client pointed at 9Router works against
+// ZRouterX with zero config changes. Set PORT=888 to keep the old behavior.
 const DefaultPort = 20128
 
 // Config holds the proxy gateway configuration.
@@ -100,7 +102,7 @@ func ProvideConfig(v *viper.Viper) *Config {
 //
 // The .env read is load-bearing, not a convenience. The server resolves its
 // data dir through viper (LoadConfigFromViper), which does read .env, while
-// `9routerx status|stop|logs` runs in a separate short-lived process that
+// `zrouterx status|stop|logs` runs in a separate short-lived process that
 // never boots the server. Reading only os.Getenv here meant a deployment
 // configured purely through .env — every Docker/compose setup — had the CLI
 // look at a different directory than the running daemon: status reported "not
@@ -163,6 +165,25 @@ func LoadConfig() *Config {
 	return LoadConfigFromViper(NewViper())
 }
 
+func runtimeFlag(v *viper.Viper, canonical, legacy string) bool {
+	// Resolve current and legacy process environment before config-file values,
+	// while Viper keeps its existing override and environment precedence.
+	_ = envcompat.Getenv(canonical, legacy)
+	suffix := strings.TrimPrefix(canonical, "ZROUTERX_")
+	prefork := "9ROUTERX_" + suffix
+	_ = v.BindEnv(canonical, canonical, prefork, legacy)
+	// Empty file entries fall through; explicit false and 0 do not.
+	if v.GetString(canonical) != "" {
+		return v.GetBool(canonical)
+	}
+	for _, key := range []string{prefork, legacy} {
+		if v.GetString(key) != "" {
+			return v.GetBool(key)
+		}
+	}
+	return false
+}
+
 // LoadConfigFromViper builds *Config using the given Viper instance.
 func LoadConfigFromViper(v *viper.Viper) *Config {
 	if v == nil {
@@ -213,8 +234,8 @@ func LoadConfigFromViper(v *viper.Viper) *Config {
 	ponytailEnabled := v.GetBool("PONYTAIL_ENABLED")
 	adhdEnabled := v.GetBool("ADHD_ENABLED")
 	enableWebExecutors := v.GetBool("ENABLE_WEB_EXECUTORS")
-	enableA2A := v.GetBool("ROUTERX_ENABLE_A2A")
-	enableTLSStealth := v.GetBool("ROUTERX_TLS_STEALTH")
+	enableA2A := runtimeFlag(v, "ZROUTERX_ENABLE_A2A", "ROUTERX_ENABLE_A2A")
+	enableTLSStealth := runtimeFlag(v, "ZROUTERX_TLS_STEALTH", "ROUTERX_TLS_STEALTH")
 	seatAttemptBudgetMs := v.GetInt("SEAT_ATTEMPT_BUDGET_MS")
 
 	return &Config{

@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
@@ -71,7 +72,7 @@ func TestFetchCustomCreditsUsage(t *testing.T) {
 		defer srv.Close()
 
 		res, ok := fetchCustomCreditsUsage(context.Background(), "anthropic-compatible-test", map[string]any{
-			"apiKey": "sk-bad",
+			"apiKey":  "sk-bad",
 			"baseUrl": srv.URL,
 		})
 		if !ok || res.message == "" {

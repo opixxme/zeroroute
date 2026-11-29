@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package executor
 
 import (
@@ -143,12 +144,12 @@ func TestFindDeepSeekPowNonce(t *testing.T) {
 		}
 	})
 
-		t.Run("rejects a challenge that is not a digest", func(t *testing.T) {
-			if _, err := findDeepSeekPowNonce(dswPrefix, "not-hex", 2); err == nil {
-				t.Fatal("expected an error for a non-hex challenge")
-			}
-		})
-	}
+	t.Run("rejects a challenge that is not a digest", func(t *testing.T) {
+		if _, err := findDeepSeekPowNonce(dswPrefix, "not-hex", 2); err == nil {
+			t.Fatal("expected an error for a non-hex challenge")
+		}
+	})
+}
 
 func TestSolveDeepSeekPowChallengeResponse(t *testing.T) {
 	salt := "test_salt_123"
@@ -202,4 +203,3 @@ func TestSolveDeepSeekPowChallengeResponse(t *testing.T) {
 		t.Fatal("expected error for unsupported pow algorithm")
 	}
 }
-

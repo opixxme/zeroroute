@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package db
 
 import (
@@ -177,7 +178,7 @@ func (r *Repo) ProviderUsageCounts(ctx context.Context, since string) (map[strin
 }
 
 // UpsertUsageDaily inserts or replaces a daily usage aggregation record.
-// The data parameter should be a JSON string matching the 9routerx daily aggregation format.
+// The data parameter should be a JSON string matching the zrouterx daily aggregation format.
 // NOTE: INSERT OR REPLACE is an atomic full-row replace of the pre-merged JSON
 // blob. Merging happens in-process (see handlers/chat/usage.go dailyUsageMu), so
 // concurrent writers from MULTIPLE processes can still clobber each other. This

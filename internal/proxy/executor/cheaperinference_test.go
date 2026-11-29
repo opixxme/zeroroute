@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/providers"
 )
 
 func cinfTestConfig(serverURL string) *providers.ProviderConfig {

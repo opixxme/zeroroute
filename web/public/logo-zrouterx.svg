@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title>ZRouterX</title>
+  <rect x="3" y="3" width="122" height="122" rx="28" fill="#17191c" stroke="#383b40" stroke-width="3"/>
+  <path d="M32 35H96L32 93H96" fill="none" stroke="#e56a4a" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M48 78L80 50" fill="none" stroke="#f3efe8" stroke-width="14"/>
+</svg>

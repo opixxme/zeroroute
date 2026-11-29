@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package daemon
 
 import (
@@ -15,11 +16,11 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/auth"
-	"9routerx/proxy/internal/config"
-	"9routerx/proxy/internal/constants"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/proc"
+	"zrouterx/proxy/internal/auth"
+	"zrouterx/proxy/internal/config"
+	"zrouterx/proxy/internal/constants"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/proc"
 )
 
 // StartupTimeout bounds how long Start waits for the daemon to answer /health
@@ -39,7 +40,7 @@ const (
 )
 
 // ErrAlreadyRunning is returned when a live daemon already owns the port.
-var ErrAlreadyRunning = errors.New("9routerx is already running")
+var ErrAlreadyRunning = errors.New("zrouterx is already running")
 
 // StopTimeout is how long Restart waits for the old daemon's port to be
 // released before giving up.

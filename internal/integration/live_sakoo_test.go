@@ -1,6 +1,7 @@
 //go:build integration
 
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package integration
 
 import (
@@ -13,7 +14,7 @@ import (
 	"sync"
 	"testing"
 
-	"9routerx/proxy/internal/db"
+	"zrouterx/proxy/internal/db"
 )
 
 // sakooLiveKey returns the live key or skips the test. Every test in this file

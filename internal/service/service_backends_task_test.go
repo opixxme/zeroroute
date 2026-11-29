@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package service
 
 import (
@@ -12,7 +13,7 @@ func TestWindowsTaskGuardsOffWindows(t *testing.T) {
 	stubHost(t, hostStub{goos: "linux", euid: 1000})
 	stubRun(t)
 
-	if _, err := installWindowsTask("C:\\9routerx.exe", nil); err == nil {
+	if _, err := installWindowsTask("C:\\zrouterx.exe", nil); err == nil {
 		t.Error("installWindowsTask() error = nil off windows, want the guard error")
 	}
 	if _, ok := uninstallWindowsTask(); ok {
@@ -28,7 +29,7 @@ func TestInstallWindowsTaskOnWindows(t *testing.T) {
 	stubWindowsTaskUser(t, "bima")
 	calls := stubRun(t)
 
-	info, err := installWindowsTask(`C:\9routerx.exe`, []string{"--rtk=true"})
+	info, err := installWindowsTask(`C:\zrouterx.exe`, []string{"--rtk=true"})
 	if err != nil {
 		t.Fatalf("installWindowsTask() error = %v", err)
 	}
@@ -66,7 +67,7 @@ func TestInstallWindowsTaskOnWindows(t *testing.T) {
 	if slices.Contains(create.args, "/rl") {
 		t.Errorf("schtasks /create args = %v, must not request /rl highest", create.args)
 	}
-	if got := argAfter(create.args, "/tr"); got != `C:\9routerx.exe --rtk=true` {
+	if got := argAfter(create.args, "/tr"); got != `C:\zrouterx.exe --rtk=true` {
 		t.Errorf("/tr value = %q, want the cmd.exe command line", got)
 	}
 }
@@ -74,8 +75,8 @@ func TestInstallWindowsTaskOnWindows(t *testing.T) {
 // TestWindowsCommandLineQuotesForCmd: the /tr value is read by cmd.exe, so a
 // spaced path is wrapped verbatim, not escaped the way strconv.Quote would.
 func TestWindowsCommandLineQuotesForCmd(t *testing.T) {
-	got := windowsCommandLine(`C:\Program Files\9router\9routerx.exe`, []string{"--rtk=true"})
-	want := `"C:\Program Files\9router\9routerx.exe" --rtk=true`
+	got := windowsCommandLine(`C:\Program Files\9router\zrouterx.exe`, []string{"--rtk=true"})
+	want := `"C:\Program Files\9router\zrouterx.exe" --rtk=true`
 	if got != want {
 		t.Errorf("windowsCommandLine() = %q, want %q", got, want)
 	}
@@ -103,7 +104,7 @@ func TestInstallWindowsTaskErrorPaths(t *testing.T) {
 			return "", nil
 		})
 
-		info, err := installWindowsTask(`C:\9routerx.exe`, nil)
+		info, err := installWindowsTask(`C:\zrouterx.exe`, nil)
 		if err == nil {
 			t.Fatal("installWindowsTask() error = nil when /create fails")
 		}
@@ -121,7 +122,7 @@ func TestInstallWindowsTaskErrorPaths(t *testing.T) {
 			return "", nil
 		})
 
-		info, err := installWindowsTask(`C:\9routerx.exe`, nil)
+		info, err := installWindowsTask(`C:\zrouterx.exe`, nil)
 		if err != nil {
 			t.Fatalf("installWindowsTask() error = %v", err)
 		}

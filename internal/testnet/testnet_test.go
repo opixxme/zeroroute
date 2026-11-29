@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package testnet
 
 import (
@@ -30,6 +31,35 @@ func TestDialerAllowsLoopbackOnly(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "stub your upstream") {
 		t.Errorf("dial error %q does not tell the test to stub its upstream", err)
+	}
+}
+
+func TestBlockNetEnabledEnvironmentCompatibility(t *testing.T) {
+	tests := []struct {
+		name    string
+		current string
+		prefork string
+		legacy  string
+		want    bool
+	}{
+		{name: "unset stays disabled"},
+		{name: "canonical enables seal", current: "1", want: true},
+		{name: "prefork enables seal", prefork: "1", want: true},
+		{name: "legacy enables seal", legacy: "1", want: true},
+		{name: "canonical disable wins", current: "0", prefork: "1", legacy: "1"},
+		{name: "prefork disable wins over legacy", prefork: "0", legacy: "1"},
+		{name: "canonical enable wins", current: "1", prefork: "0", legacy: "0", want: true},
+		{name: "exact one required", current: "true", legacy: "1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("ZROUTERX_BLOCK_NET", tt.current)
+			t.Setenv("9ROUTERX_BLOCK_NET", tt.prefork)
+			t.Setenv("ROUTERX_BLOCK_NET", tt.legacy)
+			if got := blockNetEnabled(); got != tt.want {
+				t.Errorf("blockNetEnabled() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
 

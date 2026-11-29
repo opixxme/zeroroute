@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package service
 
 import (
@@ -8,14 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/constants"
+	"zrouterx/proxy/internal/constants"
 )
 
-// unitName is the service name under the user manager. Releases before the
-// 9RouterX rename wrote 9routerx.service; an install that predates the
-// rename keeps running under the old unit until `service install` is run
-// again, which writes this unit (the entry is keyed by the ExecStart path, so
-// the same binary keeps serving either name).
+// unitName is a persistent ownership ID, not the product or executable name.
+// Keep the registration used by 9RouterX so upgrades manage and replace the
+// existing unit rather than enabling a second supervisor on the same port.
 const unitName = "9routerx.service"
 
 // systemdScope is the systemctl prefix for the per-user manager. Every
@@ -41,7 +40,7 @@ func userUnitPath() string {
 func renderSystemdUnit(exe string, args []string) string {
 	var b strings.Builder
 	b.WriteString("[Unit]\n")
-	b.WriteString("Description=9routerx AI API proxy gateway\n")
+	b.WriteString("Description=zrouterx AI API proxy gateway\n")
 	b.WriteString("After=network-online.target\n")
 	b.WriteString("Wants=network-online.target\n\n")
 	b.WriteString("[Service]\n")
@@ -104,7 +103,7 @@ func installSystemd(exe string, args []string) (Info, error) {
 	}
 	info := Info{Backend: BackendSystemdUser, Path: path, Exec: commandLine(exe, args), Enabled: true}
 	// Starting now is best-effort: when the gateway already runs from
-	// `9routerx start` the port is taken and the unit still starts on the
+	// `zrouterx start` the port is taken and the unit still starts on the
 	// next boot, which is the point of the install. The active state is
 	// polled rather than trusted from the start job: systemctl reports
 	// success when the job is queued, even if the process then exits.

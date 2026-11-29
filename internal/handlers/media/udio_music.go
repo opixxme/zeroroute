@@ -1,4 +1,4 @@
-// 9RouterX — native Udio music generation lane.
+// ZRouterX — native Udio music generation lane.
 // OmniRoute 632d84f5: config/musicRegistry.ts and
 // open-sse/handlers/musicGeneration.ts. Udio uses a session cookie, a
 // generate-proxy POST and a bounded /api/songs poll, not an API key.
@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/handlers/chat"
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/proxy"
 	json "encoding/json/v2"
+	"zrouterx/proxy/internal/handlers/chat"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/proxy"
 )
 
 const (

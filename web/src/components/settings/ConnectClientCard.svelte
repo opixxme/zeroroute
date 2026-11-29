@@ -1,11 +1,12 @@
 <!-- 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id -->
+<!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { t } from '../../lib/i18n.svelte'
   import Card from '../../lib/ui/Card.svelte'
   import Button from '../../lib/ui/Button.svelte'
   import { notifications } from '../../lib/notifications'
 
-  // The dashboard drives the same clientconfig patcher the `9routerx connect`
+  // The dashboard drives the same clientconfig patcher the `zrouterx connect`
   // CLI uses — endpoint, credential and model only; the server-side guard
   // refuses a hooks-shaped payload before anything is written.
   const CLIENTS = [

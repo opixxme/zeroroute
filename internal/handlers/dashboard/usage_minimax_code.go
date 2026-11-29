@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
@@ -27,6 +28,10 @@ import (
 // path+query, body and now, and an `x-signature` md5 over ts + secret
 // (+ body).
 
+// miniMaxCodeSignSecret and miniMaxCodeSignSalt are request-signing constants
+// inherited verbatim from upstream (decolua/9router). They sign the account
+// usage API request (md5 over path+query/body), not an account credential:
+// they are shared by the official mcode client and are not revocable secrets.
 const (
 	miniMaxCodeSignSecret  = "I*7Cf%WZ#S&%1RlZJ&C2"
 	miniMaxCodeSignSalt    = "ooui"

@@ -1,5 +1,6 @@
 <!doctype html>
 <!-- 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id -->
+<!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
@@ -10,14 +11,14 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta property="og:image" content="/android-chrome-512x512.png" />
-    <meta property="og:image:alt" content="9RouterX logo" />
+    <meta property="og:image:alt" content="ZRouterX logo" />
     <meta name="theme-color" content="#0e0f11" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="9RouterX" />
+    <meta name="apple-mobile-web-app-title" content="ZRouterX" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>9RouterX - High-Throughput AI Gateway</title>
+    <title>ZRouterX - High-Throughput AI Gateway</title>
     <!--
       Early theme application: dark is the compiled default (class above), so a
       stored light preference must drop .dark before first paint or the page
@@ -28,7 +29,7 @@
     <script>
       try {
         var t =
-          localStorage.getItem('9routerx-theme') || localStorage.getItem('theme')
+          localStorage.getItem('zrouterx-theme') || localStorage.getItem('theme')
         if (t === 'light') {
           document.documentElement.classList.remove('dark')
           var m = document.querySelector('meta[name="theme-color"]')

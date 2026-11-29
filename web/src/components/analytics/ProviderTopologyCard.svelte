@@ -1,4 +1,5 @@
 <!-- 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id -->
+<!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { t } from '../../lib/i18n.svelte'
   import { onMount } from 'svelte'
@@ -391,12 +392,12 @@
     >
       <img
         src="/android-chrome-192x192.png"
-        alt="9RouterX"
+        alt="ZRouterX"
         class="w-6 h-6 mr-2 object-contain {activeCount > 0 ? 'topology-router-icon' : ''}"
         loading="lazy"
         decoding="async"
       />
-      <span class="text-sm font-bold {activeCount > 0 ? 'topology-router-label topology-router-ink' : 'text-primary'}">{t('9RouterX')}</span>
+      <span class="text-sm font-bold {activeCount > 0 ? 'topology-router-label topology-router-ink' : 'text-primary'}">{t('ZRouterX')}</span>
       {#if activeCount > 0}
         <span class="ml-2 px-1.5 py-0.5 rounded-full bg-yellow-400 text-black text-xs font-bold topology-router-badge">
           {activeCount}

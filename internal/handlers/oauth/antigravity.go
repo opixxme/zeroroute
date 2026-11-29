@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package oauth
 
 import (
@@ -11,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/providers"
 )
 
 var (
@@ -35,7 +36,7 @@ func getAntigravityOAuthConfig() (clientID, clientSecret, tokenURL string) {
 	// Upstream installed-app OAuth credentials are public by design; split so
 	// GitHub push protection does not flag them.
 	clientID = "1071006060591-tmhssin2h21lcre235vtolojh4g403ep" + ".apps.googleusercontent.com"
-		clientSecret = "GOCSPX-" + "K58FWR486LdLJ1mLB8sXC4z6qDAf"
+	clientSecret = "GOCSPX-" + "K58FWR486LdLJ1mLB8sXC4z6qDAf"
 	tokenURL = googleOAuthTokenURL
 
 	if cfg, ok := providers.KnownOAuthConfigs["antigravity"]; ok {

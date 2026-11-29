@@ -1,4 +1,5 @@
 <!-- 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id -->
+<!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { t } from '../../lib/i18n.svelte'
   import { matchMemberRow, parseMember, sameProvider } from './comboMatch'
@@ -165,7 +166,7 @@
     <div class="cf-route">
       <div class="cf-chip" data-role="router" data-state={routeState}>
         <img src="/android-chrome-192x192.png" alt="" loading="lazy" decoding="async" />
-        <span>{t('9RouterX')}</span>
+        <span>{t('ZRouterX')}</span>
       </div>
       <span class="cf-route-arrow" data-state={routeState} aria-hidden="true">
         <svg viewBox="0 0 40 12" preserveAspectRatio="none">

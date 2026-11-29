@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package service
 
 import (
@@ -13,7 +14,7 @@ import (
 func TestLongWindowsTaskUsesXML(t *testing.T) {
 	stubHost(t, hostStub{goos: "windows"})
 	stubWindowsTaskUser(t, "user & account")
-	exe := `C:\Program Files\9RouterX\9routerx.exe`
+	exe := `C:\Program Files\ZRouterX\zrouterx.exe`
 	args := []string{"--data-dir=C:\\" + strings.Repeat("long data & ", 30)}
 	var createdPath string
 	stubRunFunc(t, func(name string, argv ...string) (string, error) {

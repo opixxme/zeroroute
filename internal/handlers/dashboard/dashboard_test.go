@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
@@ -12,8 +13,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/models"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/models"
 )
 
 func setupTestDB(t *testing.T) (*db.Repo, func()) {
@@ -77,7 +78,7 @@ func setupTestDB(t *testing.T) (*db.Repo, func()) {
 			id INTEGER PRIMARY KEY CHECK (id = 1),
 			data TEXT NOT NULL
 		);`,
-			`CREATE TABLE IF NOT EXISTS providerNodes (
+		`CREATE TABLE IF NOT EXISTS providerNodes (
 				id TEXT PRIMARY KEY,
 				type TEXT,
 				name TEXT,
@@ -85,7 +86,7 @@ func setupTestDB(t *testing.T) (*db.Repo, func()) {
 				createdAt TEXT NOT NULL,
 				updatedAt TEXT NOT NULL
 			);`,
-			`CREATE TABLE IF NOT EXISTS requestDetails (
+		`CREATE TABLE IF NOT EXISTS requestDetails (
 				id TEXT PRIMARY KEY,
 				timestamp TEXT NOT NULL,
 				provider TEXT,
@@ -94,7 +95,7 @@ func setupTestDB(t *testing.T) (*db.Repo, func()) {
 				status TEXT,
 				data TEXT
 			);`,
-			`CREATE TABLE IF NOT EXISTS usageHistory (
+		`CREATE TABLE IF NOT EXISTS usageHistory (
 				id INTEGER PRIMARY KEY AUTOINCREMENT,
 				timestamp TEXT NOT NULL,
 				provider TEXT,
@@ -110,7 +111,7 @@ func setupTestDB(t *testing.T) (*db.Repo, func()) {
 				tokens TEXT,
 				meta TEXT
 			);`,
-		}
+	}
 
 	for _, query := range schema {
 		if _, err := database.Exec(query); err != nil {

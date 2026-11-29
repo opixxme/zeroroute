@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package middleware
 
 import (
@@ -6,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/log"
+	"zrouterx/proxy/internal/log"
 )
 
 // statusWriter wraps http.ResponseWriter to capture the status code
@@ -54,7 +55,7 @@ func isQuietPath(path string) bool {
 		path == "/apple-touch-icon.png" ||
 		path == "/android-chrome-192x192.png" ||
 		path == "/android-chrome-512x512.png" ||
-		path == "/logo-9routerx.png" ||
+		path == "/logo-zrouterx.png" ||
 		path == "/icons.svg" {
 		return true
 	}

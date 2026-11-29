@@ -1,6 +1,7 @@
 //go:build ignore
 
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Benchmark runner. It measures a gateway the operator already started
 // (G05/G00 sandbox, synthetic state). It does not boot a gateway, start or
 // kill processes, or touch SQLite — a fake in-process proxy made earlier
@@ -22,7 +23,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"9routerx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/proxy"
 )
 
 type Config struct {

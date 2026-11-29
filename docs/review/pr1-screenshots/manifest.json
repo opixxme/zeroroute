@@ -1,0 +1,44 @@
+{
+  "screenshots": [
+    {
+      "path": "docs/review/pr1-screenshots/baseline-login-desktop-1440x1000.png",
+      "bytes": 140863,
+      "sha256": "18aa3d361210975e01fd900cfc668463acc9bf11e1d5bb99b459076c44f694a7"
+    },
+    {
+      "path": "docs/review/pr1-screenshots/candidate-login-desktop-1440x1000.png",
+      "bytes": 138719,
+      "sha256": "d4db05a08375a0f1cc1ae3882524c6aaef81a1ee009c5fdafa8f8beb60f826d6"
+    },
+    {
+      "path": "docs/review/pr1-screenshots/baseline-dashboard-desktop-1440x1000.png",
+      "bytes": 178636,
+      "sha256": "de32e82a813b28aee3203d9071c012d6b31253a23bcd6592eeea0e4228b669b2"
+    },
+    {
+      "path": "docs/review/pr1-screenshots/candidate-dashboard-desktop-1440x1000.png",
+      "bytes": 178507,
+      "sha256": "77413fbb34f9fb25297d2ab50f1b5975f07224fb0eb63d15074add8f9701a187"
+    },
+    {
+      "path": "docs/review/pr1-screenshots/baseline-login-mobile-390x844.png",
+      "bytes": 46089,
+      "sha256": "14ec6ac50fece7ea504e051208d1a6eb9a2d095a79f7493cbcb43c58f4ee1217"
+    },
+    {
+      "path": "docs/review/pr1-screenshots/candidate-login-mobile-390x844.png",
+      "bytes": 45871,
+      "sha256": "ad4969a55231e07fb8c7cad8c99437e360dbeaf0b95291892d29440892b44682"
+    },
+    {
+      "path": "docs/review/pr1-screenshots/baseline-dashboard-mobile-390x844.png",
+      "bytes": 71822,
+      "sha256": "f71ae5576045936f4d44943d06a0a3a65416c4f82f69085f5d9a921a10f20667"
+    },
+    {
+      "path": "docs/review/pr1-screenshots/candidate-dashboard-mobile-390x844.png",
+      "bytes": 71815,
+      "sha256": "7f1d6dc083344ad5db5823ea575a47854e7c6b638b7c3a60e5f11f13f88f63ab"
+    }
+  ]
+}

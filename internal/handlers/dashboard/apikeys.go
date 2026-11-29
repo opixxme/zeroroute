@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package dashboard
 
 import (
@@ -10,12 +11,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/keikey"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/middleware"
-	"9routerx/proxy/internal/models"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/keikey"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/middleware"
+	"zrouterx/proxy/internal/models"
 )
 
 // HandleGetApiKeys handles GET /api/keys.
@@ -103,7 +104,7 @@ func (h *DashboardHandler) HandleGetApiKeys(w http.ResponseWriter, r *http.Reque
 			// no reveal control for it. Legacy rows keep their plaintext for the
 			// transition period and stay revealable here.
 			"revealable": !db.IsHashedKeyRow(k),
-			"machineId": k.MachineID, "isActive": k.IsActive, "createdAt": k.CreatedAt,
+			"machineId":  k.MachineID, "isActive": k.IsActive, "createdAt": k.CreatedAt,
 			// The governance columns belong in the list, not only behind a
 			// per-key fetch: the dashboard has to tell a constrained key from
 			// an unconstrained one at a glance, and omitting them here made

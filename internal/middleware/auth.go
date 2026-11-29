@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package middleware
 
 import (
@@ -7,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/auth"
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/keikey"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/models"
-	"9routerx/proxy/internal/securitylog"
+	"zrouterx/proxy/internal/auth"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/keikey"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/models"
+	"zrouterx/proxy/internal/securitylog"
 )
 
 // ContextKey is a custom type for context keys to avoid collisions.

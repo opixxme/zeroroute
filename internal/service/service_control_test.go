@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package service
 
 import (
@@ -26,7 +27,7 @@ func TestControlDispatchesToTheInstalledBackend(t *testing.T) {
 		setHome(t)
 		redirectInitPaths(t)
 		stubHost(t, hostStub{goos: "linux", euid: 1000})
-		stubCrontab(t, renderCronLine("/usr/local/bin/9routerx", nil)+"\n")
+		stubCrontab(t, renderCronLine("/usr/local/bin/zrouterx", nil)+"\n")
 		stubRun(t)
 
 		if _, err := Start(); !errors.Is(err, ErrNoSupervisor) {
@@ -135,9 +136,9 @@ func TestCommandLineQuotesEveryPart(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"plain", "/usr/local/bin/9routerx", []string{"--rtk=true"}, "/usr/local/bin/9routerx --rtk=true"},
-		{"spaced executable", "/opt/my apps/9routerx", nil, `"/opt/my apps/9routerx"`},
-		{"empty arg", "/bin/9routerx", []string{""}, "/bin/9routerx ''"},
+		{"plain", "/usr/local/bin/zrouterx", []string{"--rtk=true"}, "/usr/local/bin/zrouterx --rtk=true"},
+		{"spaced executable", "/opt/my apps/zrouterx", nil, `"/opt/my apps/zrouterx"`},
+		{"empty arg", "/bin/zrouterx", []string{""}, "/bin/zrouterx ''"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

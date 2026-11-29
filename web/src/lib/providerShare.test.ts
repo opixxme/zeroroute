@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 import { describe, expect, it } from 'bun:test'
 import {
   applyModelFilters,
@@ -276,10 +277,10 @@ const baseLink = {
   models: 'auto' as const, prefix: 'a', name: 'A', note: '', type: 'openai-compatible', apiType: 'chat',
 }
 
-describe('9routerx:// scheme', () => {
+describe('zrouterx:// scheme', () => {
   it('round-trips through base64url', () => {
     const token = encodeScheme([baseLink])
-    expect(token.startsWith('9routerx://')).toBe(true)
+    expect(token.startsWith('zrouterx://')).toBe(true)
     expect(decodeScheme(token)).toEqual([baseLink])
   })
 
@@ -302,26 +303,71 @@ describe('9routerx:// scheme', () => {
 
   it('rejects an empty payload', () => {
     expect(() => encodeScheme([])).toThrow(/nothing to encode/)
-    expect(() => decodeScheme('9routerx://')).toThrow(/empty/)
+    expect(() => decodeScheme('zrouterx://')).toThrow(/empty/)
   })
 
   it('rejects malformed base64', () => {
-    expect(() => decodeScheme('9routerx://not-base64!!')).toThrow(/not valid base64url/)
+    expect(() => decodeScheme('zrouterx://not-base64!!')).toThrow(/not valid base64url/)
   })
 
   it('re-enforces the caps on decode', () => {
     const nine = Array.from({ length: 9 }, (_, i) => ({ ...baseLink, prov: `p${i}` }))
     const b64 = btoa(JSON.stringify({ version: 1, links: nine })).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
-    expect(() => decodeScheme('9routerx://' + b64)).toThrow(/over the 8 limit/)
+    expect(() => decodeScheme('zrouterx://' + b64)).toThrow(/over the 8 limit/)
   })
 
   it('accepts a bare array without the version wrapper', () => {
     const b64 = btoa(JSON.stringify([baseLink])).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
-    expect(decodeScheme('9routerx://' + b64)).toEqual([baseLink])
+    expect(decodeScheme('zrouterx://' + b64)).toEqual([baseLink])
   })
 })
 
-describe('.9routerx.json file', () => {
+describe('share scheme import compatibility', () => {
+  for (const scheme of ['zrouterx://', '9routerx://']) {
+    for (const payload of [[baseLink], { version: 1, links: [baseLink] }]) {
+      const shape = Array.isArray(payload) ? 'array' : 'versioned wrapper'
+      it(`accepts ${scheme} with a ${shape} and surrounding whitespace`, () => {
+        const token = ` \n${scheme}${toBase64(JSON.stringify(payload))}\t `
+        expect(decodeScheme(token)).toEqual([baseLink])
+        expect(parseShareInput(token)).toEqual([baseLink])
+      })
+    }
+
+    it(`rejects malformed ${scheme} tokens instead of treating them as unrelated text`, () => {
+      for (const body of ['', 'garbage!!']) {
+        expect(() => decodeScheme(scheme + body)).toThrow()
+        expect(() => parseShareInput(scheme + body)).toThrow()
+      }
+    })
+
+    it(`enforces payload shape and size limits for ${scheme}`, () => {
+      const nine = Array.from({ length: 9 }, (_, i) => ({ ...baseLink, prov: `p${i}` }))
+      const bulky = [{ ...baseLink, name: 'x'.repeat(4000) }]
+      for (const [payload, error] of [
+        [{ version: 1 }, /not a provider list/],
+        [[], /no providers/],
+        [nine, /over the 8 limit/],
+        [bulky, /over the 4000 limit/],
+      ] as const) {
+        const token = scheme + toBase64(JSON.stringify(payload))
+        expect(() => decodeScheme(token)).toThrow(error)
+        expect(() => parseShareInput(token)).toThrow(error)
+      }
+    })
+  }
+
+  it('keeps accepting a bare encoded payload through the decoder', () => {
+    expect(decodeScheme(` ${toBase64(JSON.stringify([baseLink]))} `)).toEqual([baseLink])
+  })
+
+  it('exports imported legacy tokens with only the canonical scheme', () => {
+    const links = parseShareInput('9routerx://' + toBase64(JSON.stringify([baseLink])))
+    expect(links).not.toBeNull()
+    expect(encodeScheme(links!)).toBe('zrouterx://' + toBase64(JSON.stringify([baseLink])))
+  })
+})
+
+describe('.zrouterx.json file', () => {
   it('round-trips', () => {
     const text = encodeShareFile([baseLink, { ...baseLink, prov: 'anthropic-compatible-b', type: 'anthropic-compatible', apiType: '' }])
     const parsed = JSON.parse(text)
@@ -370,6 +416,6 @@ describe('parseShareInput — the unified entry point', () => {
   })
 
   it('throws for a malformed scheme token rather than returning null', () => {
-    expect(() => parseShareInput('9routerx://garbage!!')).toThrow()
+    expect(() => parseShareInput('zrouterx://garbage!!')).toThrow()
   })
 })

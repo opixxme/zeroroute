@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package service
 
 import (
@@ -17,7 +18,7 @@ func TestInstallOpenRCNeedsRoot(t *testing.T) {
 	crontab := stubCrontab(t, "")
 	stubRun(t)
 
-	if _, err := installOpenRC("/usr/local/bin/9routerx", nil); err == nil {
+	if _, err := installOpenRC("/usr/local/bin/zrouterx", nil); err == nil {
 		t.Fatal("installOpenRC() error = nil without root, want the root requirement")
 	}
 	if *crontab != "" {
@@ -33,7 +34,7 @@ func TestInstallOpenRCAsRoot(t *testing.T) {
 	stubHost(t, hostStub{goos: "linux", euid: 0})
 	calls := stubRun(t)
 
-	info, err := installOpenRC("/usr/local/bin/9routerx", []string{"--rtk=true"})
+	info, err := installOpenRC("/usr/local/bin/zrouterx", []string{"--rtk=true"})
 	if err != nil {
 		t.Fatalf("installOpenRC() error = %v", err)
 	}
@@ -80,7 +81,7 @@ func TestInstallOpenRCRootErrorPaths(t *testing.T) {
 				return "", nil
 			})
 
-			info, err := installOpenRC("/usr/local/bin/9routerx", nil)
+			info, err := installOpenRC("/usr/local/bin/zrouterx", nil)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("installOpenRC() err = %v, wantErr %v", err, tt.wantErr)
 			}
@@ -212,7 +213,7 @@ func TestInstallRunitUser(t *testing.T) {
 	stubHost(t, hostStub{goos: "linux", euid: 1000})
 	calls := stubRun(t)
 
-	info, err := installRunit("/usr/local/bin/9routerx", []string{"--rtk=true"})
+	info, err := installRunit("/usr/local/bin/zrouterx", []string{"--rtk=true"})
 	if err != nil {
 		t.Fatalf("installRunit() error = %v", err)
 	}
@@ -237,7 +238,7 @@ func TestInstallRunitRootActivatesTheService(t *testing.T) {
 	stubHost(t, hostStub{goos: "linux", euid: 0})
 	calls := stubRun(t)
 
-	info, err := installRunit("/usr/local/bin/9routerx", nil)
+	info, err := installRunit("/usr/local/bin/zrouterx", nil)
 	if err != nil {
 		t.Fatalf("installRunit() error = %v", err)
 	}
@@ -266,7 +267,7 @@ func TestInstallRunitErrorPaths(t *testing.T) {
 		stubHost(t, hostStub{goos: "linux", euid: 1000})
 		stubRunFunc(t, func(string, ...string) (string, error) { return "", errors.New("boom") })
 
-		info, err := installRunit("/usr/local/bin/9routerx", nil)
+		info, err := installRunit("/usr/local/bin/zrouterx", nil)
 		if err != nil {
 			t.Fatalf("installRunit() error = %v", err)
 		}
@@ -278,7 +279,7 @@ func TestInstallRunitErrorPaths(t *testing.T) {
 	t.Run("missing home is reported", func(t *testing.T) {
 		stubNoHome(t)
 		stubHost(t, hostStub{goos: "linux", euid: 1000})
-		if _, err := installRunit("/usr/local/bin/9routerx", nil); err == nil {
+		if _, err := installRunit("/usr/local/bin/zrouterx", nil); err == nil {
 			t.Error("installRunit() error = nil without a home directory")
 		}
 	})
@@ -406,10 +407,10 @@ func TestInitScriptsParseAsShell(t *testing.T) {
 		name   string
 		script string
 	}{
-		{"openrc plain", renderOpenRCScript("/usr/local/bin/9routerx", []string{"--rtk=true"})},
-		{"openrc spaced path and arg", renderOpenRCScript("/opt/my apps/9routerx", []string{"--name=a b"})},
-		{"runit plain", renderRunitRun("/usr/local/bin/9routerx", []string{"--rtk=true"})},
-		{"runit spaced path and arg", renderRunitRun("/opt/my apps/9routerx", []string{"--name=a b"})},
+		{"openrc plain", renderOpenRCScript("/usr/local/bin/zrouterx", []string{"--rtk=true"})},
+		{"openrc spaced path and arg", renderOpenRCScript("/opt/my apps/zrouterx", []string{"--name=a b"})},
+		{"runit plain", renderRunitRun("/usr/local/bin/zrouterx", []string{"--rtk=true"})},
+		{"runit spaced path and arg", renderRunitRun("/opt/my apps/zrouterx", []string{"--name=a b"})},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

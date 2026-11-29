@@ -1,4 +1,4 @@
-// 9RouterX — pinned Cheaper Inference metadata, catalog and artwork.
+// ZRouterX — pinned Cheaper Inference metadata, catalog and artwork.
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'

@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
@@ -8,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"9routerx/proxy/internal/envcompat"
+	"zrouterx/proxy/internal/envcompat"
 )
 
 var (
@@ -16,12 +17,12 @@ var (
 	routeHeadersEnabledVal  bool
 )
 
-// isRouteHeadersEnabled checks if route response headers are enabled via 9ROUTERX_ROUTE_HEADERS.
+// isRouteHeadersEnabled checks if route response headers are enabled via ZROUTERX_ROUTE_HEADERS.
 // Defaults to true. Returns false if set to "0" or "false" (case-insensitive).
 // Cached after the first lookup to avoid per-request os.Getenv overhead.
 func isRouteHeadersEnabled() bool {
 	routeHeadersEnabledOnce.Do(func() {
-		val := envcompat.Getenv("9ROUTERX_ROUTE_HEADERS", "NINEROUTER_ROUTE_HEADERS")
+		val := envcompat.Getenv("ZROUTERX_ROUTE_HEADERS", "NINEROUTER_ROUTE_HEADERS")
 		if val == "" {
 			routeHeadersEnabledVal = true
 			return
@@ -32,7 +33,7 @@ func isRouteHeadersEnabled() bool {
 	return routeHeadersEnabledVal
 }
 
-// resetRouteHeadersConfigForTesting allows unit tests to re-evaluate 9ROUTERX_ROUTE_HEADERS.
+// resetRouteHeadersConfigForTesting allows unit tests to re-evaluate ZROUTERX_ROUTE_HEADERS.
 func resetRouteHeadersConfigForTesting() {
 	routeHeadersEnabledOnce = sync.Once{}
 }

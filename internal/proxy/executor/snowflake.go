@@ -1,4 +1,4 @@
-// 9RouterX — native executor for Snowflake Cortex inference.
+// ZRouterX — native executor for Snowflake Cortex inference.
 // OmniRoute 632d84f5: open-sse/executors/default.ts routes snowflake through
 // normalizeSnowflakeChatUrl (account host -> /api/v2/cortex/inference:complete)
 // and buildHeaders, which classifies the credential: a "pat/" prefixed
@@ -13,7 +13,7 @@ import (
 	"net/http"
 	"strings"
 
-	"9routerx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/proxy"
 )
 
 const (

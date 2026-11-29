@@ -1,8 +1,8 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
-	"9routerx/proxy/internal/log"
 	"bytes"
 	"context"
 	json "encoding/json/v2"
@@ -11,15 +11,16 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"zrouterx/proxy/internal/log"
 
-	"9routerx/proxy/internal/constants"
-	"9routerx/proxy/internal/handlers/shared"
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/proxy/executor"
-	"9routerx/proxy/internal/proxy/oauth"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/constants"
+	"zrouterx/proxy/internal/handlers/shared"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/proxy/executor"
+	"zrouterx/proxy/internal/proxy/oauth"
+	"zrouterx/proxy/internal/translator"
 )
 
 // antigravityConnData resolves a connection's data blob for the Antigravity

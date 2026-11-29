@@ -1,14 +1,15 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
 	"context"
 
-	"9routerx/proxy/internal/providers"
-	"9routerx/proxy/internal/thinking"
-	"9routerx/proxy/internal/translator"
 	json "encoding/json/v2"
 	"strings"
+	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/thinking"
+	"zrouterx/proxy/internal/translator"
 )
 
 // prepareInboundThinking is the inbound half of the unified pipeline: it

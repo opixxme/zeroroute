@@ -1,4 +1,5 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // The provider catalog is served by GET /api/providers/catalog, which reads the
 // Go registry in internal/providers. The dashboard used to ship a second copy
 // of this data as a TypeScript literal, so a provider added to one and not the

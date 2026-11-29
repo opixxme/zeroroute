@@ -1,4 +1,4 @@
-// 9RouterX — native executor for the OmniRoute 632d84f5 `command-code` lane.
+// ZRouterX — native executor for the OmniRoute 632d84f5 `command-code` lane.
 // The pinned Provider API endpoint is OpenAI-shaped and Bearer-authenticated;
 // it is distinct from the legacy `commandcode` CLI /alpha/generate lane.
 package executor
@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"strings"
 
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/translator"
 )
 
 const (

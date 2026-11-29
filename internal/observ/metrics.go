@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package observ exposes the gateway's Prometheus metrics.
 //
 // Every Metrics instance owns a private registry: the default global registry
@@ -26,7 +27,7 @@ const (
 	FallbackReasonUpstreamError = "upstream_error"
 	FallbackReasonNoConnection  = "no_connection"
 	FallbackReasonUnhealthy     = "unhealthy"
-	FallbackReasonContextGuard = "context_guard"
+	FallbackReasonContextGuard  = "context_guard"
 )
 
 // Metrics owns one registry and the collectors registered in it.

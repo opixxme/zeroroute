@@ -1,4 +1,5 @@
 <!-- 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id -->
+<!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { onMount } from 'svelte'
   import { ShieldAlert } from 'lucide-svelte'
@@ -40,7 +41,7 @@
         )}
       </p>
       <a
-        href="https://yanstd888.github.io/9routerx/readme.html#credential-encryption"
+        href="https://zaiyin.github.io/zrouterx/readme.html#credential-encryption"
         target="_blank"
         rel="noopener noreferrer"
         class="mt-1 inline-flex min-h-11 items-center underline underline-offset-2 hover:no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"

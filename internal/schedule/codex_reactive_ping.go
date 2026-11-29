@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package schedule
 
 import (
@@ -11,10 +12,10 @@ import (
 
 // Codex quota auto-ping constants matching upstream QUOTA_AUTOPING_CONFIG (src/shared/constants/config.js:33-45).
 const (
-	DefaultCodexResetAtDrift     = 30 * time.Second
-	DefaultCodexMinPingInterval  = 10 * time.Minute
-	DefaultCodexFailureCooldown  = 15 * time.Minute
-	CodexSessionQuotaKey         = "session"
+	DefaultCodexResetAtDrift    = 30 * time.Second
+	DefaultCodexMinPingInterval = 10 * time.Minute
+	DefaultCodexFailureCooldown = 15 * time.Minute
+	CodexSessionQuotaKey        = "session"
 )
 
 // QuotaEntry represents one quota bucket reported by Codex usage API.

@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package oauth
 
 import (
@@ -11,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/log"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/log"
 )
 
 // authcodeConfig describes a plain OAuth2 authorization_code provider
@@ -33,12 +34,18 @@ type authcodeConfig struct {
 	display      string
 }
 
+// authcodeProviders holds installed-app OAuth credentials inherited verbatim
+// from upstream 9RouterX. Installed-app client secrets are public by design:
+// they ship inside the distributed binary and cannot be protected, so they are
+// not revocable account secrets. Operators who supply their own client may
+// override each value through the clientEnv / secretEnv environment variables
+// (resolved in creds()).
 var authcodeProviders = map[string]*authcodeConfig{
 	"gemini-cli": {
 		providers:    []string{"gemini-cli"},
-		clientID:     "681255809395-oo8ft2oprdrnp9e3aqf6av3hmdib135j"+".apps.googleusercontent.com",
+		clientID:     "681255809395-oo8ft2oprdrnp9e3aqf6av3hmdib135j" + ".apps.googleusercontent.com",
 		clientEnv:    "GEMINI_CLI_OAUTH_CLIENT_ID",
-		secret:       "GOCSPX-"+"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",
+		secret:       "GOCSPX-" + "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",
 		secretEnv:    "GEMINI_CLI_OAUTH_CLIENT_SECRET",
 		authorizeURL: "https://accounts.google.com/o/oauth2/v2/auth",
 		tokenURL:     "https://oauth2.googleapis.com/token",

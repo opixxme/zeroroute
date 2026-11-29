@@ -1,4 +1,5 @@
 # 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+# ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 name: Release
 
 on:
@@ -21,11 +22,11 @@ permissions:
 
 env:
   # Docker Hub repository — the OPTIONAL bonus channel. The primary container
-  # channel is GHCR (ghcr.io/<owner>/9routerx, pushed with the built-in
-  # GITHUB_TOKEN, no secrets). The image moved with the 9RouterX rebrand from
-  # the fork's luqmenul/9routerx to the owner's yanstd888/9routerx; the push
-  # below is best-effort and never reddens the workflow.
-  DOCKERHUB_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/9routerx
+  # channel is GHCR (ghcr.io/<owner>/zrouterx, pushed with the built-in
+  # GITHUB_TOKEN, no secrets). ZRouterX publishes images under the fork
+  # owner's namespace; the optional Docker Hub push below is best-effort
+  # and never reddens the workflow.
+  DOCKERHUB_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/zrouterx
 
 jobs:
   # The release channel is derived from the tag and nothing else — not the
@@ -107,7 +108,7 @@ jobs:
             *-*)
               CHANNEL=experimental
               PRERELEASE=true
-              # version.json is the manifest `9routerx update` polls from the
+              # version.json is the manifest `zrouterx update` polls from the
               # main branch, and checkManifest offers whatever it names. An
               # experimental version sitting in it is pushed to every install,
               # so this has to fail the release rather than warn.
@@ -276,12 +277,12 @@ jobs:
             # the whole script. The heredoc terminator only looks unindented
             # after GitHub removes the common prefix.
             cat > /tmp/notes.md <<BANNER
-          > **Experimental build.** Not published to \`latest\`, and \`9routerx update\`
+          > **Experimental build.** Not published to \`latest\`, and \`zrouterx update\`
           > will not offer it to an install running a stable release. Track it
           > explicitly:
           >
           > \`\`\`sh
-          > docker pull ghcr.io/${{ github.repository_owner }}/9routerx:${GITHUB_REF_NAME#v}
+          > docker pull ghcr.io/${{ github.repository_owner }}/zrouterx:${GITHUB_REF_NAME#v}
           > \`\`\`
           >
           > Issues found here are still worth reporting — but check the stable
@@ -308,11 +309,8 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-      # Asset names stay 9routerx-* on purpose: `make cross` builds
-      # CROSS_BIN=9routerx, install.sh/install.ps1 download those asset
-      # names, and the updater's archive scoring matches them. The in-repo
-      # rename to 9routerx only changed the local dev binary (BINARY_NAME) and
-      # the installed file name — not the published release artifacts.
+      # Publish raw zrouterx-* executables: `make cross`, both installers,
+      # the updater, and the dashboard must all use these exact asset names.
       - name: Upload binaries to release
         # Manual dispatches from main have no tag: skip the release upload
         # (binaries are still built as the CI proof); tag runs upload as usual.
@@ -325,12 +323,12 @@ jobs:
           # string output of the channel job.
           prerelease: ${{ needs.channel.outputs.prerelease == 'true' }}
           files: |
-            9routerx-linux-amd64
-            9routerx-linux-arm64
-            9routerx-darwin-amd64
-            9routerx-darwin-arm64
-            9routerx-windows-amd64.exe
-            9routerx-tray-windows-amd64.exe
+            zrouterx-linux-amd64
+            zrouterx-linux-arm64
+            zrouterx-darwin-amd64
+            zrouterx-darwin-arm64
+            zrouterx-windows-amd64.exe
+            zrouterx-tray-windows-amd64.exe
             SHA256SUMS.txt
           body_path: /tmp/notes.md
           generate_release_notes: false
@@ -338,7 +336,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # version.json on main is the manifest every install polls
-      # (raw.githubusercontent.com/<owner>/9routerx/main/version.json). Since
+      # (raw.githubusercontent.com/<owner>/zrouterx/main/version.json). Since
       # #72 made the digest mandatory, a manifest without one is a dead end:
       # CheckUpdate refuses to answer from it whenever it advertises an update,
       # and the install then rides on the Releases API fallback — which returned
@@ -375,11 +373,11 @@ jobs:
             digest="${line%%  *}"
             name="${line##*  }"
             case "$name" in
-              9routerx-linux-amd64)       key="linux_amd64" ;;
-              9routerx-linux-arm64)       key="linux_arm64" ;;
-              9routerx-darwin-amd64)      key="darwin_amd64" ;;
-              9routerx-darwin-arm64)      key="darwin_arm64" ;;
-              9routerx-windows-amd64.exe) key="windows_amd64" ;;
+              zrouterx-linux-amd64)       key="linux_amd64" ;;
+              zrouterx-linux-arm64)       key="linux_arm64" ;;
+              zrouterx-darwin-amd64)      key="darwin_amd64" ;;
+              zrouterx-darwin-arm64)      key="darwin_arm64" ;;
+              zrouterx-windows-amd64.exe) key="windows_amd64" ;;
               *) continue ;;
             esac
             # The manifest digest is what PerformSelfUpdate verifies the
@@ -401,11 +399,11 @@ jobs:
           # up (checkManifest), so a manifest install downloads the real asset
           # instead of the releases/latest page the flat downloadUrl holds.
           DOWNLOAD_URLS_JSON=$(jq -n --arg base "$ASSET_BASE" '{
-            linux_amd64:   ($base + "9routerx-linux-amd64"),
-            linux_arm64:   ($base + "9routerx-linux-arm64"),
-            darwin_amd64:  ($base + "9routerx-darwin-amd64"),
-            darwin_arm64:  ($base + "9routerx-darwin-arm64"),
-            windows_amd64: ($base + "9routerx-windows-amd64.exe")
+            linux_amd64:   ($base + "zrouterx-linux-amd64"),
+            linux_arm64:   ($base + "zrouterx-linux-arm64"),
+            darwin_amd64:  ($base + "zrouterx-darwin-amd64"),
+            darwin_arm64:  ($base + "zrouterx-darwin-arm64"),
+            windows_amd64: ($base + "zrouterx-windows-amd64.exe")
           }')
 
           jq -n \
@@ -466,7 +464,7 @@ jobs:
 
   docker:
     # GHCR is the primary container channel (upstream decolua/9router parity:
-    # ghcr.io/<owner>/9routerx). It needs no secrets — the built-in GITHUB_TOKEN
+    # ghcr.io/<owner>/zrouterx). It needs no secrets — the built-in GITHUB_TOKEN
     # plus `permissions: packages: write` below always suffice, so the job is
     # gated on the tag only, never on the has_dockerhub probe. The Docker Hub
     # push survives as an optional bonus behind that probe, and every bonus
@@ -496,14 +494,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The owner expression keeps the path honest: ghcr.io/yanstd888/9routerx,
+      # The owner expression keeps the path honest: ghcr.io/zaiyin/zrouterx,
       # never a hard-coded username and never a doubled owner prefix
       # (metadata-action leaves a fully-qualified image reference as-is).
       - name: Extract metadata (GHCR)
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository_owner }}/9routerx
+          images: ghcr.io/${{ github.repository_owner }}/zrouterx
           tags: ${{ needs.channel.outputs.docker_tags }}
 
       - name: Build and push (GHCR)

@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package mcpserver
 
 import (
@@ -84,7 +85,7 @@ func (s *MCPServer) toolListKeys(ctx context.Context) (any, *jsonrpcError) {
 }
 
 func (s *MCPServer) toolGetHealth(ctx context.Context) (any, *jsonrpcError) {
-	return map[string]any{"status": "ok", "name": "9RouterX"}, nil
+	return map[string]any{"status": "ok", "name": "ZRouterX"}, nil
 }
 
 func (s *MCPServer) toolListModels(ctx context.Context) (any, *jsonrpcError) {

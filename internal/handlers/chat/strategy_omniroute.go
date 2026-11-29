@@ -1,8 +1,8 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package chat
 
 import (
-	"9routerx/proxy/internal/log"
 	"context"
 	"crypto/rand"
 	"math"
@@ -11,11 +11,12 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"zrouterx/proxy/internal/log"
 
-	"9routerx/proxy/internal/models"
-	"9routerx/proxy/internal/pricing"
-	"9routerx/proxy/internal/resilience"
-	"9routerx/proxy/internal/routing"
+	"zrouterx/proxy/internal/models"
+	"zrouterx/proxy/internal/pricing"
+	"zrouterx/proxy/internal/resilience"
+	"zrouterx/proxy/internal/routing"
 )
 
 // strategy_omniroute.go wires the four omniroute routing strategies into the

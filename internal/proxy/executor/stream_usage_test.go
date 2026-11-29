@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package executor
 
 import (
@@ -45,9 +46,9 @@ func TestCodexUsageMap(t *testing.T) {
 			name:  "reasoning tokens survive",
 			usage: `{"input_tokens":100,"output_tokens":40,"total_tokens":140,"output_tokens_details":{"reasoning_tokens":32}}`,
 			want: map[string]any{
-				"prompt_tokens":      100,
-				"completion_tokens":  40,
-				"total_tokens":       140,
+				"prompt_tokens":     100,
+				"completion_tokens": 40,
+				"total_tokens":      140,
 				"completion_tokens_details": map[string]any{
 					"reasoning_tokens": 32,
 				},
@@ -150,9 +151,9 @@ func TestSSEToOpenAIJSONPreservesCodexUsage(t *testing.T) {
 	}
 	var out struct {
 		Usage struct {
-			PromptTokens      int `json:"prompt_tokens"`
-			CompletionTokens  int `json:"completion_tokens"`
-			PromptDetails     struct {
+			PromptTokens     int `json:"prompt_tokens"`
+			CompletionTokens int `json:"completion_tokens"`
+			PromptDetails    struct {
 				CachedTokens int `json:"cached_tokens"`
 			} `json:"prompt_tokens_details"`
 			CompletionDetails struct {

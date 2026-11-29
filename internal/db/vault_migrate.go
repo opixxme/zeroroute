@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Credential migration (F-5 §5.6).
 //
 // Sealing on write only covers credentials stored after the vault was switched
@@ -20,7 +21,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"9routerx/proxy/internal/log"
+	"zrouterx/proxy/internal/log"
 )
 
 // SealResult reports what a migration pass did.

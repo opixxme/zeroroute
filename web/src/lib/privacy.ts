@@ -1,7 +1,9 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 import { writable } from 'svelte/store'
 
-const STORAGE_KEY = '9routerx_mask_email'
+const STORAGE_KEY = 'zrouterx_mask_email'
+const LEGACY_STORAGE_KEY = '9routerx_mask_email'
 
 /**
  * Mask an email address for privacy / screen sharing.
@@ -64,13 +66,23 @@ export function submittedConnectionName(
   return trimmed || undefined
 }
 
-function createEmailPrivacyStore() {
-  const initial =
-    typeof window !== 'undefined'
-      ? localStorage.getItem(STORAGE_KEY) === 'true'
-      : false
+function readEmailPrivacyPreference(): boolean {
+  if (typeof window === 'undefined') return false
+  const canonical = localStorage.getItem(STORAGE_KEY)
+  if (canonical !== null) return canonical === 'true'
 
-  const store = writable<boolean>(initial)
+  const legacy = localStorage.getItem(LEGACY_STORAGE_KEY)
+  if (legacy === null) return false
+  try {
+    localStorage.setItem(STORAGE_KEY, legacy)
+  } catch {
+    // A failed migration must not discard a readable masking preference.
+  }
+  return legacy === 'true'
+}
+
+function createEmailPrivacyStore() {
+  const store = writable<boolean>(readEmailPrivacyPreference())
 
   function toggle() {
     store.update((current) => {

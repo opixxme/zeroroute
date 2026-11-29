@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package translator
 
 import (
@@ -15,8 +16,8 @@ import (
 	"syscall"
 	"time"
 
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/netguard"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/netguard"
 )
 
 // Safe image prefetch (G11). Remote image URLs in an inbound request are

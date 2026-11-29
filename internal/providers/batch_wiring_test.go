@@ -1,4 +1,5 @@
 // 9RouterX — port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package providers
 
 import (
@@ -224,7 +225,7 @@ func TestProviderBatchAliasesRoundTrip(t *testing.T) {
 		t.Errorf("keenable metadata = %+v", kenMeta)
 	}
 	kenCfg := KnownProviders["keenable"]
-	if kenCfg.FetchURL != "https://api.keenable.ai/v1/fetch/public" || kenCfg.SearchURL != "https://api.keenable.ai/v1/search/public" || kenCfg.StaticHeaders["X-Keenable-Title"] != "9RouterX" {
+	if kenCfg.FetchURL != "https://api.keenable.ai/v1/fetch/public" || kenCfg.SearchURL != "https://api.keenable.ai/v1/search/public" || kenCfg.StaticHeaders["X-Keenable-Title"] != "ZRouterX" {
 		t.Errorf("keenable config = %+v", kenCfg)
 	}
 	if got := ResolveAlias("keenable"); got != "keenable" {

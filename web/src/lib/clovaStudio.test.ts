@@ -1,4 +1,4 @@
-// 9RouterX — pinned Naver CLOVA Studio metadata and glyph.
+// ZRouterX — pinned Naver CLOVA Studio metadata and glyph.
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'

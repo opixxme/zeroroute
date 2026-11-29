@@ -1,10 +1,11 @@
 #!/bin/bash
 # 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+# ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 set -e
 
 # Point these at your local checkouts (no defaults on purpose: the original
 # hard-coded a maintainer's home directory, which leaked personal paths).
-GO_DIR="${GO_DIR:?set GO_DIR to your 9RouterX checkout}"
+GO_DIR="${GO_DIR:?set GO_DIR to your ZRouterX checkout}"
 JS_DIR="${JS_DIR:?set JS_DIR to your upstream 9Router checkout}"
 
 echo "=== 9router Logic Comparison (Go vs Next.js) ==="

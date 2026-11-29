@@ -1,4 +1,5 @@
 // 9RouterX — this file is part of a port maintained by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // A dashboard model probe reaches the media handlers with a probe-tagged
 // context and must observe production state without changing it. The failure
 // path already refused to lock accounts on a probe; the success path had the
@@ -15,9 +16,9 @@ import (
 
 	json "encoding/json/v2"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/handlers/chat"
-	"9routerx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/handlers/chat"
+	"zrouterx/proxy/internal/handlerutil"
 )
 
 // setupNvidiaTTS seeds one nvidia connection pointed at mock and returns the

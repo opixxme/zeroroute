@@ -1,4 +1,5 @@
 <!-- 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id -->
+<!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { t } from '../lib/i18n.svelte'
   import { onMount, tick } from 'svelte'
@@ -189,8 +190,8 @@
   const passwordAvailable = $derived(authMode === 'password' || authMode === 'both' || !ssoAvailable)
 
   const version = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : ''
-  const GITHUB_URL = 'https://github.com/yanstd888/9routerx'
-  const DOCS_URL = 'https://github.com/yanstd888/9routerx/wiki'
+  const GITHUB_URL = 'https://github.com/zaiyin/zrouterx'
+  const DOCS_URL = 'https://github.com/zaiyin/zrouterx/wiki'
 </script>
 
 <div class="relative min-h-screen flex flex-col overflow-hidden bg-[var(--9x-bg)] text-[var(--9x-ink)]">
@@ -213,7 +214,7 @@
   <header class="relative z-10 flex items-center justify-between px-4 sm:px-6 h-14 shrink-0">
     <div class="flex items-center gap-2.5 min-w-0">
       <img src="/android-chrome-192x192.png" alt="" class="size-6 object-contain" />
-      <span class="font-headline font-bold tracking-tight text-[15px]">{t('9RouterX')}</span>
+      <span class="font-headline font-bold tracking-tight text-[15px]">{t('ZRouterX')}</span>
       {#if version}
         <span class="hidden sm:inline font-code text-[11px] text-[var(--9x-ink)]/40">v{version}</span>
       {/if}
@@ -238,14 +239,14 @@
           <div class="gl-panel" class:gl-shake={errorMessage}>
             <!-- Lockup -->
             <div class="flex items-center gap-2.5 mb-5">
-              <img src="/android-chrome-192x192.png" alt="9RouterX" class="size-7 object-contain" />
-              <span class="font-code text-[10px] tracking-[0.18em] text-[var(--9x-ink)]/40">{t('9R Next Go Generation')}</span>
+              <img src="/android-chrome-192x192.png" alt="ZRouterX" class="size-7 object-contain" />
+              <span class="font-code text-[10px] tracking-[0.18em] text-[var(--9x-ink)]/40">{t('Native Go Gateway')}</span>
             </div>
 
             <!-- Text-scramble decode on first appearance (spec 2.5.4); the
                  action only rewrites text node values, so the accent span
                  below survives it. -->
-            <h1 class="font-headline font-light lowercase text-[clamp(24px,5vw,30px)] leading-tight mb-6 tracking-tight" use:scramble>{t('welcome back,')}<span class="text-[var(--9x-accent)]">&rarr;9x:</span>
+            <h1 class="font-headline font-light lowercase text-[clamp(24px,5vw,30px)] leading-tight mb-6 tracking-tight" use:scramble>{t('welcome back,')}<span class="text-[var(--9x-accent)]">&rarr;zx:</span>
             </h1>
 
             {#if mustChange}
@@ -372,7 +373,7 @@
 
             <!-- Mobile: pills move under the panel; neutral line instead of the keyboard hint -->
             <p class="md:hidden font-code text-[10px] text-[var(--9x-ink)]/40 text-center mt-4 tracking-[0.14em]">
-              9RouterX &middot; 9R Next Go Generation
+              ZRouterX &middot; Native Go Gateway
             </p>
           </div>
       {/if}
@@ -381,7 +382,7 @@
       {#if hasPassword !== null}
         <!-- Desktop >=1024px only: infrastructure status column -->
         <aside class="hidden lg:flex flex-col gap-2 pt-2 font-code text-[11px] text-[var(--9x-ink)]/45 shrink-0" aria-hidden="true">
-          <span class="text-[var(--9x-ink)]/60 tracking-[0.14em]">9RouterX &middot; 9R Next Go Generation</span>
+          <span class="text-[var(--9x-ink)]/60 tracking-[0.14em]">ZRouterX &middot; Native Go Gateway</span>
           <span>gateway &middot; <span class="text-[var(--9x-ok)]">ready</span></span>
           <span>region &middot; local</span>
           {#if version}<span>version &middot; v{version}</span>{/if}

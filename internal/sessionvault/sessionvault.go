@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package sessionvault persists the browser-session credentials the
 // web-session executors (deepseek-web, gemini-web, chatgpt-web, muse-web)
 // replay against their providers, sealed with the same credential vault the
@@ -21,8 +22,8 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/vault"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/vault"
 )
 
 // sealedPrefix marks a sessionData value that carries a vault-sealed pair.

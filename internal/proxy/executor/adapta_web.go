@@ -1,4 +1,4 @@
-// 9RouterX — native executor for Adapta One's Clerk-authenticated stream API.
+// ZRouterX — native executor for Adapta One's Clerk-authenticated stream API.
 // OmniRoute 632d84f5: open-sse/executors/adapta-web.ts.
 package executor
 
@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/translator"
 )
 
 const (

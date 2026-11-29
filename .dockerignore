@@ -1,12 +1,12 @@
 # Patterns here are matched against the path relative to the build context
 # root, so an entry without a slash only matches at the root level.
 #
-# `9routerx` below therefore excludes the compiled binary at the repo root
-# and NOT cmd/9routerx/ — which is the package the Dockerfile builds. Widening
-# it to `**/9routerx` would empty cmd/9routerx/ out of the context and the
-# build would fail with no Go files. Same for `9routerx-*`.
+# `zrouterx` below therefore excludes the compiled binary at the repo root
+# and NOT cmd/zrouterx/ — which is the package the Dockerfile builds. Widening
+# it to `**/zrouterx` would empty cmd/zrouterx/ out of the context and the
+# build would fail with no Go files. Same for `zrouterx-*`.
 #
-# `*.pgo` must never be added: cmd/9routerx/default.pgo is what Go's default
+# `*.pgo` must never be added: cmd/zrouterx/default.pgo is what Go's default
 # -pgo=auto consumes, and dropping it from the context silently produces an
 # unoptimized binary that still builds fine. The `docker` job in ci.yml asserts
 # it is still in the image.
@@ -15,8 +15,8 @@
 node_modules
 web/node_modules
 web/dist
-9routerx
-9routerx-*
+zrouterx
+zrouterx-*
 *.exe
 *.test
 *.out

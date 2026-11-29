@@ -11,14 +11,14 @@ import (
 	"testing"
 	"time"
 
-	"9routerx/proxy/internal/proc"
+	"zrouterx/proxy/internal/proc"
 )
 
 func TestStartUnhealthyChildIsKilled(t *testing.T) {
 	dir := isolate(t)
 	addr := unusedStartAddress(t)
-	t.Setenv("9ROUTERX_START_HELPER", "unhealthy")
-	t.Setenv("9ROUTERX_START_HELPER_ADDR", addr)
+	t.Setenv("ZROUTERX_START_HELPER", "unhealthy")
+	t.Setenv("ZROUTERX_START_HELPER_ADDR", addr)
 	rescueStartChild(t, dir)
 
 	started := time.Now()
@@ -49,8 +49,8 @@ func TestStartUnhealthyChildIsKilled(t *testing.T) {
 func TestStartHealthyChildKeepsProcessAndClaim(t *testing.T) {
 	dir := isolate(t)
 	addr := unusedStartAddress(t)
-	t.Setenv("9ROUTERX_START_HELPER", "healthy")
-	t.Setenv("9ROUTERX_START_HELPER_ADDR", addr)
+	t.Setenv("ZROUTERX_START_HELPER", "healthy")
+	t.Setenv("ZROUTERX_START_HELPER_ADDR", addr)
 	rescueStartChild(t, dir)
 
 	res, err := Start("http://"+addr, []string{"-test.run=^TestDaemonStartHelper$"})
@@ -237,7 +237,7 @@ func assertFailedStartStopped(t *testing.T, pid int, err, startErr error) {
 }
 
 func TestDaemonStartHelper(t *testing.T) {
-	mode := os.Getenv("9ROUTERX_START_HELPER")
+	mode := os.Getenv("ZROUTERX_START_HELPER")
 	if mode == "" {
 		t.Skip("spawned Start helper only")
 	}
@@ -254,7 +254,7 @@ func TestDaemonStartHelper(t *testing.T) {
 	if mode != "healthy" {
 		t.Fatalf("unknown Start helper mode %q", mode)
 	}
-	listener, err := net.Listen("tcp", os.Getenv("9ROUTERX_START_HELPER_ADDR"))
+	listener, err := net.Listen("tcp", os.Getenv("ZROUTERX_START_HELPER_ADDR"))
 	if err != nil {
 		t.Fatalf("listen for helper health: %v", err)
 	}

@@ -1,6 +1,7 @@
 //go:build integration
 
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package integration
 
 import (
@@ -9,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"9routerx/proxy/internal/auth"
-	"9routerx/proxy/internal/db"
+	"zrouterx/proxy/internal/auth"
+	"zrouterx/proxy/internal/db"
 )
 
 // newAccountEnv starts a gateway with an empty console buffer, so a case can

@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Usage detail panels (Activity Heatmap, Node Health) start collapsed; the
 // Settings > Display switch flips that default. Each panel can still be opened
 // on its own for the current view, so this decides the starting state only.

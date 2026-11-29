@@ -1,4 +1,5 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package oauth
 
 import (
@@ -58,7 +59,7 @@ ol li{margin:4px 0}
 (function(){
   function $(id){return document.getElementById(id)}
   var statusEl=$("status"), codeEl=$("code"), metaEl=$("meta");
-  var CB_KEY="9routerx.oauth.callback.v1", CB_CHANNEL="9routerx-oauth";
+  var CB_KEY="zrouterx.oauth.callback.v1", CB_CHANNEL="zrouterx-oauth";
   var q=new URLSearchParams(location.search);
   var h=new URLSearchParams(location.hash.replace(/^#/,""));
   function pick(k){return q.get(k)||h.get(k)||""}

@@ -1,4 +1,4 @@
-// 9RouterX — native executor for NLP Cloud's proprietary chatbot API.
+// ZRouterX — native executor for NLP Cloud's proprietary chatbot API.
 // OmniRoute 632d84f5: open-sse/executors/nlpcloud.ts and
 // config/providers/registry/nlpcloud/index.ts. The wire uses Token auth and
 // input/context/history, not OpenAI chat/completions.
@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"9routerx/proxy/internal/proxy"
-	"9routerx/proxy/internal/translator"
+	"zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/translator"
 )
 
 const nlpcloudDefaultBaseURL = "https://api.nlpcloud.io/v1"

@@ -1,4 +1,5 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Package updater handles app versioning, release update checks, safe self-updating, and background auto-update.
 package updater
 
@@ -26,22 +27,22 @@ import (
 	"sync"
 	"time"
 
-	"9routerx/proxy/internal/daemon"
-	"9routerx/proxy/internal/log"
-	"9routerx/proxy/internal/shutdown"
 	"net/url"
+	"zrouterx/proxy/internal/daemon"
+	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/shutdown"
 )
 
-// CurrentVersion is the active 9routerx application version.
-// Can be overridden at build time via -ldflags "-X 9routerx/proxy/internal/updater.CurrentVersion=1.8.8"
+// CurrentVersion is the active zrouterx application version.
+// Can be overridden at build time via -ldflags "-X zrouterx/proxy/internal/updater.CurrentVersion=1.8.8"
 // Default fallback is read from version.json at init if not overridden.
 var CurrentVersion = "1.5.64"
 
 // DefaultUpdateURL is the primary remote version manifest URL.
-var DefaultUpdateURL = "https://raw.githubusercontent.com/yanstd888/9routerx/main/version.json"
+var DefaultUpdateURL = "https://raw.githubusercontent.com/zaiyin/zrouterx/main/version.json"
 
 // DefaultGitHubRepo is the repository for GitHub Releases API fallback.
-var DefaultGitHubRepo = "yanstd888/9routerx"
+var DefaultGitHubRepo = "zaiyin/zrouterx"
 
 // pinnedManifestHost is the only host the manifest channel may ever be pointed
 // at, no matter what the environment says (anti-SSRF; see manifestURL). The
@@ -253,7 +254,7 @@ func isSafeRepo(s string) bool {
 // every install that reaches it, and the fallback that CAN fill the digest from
 // the release's SHA256SUMS.txt would never run. version.json ships exactly
 // three keys — downloadUrl, latestVersion, releaseNotes — so taking it on trust
-// made the checksum path unreachable in production and broke `9routerx
+// made the checksum path unreachable in production and broke `zrouterx
 // update` outright. A manifest without a digest therefore falls through to the
 // GitHub Releases API, and its version metadata is used only if that fails too.
 func CheckUpdate(ctx context.Context) (*UpdateInfo, error) {
@@ -435,7 +436,7 @@ func checkGitHubReleases(ctx context.Context, apiURL string) (*UpdateInfo, error
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/vnd.github.v3+json")
-	req.Header.Set("User-Agent", "9routerx/"+CurrentVersion)
+	req.Header.Set("User-Agent", "zrouterx/"+CurrentVersion)
 
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
@@ -513,10 +514,10 @@ func archAliases(archKey string) []string {
 // matchReleaseAsset finds the best matching asset URL for target OS and
 // Architecture.
 //
-// Tray companion assets ("9routerx-tray-<os>-<arch>.exe") are never a match:
+// Tray companion assets ("zrouterx-tray-<os>-<arch>.exe") are never a match:
 // they carry the same OS and arch substrings as the main binary, and GitHub
 // lists release assets alphabetically, so the tray sorts before
-// 9routerx-windows-amd64.exe — the first-cut matcher "updated" a Windows
+// zrouterx-windows-amd64.exe — the first-cut matcher "updated" a Windows
 // install onto the tray binary, digest-verified against the tray's own
 // SHA256SUMS entry so nothing complained. The tray never self-updates through
 // this path, so it can never be the right answer here.
@@ -634,7 +635,7 @@ func PerformSelfUpdate(downloadURL, expectedSHA256 string) error {
 
 	// Create temporary binary file in the target directory
 	dir := filepath.Dir(execPath)
-	tmpFile, err := os.CreateTemp(dir, ".9routerx-update-*.tmp")
+	tmpFile, err := os.CreateTemp(dir, ".zrouterx-update-*.tmp")
 	if err != nil {
 		return fmt.Errorf("create temp file: %w", err)
 	}
@@ -682,7 +683,7 @@ func PerformSelfUpdate(downloadURL, expectedSHA256 string) error {
 }
 
 const (
-	// A 9RouterX binary is under 100 MB, so these caps leave ample room for a
+	// A ZRouterX binary is under 100 MB, so these caps leave ample room for a
 	// compressed binary plus its docs while bounding what a hostile or
 	// accidental archive can make the updater inflate before the digest is
 	// checked: expansion beyond them is an error, never a truncated read.
@@ -950,9 +951,9 @@ func scoreArchiveEntry(name string, content []byte) int {
 	low := strings.ToLower(name)
 
 	// Prefer entries containing the project name over generic files. The new
-	// 9routerx name and the legacy 9routerx asset names both score, so a
-	// release published under either convention still self-updates.
-	if strings.Contains(low, "9routerx") || strings.Contains(low, "9router_go") ||
+	// zrouterx name and legacy 9routerx/9router_go asset names all score, so a
+	// release published under any supported convention still self-updates.
+	if strings.Contains(low, "zrouterx") || strings.Contains(low, "9router_go") ||
 		strings.Contains(low, "9routerx") {
 		score += 10
 	}
@@ -1084,11 +1085,11 @@ func runCheckCycle(ctx context.Context) {
 	}
 
 	if !info.HasUpdate {
-		log.Debug("updater", "9routerx is up to date", "version", info.CurrentVersion)
+		log.Debug("updater", "zrouterx is up to date", "version", info.CurrentVersion)
 		return
 	}
 
-	log.Info("updater", "NEW 9ROUTERX VERSION AVAILABLE!",
+	log.Info("updater", "NEW ZROUTERX VERSION AVAILABLE!",
 		"current", info.CurrentVersion,
 		"latest", info.LatestVersion,
 		"downloadUrl", info.DownloadURL,

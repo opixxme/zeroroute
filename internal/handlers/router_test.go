@@ -1,4 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
+// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 package handlers
 
 import (
@@ -15,9 +16,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"9routerx/proxy/internal/auth"
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/dbtest"
+	"zrouterx/proxy/internal/auth"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/dbtest"
+	"zrouterx/proxy/web"
 )
 
 func setupTestDB(t *testing.T) (*sql.DB, func()) {
@@ -295,6 +297,24 @@ func TestSetupServerRouter_SPARoutes(t *testing.T) {
 		if w.Code != http.StatusOK {
 			t.Errorf("expected GET %s to return 200, got %d", p, w.Code)
 		}
+	}
+
+	// The login logo must be public and serve the embedded SVG, not the SPA shell.
+	logoSVG, err := web.DistFS.ReadFile("dist/logo-zrouterx.svg")
+	if err != nil {
+		t.Fatalf("read embedded login logo: %v", err)
+	}
+	reqLogo := httptest.NewRequest("GET", "/logo-zrouterx.svg", nil)
+	wLogo := httptest.NewRecorder()
+	r.ServeHTTP(wLogo, reqLogo)
+	if wLogo.Code != http.StatusOK {
+		t.Errorf("expected anonymous GET /logo-zrouterx.svg to return 200, got %d", wLogo.Code)
+	}
+	if contentType := wLogo.Header().Get("Content-Type"); contentType != "image/svg+xml" {
+		t.Errorf("expected login logo Content-Type image/svg+xml, got %q", contentType)
+	}
+	if !bytes.Equal(wLogo.Body.Bytes(), logoSVG) || !bytes.Contains(logoSVG, []byte("<svg")) {
+		t.Errorf("expected login logo body to match the embedded SVG")
 	}
 
 	// Ensure non-existent static assets return 404

@@ -1736,10 +1736,36 @@ export const api = {
     request<{ success: boolean }>(`/api/connections/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     }),
-  testConnection: (id: string) =>
-    request<{ valid: boolean; error?: string }>(`/api/providers/${encodeURIComponent(id)}/test`, {
-      method: 'POST',
-    }, 'dashboard'),
+  testConnection: (id: string, timeoutMs?: number, signal?: AbortSignal) => {
+    // No client-side timeout by default: the backend probe owns its 15s cap
+    // (connectionProbeTimeout). Callers that run a probe inside a sweep pass
+    // a cap slightly above it, so a fetch that truly hangs — gateway wedged,
+    // response never arriving — still settles as a failure instead of holding
+    // a worker forever. `signal` lets a sweep abort its in-flight probes
+    // the moment the operator presses Stop instead of waiting out the
+    // timeout; the timeout and the signal are combined by hand (no
+    // AbortSignal.any, so no newer-browser requirement).
+    if (!timeoutMs && !signal) {
+      return request<{ valid: boolean; error?: string }>(`/api/providers/${encodeURIComponent(id)}/test`, {
+        method: 'POST',
+      }, 'dashboard')
+    }
+    const controller = new AbortController()
+    const onAbort = () => controller.abort(signal?.reason)
+    if (signal) {
+      if (signal.aborted) controller.abort(signal.reason)
+      else signal.addEventListener('abort', onAbort, { once: true })
+    }
+    const timer = timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : undefined
+    return request<{ valid: boolean; error?: string }>(
+      `/api/providers/${encodeURIComponent(id)}/test`,
+      { method: 'POST', signal: controller.signal },
+      'dashboard',
+    ).finally(() => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', onAbort)
+    })
+  },
 
   // Provider Nodes (Custom Endpoints)
   getProviderNodes: async () => {
@@ -2796,10 +2822,13 @@ export const api = {
       { method: 'POST' }
     ),
   // N14 harvest: bulk ingest + probe, keeping the alive entries.
-  harvestProxyPool: (id: string, payload: { proxies: string[]; probe?: boolean; dropDead?: boolean }) =>
+  // `signal` lets the panel's Cancel stop waiting: the server still
+  // finishes the batch it already received (bounded ~12s by its own probe
+  // context), so cancelling only ends the wait, not the batch.
+  harvestProxyPool: (id: string, payload: { proxies: string[]; probe?: boolean; dropDead?: boolean }, signal?: AbortSignal) =>
     request<{ added: number; alive: number; dropped: number; poolSize: number; results: { url: string; status: string }[] }>(
       `/api/proxy-pools/${encodeURIComponent(id)}/harvest`,
-      { method: 'POST', body: JSON.stringify(payload) }
+      { method: 'POST', body: JSON.stringify(payload), signal }
     ),
   deployVercelRelay: (payload: { vercelToken: string; projectName?: string }) =>
     request<{ success?: boolean; proxyUrl?: string; deployUrl?: string; error?: string }>('/api/proxy-pools/vercel-deploy', {

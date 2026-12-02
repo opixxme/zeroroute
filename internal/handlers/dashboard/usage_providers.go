@@ -66,6 +66,79 @@ func (r usageResult) toResponse() map[string]any {
 	return map[string]any{"plan": r.plan, "quotas": map[string]any{}}
 }
 
+// usageDedicatedFetcherProviders mirrors the switch in fetchProviderUsage:
+// providers with a dedicated live quota reader. A no-credential read for one
+// of these still takes the gated path — its fetcher decides what an empty
+// credential means (some answer without a network call, some attempt one),
+// and duplicating that decision here would drift the moment a fetcher
+// changes. Keep this set in sync with the switch below.
+var usageDedicatedFetcherProviders = map[string]bool{
+	"deepseek": true, "groq": true, "commandcode": true, "ollama": true,
+	"qoder": true, "qoder-cn": true,
+	"codebuddy-intl": true, "codebuddy-cn": true,
+	"kiro": true, "grok-cli": true, "codex": true, "claude": true,
+	"gemini-web": true, "opencode-zen": true,
+	"minimax-code": true, "minimax-code-global": true,
+	"zcode": true, "glm": true, "glm-cn": true,
+}
+
+// usageHasCredential reports whether the stored blob carries any token
+// material a live quota read could present: a key or access token, a refresh
+// token the refresh path could exchange, or the provider-specific tokens the
+// dedicated fetchers read (zcode's JWT/business token). Anything else in the
+// blob — proxy pool ids, base URLs, lock timestamps — is not a credential.
+func usageHasCredential(data map[string]any) bool {
+	accessToken, apiKey, psd := usageCreds(data)
+	for _, s := range []string{accessToken, apiKey} {
+		if strings.TrimSpace(s) != "" {
+			return true
+		}
+	}
+	for _, k := range []string{"refreshToken", "clientSecret", "copilotToken"} {
+		if s, _ := data[k].(string); strings.TrimSpace(s) != "" {
+			return true
+		}
+	}
+	for _, k := range []string{"zcodeJwtToken", "zaiBusinessToken"} {
+		if s, _ := psd[k].(string); strings.TrimSpace(s) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// usageNoCredentialResult answers a quota read for a connection with no
+// credential material, without taking the quota gate or touching any
+// provider. It returns ok=false when the provider has a dedicated fetcher
+// whose empty-credential behaviour is its own — the caller falls through to
+// the gated path unchanged. Otherwise the answer is exactly what the handler
+// returns today: a custom quota provider's own "missing" message (replicated
+// from fetchCustomCreditsUsage's early returns, which make no network call),
+// or the local fallback for providers with no live fetcher at all.
+func usageNoCredentialResult(provider string, data map[string]any) (usageResult, bool) {
+	_, _, psd := usageCreds(data)
+	if isCustomQuotaProvider(provider, psd) {
+		baseURL := ""
+		if u, ok := psd["baseUrl"].(string); ok {
+			baseURL = strings.TrimSpace(u)
+		}
+		if baseURL == "" && data != nil {
+			if u, ok := data["baseUrl"].(string); ok {
+				baseURL = strings.TrimSpace(u)
+			}
+		}
+		baseURL = strings.TrimRight(baseURL, "/")
+		if baseURL == "" {
+			return usageResult{message: fmt.Sprintf("%s: base URL is missing.", provider), bare: true}, true
+		}
+		return usageResult{message: fmt.Sprintf("%s: API key is missing.", provider), bare: true}, true
+	}
+	if usageDedicatedFetcherProviders[provider] {
+		return usageResult{}, false
+	}
+	return usageResult{plan: provider, quotas: usageLocalFallbackQuotas(data, provider)}, true
+}
+
 // fetchProviderUsage dispatches a live quota fetch for providers with a
 // ported usage handler. Returns ok=false for unhandled providers (caller
 // falls back to locks/antigravity paths).

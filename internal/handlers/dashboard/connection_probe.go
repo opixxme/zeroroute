@@ -8,6 +8,7 @@ import (
 	json "encoding/json/v2"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -434,6 +435,43 @@ func probeUpstreamURL(data connectionProbeData, raw map[string]any) string {
 	return ""
 }
 
+// probeHasCredential reports whether the connection carries any credential
+// the probe could send: the top-level apiKey/accessToken fields, or the same
+// keys nested under providerSpecificData. The probe itself only sends the
+// top-level apiKey, so a credential that lives only in psd still cannot
+// authenticate this probe — but it proves the connection is not keyless, and
+// only a connection with nothing anywhere may skip the network call.
+func probeHasCredential(data connectionProbeData) bool {
+	if strings.TrimSpace(data.APIKey) != "" || strings.TrimSpace(data.AccessToken) != "" {
+		return true
+	}
+	if data.ProviderSpecificData != nil {
+		if psdStr(data.ProviderSpecificData, "apiKey") != "" || psdStr(data.ProviderSpecificData, "accessToken") != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// probeBaseIsLoopback reports whether a compatible base URL points at this
+// machine. A loopback endpoint (local Ollama, a dev server) legitimately
+// serves without a key, so it must still be probed; a remote base with no
+// key cannot pass and must not burn a probe timeout proving it.
+func probeBaseIsLoopback(base string) bool {
+	u, err := url.Parse(base)
+	if err != nil || u.Hostname() == "" {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "localhost" {
+		return true
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback()
+	}
+	return false
+}
+
 // probeProxyURL pre-checks a proxy before probing through it (upstream runs
 // testProxyUrl and marks the connection broken when the proxy itself is down).
 func probeProxyURL(ctx context.Context, proxyURLStr string) error {
@@ -490,6 +528,15 @@ func (h *DashboardHandler) probeAPIKeyConnection(ctx context.Context, conn *mode
 		return probeOutcome{message: "Provider test not supported"}
 	}
 
+	// Same fail-fast as the compatible branch, mirroring the validate
+	// endpoint's rule (validate.go): a keyed provider with no credential
+	// cannot pass, and validateProviderKey would send the empty credential
+	// to a host that may hang for the whole probe timeout. ollama-local
+	// and NoAuth providers genuinely need no key, so they still probe.
+	if !cfg.NoAuth && provider != "ollama-local" && !probeHasCredential(data) {
+		return probeOutcome{message: "No API key"}
+	}
+
 	ctx = withProbeClient(ctx, client)
 	psd := data.ProviderSpecificData
 	if psd == nil {
@@ -529,6 +576,18 @@ func (h *DashboardHandler) probeCompatibleConnection(ctx context.Context, conn *
 	base = strings.TrimSuffix(strings.TrimSpace(base), "/")
 	if base == "" {
 		return probeOutcome{message: "Missing base URL"}
+	}
+
+	// A connection with no credential cannot pass a probe against a remote
+	// base: the call below sends `Bearer ` to a host that may simply hang,
+	// burning the whole 15s probe timeout per connection. In a sweep over
+	// hundreds of keyless connections that is what turns Test All into a
+	// loading spinner (measured: ~0.4 completions/s with 6 workers when the
+	// queue is full of hanging hosts). Fail fast instead — the verdict is
+	// the same, only the wait is gone. This mirrors the node Check button,
+	// which refuses an empty key outright (provider_nodes.go).
+	if !probeHasCredential(data) && !probeBaseIsLoopback(base) {
+		return probeOutcome{message: "No API key"}
 	}
 
 	if strings.HasPrefix(conn.Provider, "anthropic-compatible-") {

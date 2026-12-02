@@ -56,6 +56,7 @@
     type SuggestedModel
   } from './types'
   import { proxyBadgeInfo } from './proxyBadge'
+  import { isAbortError, runBoundedSweep, SWEEP_TIMEOUT_MS } from './boundedSweep'
   import {
     formatCheckAllSummary,
     finalizeSweepStatuses,
@@ -464,13 +465,20 @@
     providerConnections.length > 0 && selectedConnIds.length === providerConnections.length
   )
 
-  // One-by-One Health Check state
-  // ONE_BY_ONE_DELAY_MS mirrors upstream: a pause between connections so a
-  // provider is not hit with back-to-back probes.
-  const ONE_BY_ONE_DELAY_MS = 1000
+  // One-by-One Health Check state.
+  // The old 1s pause between probes mirrored upstream, but it assumed a
+  // sequential sweep: with 622 accounts it was ~10 minutes of pure waiting
+  // before any probe time was counted. The sweep now runs the shared bounded
+  // pool (6 workers, 200ms pause per worker between its own probes), which
+  // keeps the same "don't hit the provider back-to-back" property — each
+  // worker still pauses between its own probes — without the pause
+  // dominating the runtime now that most probes fail fast server-side.
   let isTestingOneByOne = $state(false)
   let isStoppingOneByOne = $state(false)
   let isStopTesting = $state(false)
+  // Aborts the in-flight probe fetches the moment Stop is pressed; without
+  // it a Stop would wait out the backend's 15s probe timeout per worker.
+  let oneByOneAbort: AbortController | null = null
   let oneByOneCurrentId = $state<string | null>(null)
   let oneByOneSummary = $state<
     { total: number; completed: number; passed: number; failed: number; stopped: boolean } | null
@@ -1243,57 +1251,55 @@
       stopped: false
     }
     isTestingOneByOne = true
-
-    let passed = 0
-    let failed = 0
+    oneByOneAbort = new AbortController()
+    const signal = oneByOneAbort.signal
 
     try {
-      for (let index = 0; index < providerConnections.length; index += 1) {
-        if (isStopTesting) {
-          oneByOneSummary = {
-            total: providerConnections.length,
-            completed: index,
-            passed,
-            failed,
-            stopped: true
+      const result = await runBoundedSweep(
+        providerConnections,
+        async (conn) => {
+          oneByOneCurrentId = conn.id
+          // In-place mutation, not a spread: replacing the whole record
+          // re-evaluates all 622 rows on every probe (each row reads
+          // oneByOneStatuses[conn.id]), which capped the sweep at ~10/s.
+          // Mutating one key notifies only that row, so the sweep runs at
+          // the pool's pace instead of the list's render pace. The initial
+          // full assignment above still replaces the record once, and the
+          // single-row refresh below keeps its spread (one probe, no cost).
+          oneByOneStatuses[conn.id] = testingStatus()
+          try {
+            const res = await api.testConnection(conn.id, SWEEP_TIMEOUT_MS, signal)
+            oneByOneStatuses[conn.id] = probeOutcomeFrom(res)
+            return res?.valid === true
+          } catch (err) {
+            if (isAbortError(err) && isStopTesting) {
+              // Stopped mid-probe: the row was never tested, so it goes back
+              // to queued instead of wearing a failed badge.
+              oneByOneStatuses[conn.id] = { state: 'queued', error: null }
+            } else {
+              oneByOneStatuses[conn.id] = probeOutcomeFromError(err)
+            }
+            throw err
           }
-          break
-        }
-
-        const conn = providerConnections[index]
-        oneByOneCurrentId = conn.id
-        oneByOneStatuses = { ...oneByOneStatuses, [conn.id]: testingStatus() }
-
-        try {
-          const res = await api.testConnection(conn.id)
-          if (res?.valid) {
-            passed += 1
-          } else {
-            failed += 1
-          }
-          oneByOneStatuses = { ...oneByOneStatuses, [conn.id]: probeOutcomeFrom(res) }
-        } catch (err) {
-          failed += 1
-          oneByOneStatuses = { ...oneByOneStatuses, [conn.id]: probeOutcomeFromError(err) }
-        }
-
-        oneByOneSummary = {
-          total: providerConnections.length,
-          completed: index + 1,
-          passed,
-          failed,
-          stopped: false
-        }
-
-        if (index < providerConnections.length - 1) {
-          await new Promise((r) => setTimeout(r, ONE_BY_ONE_DELAY_MS))
-        }
-      }
+        },
+        {
+          shouldStop: () => isStopTesting,
+          onProgress: (p) => {
+            oneByOneSummary = {
+              total: providerConnections.length,
+              ...p,
+              stopped: false
+            }
+          },
+        },
+      )
+      oneByOneSummary = { ...result, stopped: result.stopped }
     } finally {
       oneByOneCurrentId = null
       isTestingOneByOne = false
       isStoppingOneByOne = false
       isStopTesting = false
+      oneByOneAbort = null
       onRefresh()
     }
   }
@@ -1302,6 +1308,9 @@
     if (!isTestingOneByOne) return
     isStopTesting = true
     isStoppingOneByOne = true
+    // Abort the in-flight fetches now: without this, Stop would wait out
+    // the backend's 15s probe timeout on every busy worker first.
+    oneByOneAbort?.abort()
   }
 
   // Per-row refresh: probe one account straight from its row instead of
@@ -1417,32 +1426,49 @@
   // Upstream applies bulk proxy changes to every connection of the provider,
   // regardless of the checkbox selection.
   //
-  // Cancel sets the abort flag and the loop stops on the next iteration, so
-  // closing the modal no longer leaves requests firing in the background. The
-  // running counter is shown in the modal: with 100+ connections a sequential
-  // loop is slow enough that the previous label-less "Applying..." read as a
-  // hang.
+  // Cancel sets the abort flag and the workers stop taking new assignments,
+  // so closing the modal no longer leaves requests firing in the background.
+  // The running counter is shown in the modal: with 100+ connections a
+  // sequential loop is slow enough that the previous label-less "Applying..."
+  // read as a hang. The updates now run through the same bounded pool as the
+  // test sweeps (6 workers): one slow update can no longer hold the whole
+  // batch behind it, and a failed update is counted without stopping the
+  // others. The round-robin assignment itself is unchanged — it is computed
+  // by the caller before this runs.
   async function applyProxyAssignments(assignments: Array<{ id: string; poolId: string | null }>) {
     isApplyingProxy = true
     applyProxyAbort = false
     applyProxyDone = 0
-    let failed = 0
     try {
-      for (const assignment of assignments) {
-        if (applyProxyAbort) break
-        try {
-          await api.updateConnection(assignment.id, proxyAssignmentPayload(assignment.poolId))
-        } catch {
-          failed++
-        }
-        applyProxyDone++
-      }
+      const result = await runBoundedSweep(
+        assignments,
+        async (assignment) => {
+          try {
+            await api.updateConnection(assignment.id, proxyAssignmentPayload(assignment.poolId))
+            return true
+          } catch {
+            return false
+          }
+        },
+        {
+          // No per-worker pause here, unlike the probe sweeps: an update is
+          // a local SQLite write (~25ms), not an upstream call, so there is
+          // no provider to protect from a burst — and the sweep's default
+          // 200ms pause made the parallel apply SLOWER than the old
+          // sequential loop (622 in ~32s vs ~17s sequential).
+          delayMs: 0,
+          shouldStop: () => applyProxyAbort,
+          onProgress: (p) => {
+            applyProxyDone = p.completed
+          },
+        },
+      )
       onRefresh()
       showApplyProxyModal = false
-      if (applyProxyAbort) {
-        notifications.success(`Cancelled after ${applyProxyDone} of ${assignments.length} connection(s).`)
-      } else if (failed > 0) {
-        notifications.error(`Updated with ${failed} failed request(s).`)
+      if (result.stopped) {
+        notifications.success(`Cancelled after ${result.completed} of ${assignments.length} connection(s).`)
+      } else if (result.failed > 0) {
+        notifications.error(`Updated with ${result.failed} failed request(s).`)
       }
     } finally {
       isApplyingProxy = false

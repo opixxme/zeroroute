@@ -4,12 +4,12 @@
   import { t } from '../../lib/i18n.svelte'
   import { notifications } from '../../lib/notifications'
   import { Download, Play, Plus, Search, Server } from 'lucide-svelte'
-  import type { ProviderConnection, ProviderNode } from '../../api/client'
+  import { api, type ProviderConnection, type ProviderNode } from '../../api/client'
   import Button from '../../lib/ui/Button.svelte'
   import { PROVIDER_CATALOG, isChatProvider } from '../../lib/providers'
   import ProviderCard from './ProviderCard.svelte'
   import { getProviderStats, matchesFilter, matchesSearch, providerAuthTypes, type ProviderStatusFilter } from './types'
-
+  import { SWEEP_TIMEOUT_MS, runBoundedSweep } from './boundedSweep'
   interface Props {
     connections: ProviderConnection[]
     providerNodes: ProviderNode[]
@@ -19,6 +19,8 @@
     onAddCustom: () => void
     /** Opens the import surface. Optional so existing callers keep working. */
     onImport?: () => void
+    /** Refresh the connection list after a sweep (server testStatus write-back). */
+    onRefresh?: () => void
     /**
      * Status filter, lifted to the app shell so the health cards on the
      * landing page can open this tab pre-filtered. Defaults to 'all'.
@@ -33,6 +35,7 @@
     onToggleAll,
     onAddCustom,
     onImport,
+    onRefresh = () => {},
     statusFilter = $bindable<ProviderStatusFilter>('all'),
   }: Props = $props()
 
@@ -105,9 +108,163 @@
       ? apikeyProviders
       : apikeyProviders.slice(0, APIKEY_INITIAL_VISIBLE)
   )
+
+  // "Test All" sweeps: every tier gets a real probe sweep through the
+  // shared bounded pool (boundedSweep.ts): six probes at a time, so one
+  // slow probe — the backend allows up to 15s per probe — stalls only its
+  // own worker instead of freezing the whole queue the way a sequential
+  // sweep did. The tier buttons used to be stubs that only showed a
+  // "Testing..." notification and never tested anything; that is exactly
+  // what read as "just loading".
+  //
+  // "All" means all connections of the tier, not just the filtered rows —
+  // the button says Test All, and the search/status chips only narrow the
+  // view. The per-tier connection lists below deliberately ignore the
+  // search/status filters, mirroring how customConnections already did.
+  type TierKey = 'custom' | 'oauth' | 'free' | 'apikey'
+
+  interface TierSweepState {
+    isTesting: boolean
+    isStopping: boolean
+    stop: boolean
+    abort: AbortController | null
+    summary: {
+      total: number
+      completed: number
+      passed: number
+      failed: number
+      stopped: boolean
+    } | null
+  }
+
+  function freshTierSweepState(): TierSweepState {
+    return { isTesting: false, isStopping: false, stop: false, abort: null, summary: null }
+  }
+
+  let tierSweeps = $state<Record<TierKey, TierSweepState>>({
+    custom: freshTierSweepState(),
+    oauth: freshTierSweepState(),
+    free: freshTierSweepState(),
+    apikey: freshTierSweepState(),
+  })
+
+  const TIER_LABELS: Record<TierKey, string> = {
+    custom: 'Custom providers',
+    oauth: 'OAuth providers',
+    free: 'Free Tier providers',
+    apikey: 'API Key providers',
+  }
+
+  let customNodeIds = $derived(new Set(providerNodes.map((n) => n.id)))
+  let customConnections = $derived(connections.filter((c) => customNodeIds.has(c.provider)))
+
+  function tierConnections(category: 'oauth' | 'free' | 'apikey', sectionTypes: string[]): ProviderConnection[] {
+    const providers =
+      category === 'free'
+        ? PROVIDER_CATALOG.filter((p) => isChatProvider(p) && !p.hidden && (p.category === 'free' || p.category === 'freeTier'))
+        : PROVIDER_CATALOG.filter((p) => isChatProvider(p) && !p.hidden && p.category === category)
+    // The same provider→connections matching the section stats use, so the
+    // sweep tests exactly the connections the tier's cards roll up.
+    return providers.flatMap((p) => getProviderStats(connections, p.id, providerAuthTypes(p, sectionTypes)).connections)
+  }
+
+  let oauthConnections = $derived(tierConnections('oauth', ['oauth']))
+  let freeTierConnections = $derived(tierConnections('free', []))
+  let apikeyConnections = $derived(tierConnections('apikey', ['apikey', 'api_key']))
+
+  async function runTierTestAll(tier: TierKey, items: ProviderConnection[]) {
+    const state = tierSweeps[tier]
+    if (state.isTesting || items.length === 0) return
+    state.isTesting = true
+    state.isStopping = false
+    state.stop = false
+    state.abort = new AbortController()
+    const signal = state.abort.signal
+    state.summary = { total: items.length, completed: 0, passed: 0, failed: 0, stopped: false }
+    try {
+      const result = await runBoundedSweep(
+        items,
+        async (conn) => {
+          const res = await api.testConnection(conn.id, SWEEP_TIMEOUT_MS, signal)
+          return res?.valid === true
+        },
+        {
+          shouldStop: () => state.stop,
+          onProgress: (p) => {
+            state.summary = { total: items.length, ...p, stopped: false }
+          },
+        },
+      )
+      state.summary = { ...result, stopped: result.stopped }
+    } finally {
+      state.isTesting = false
+      state.isStopping = false
+      state.stop = false
+      state.abort = null
+      onRefresh()
+    }
+    const s = state.summary
+    if (!s) return
+    const label = TIER_LABELS[tier]
+    if (s.stopped) {
+      notifications.info(`${label} test stopped: ${s.passed} passed, ${s.failed} failed of ${s.completed}/${s.total} tested.`)
+    } else if (s.failed === 0) {
+      notifications.success(`${label} tested: ${s.passed} passed of ${s.total}.`)
+    } else {
+      notifications.info(`${label} tested: ${s.passed} passed, ${s.failed} failed of ${s.total}.`)
+    }
+  }
+
+  function stopTierTestAll(tier: TierKey) {
+    const state = tierSweeps[tier]
+    if (!state.isTesting) return
+    state.stop = true
+    state.isStopping = true
+    // Abort the in-flight fetches now: without this, Stop would wait out
+    // the backend's 15s probe timeout on every busy worker first.
+    state.abort?.abort()
+  }
 </script>
 
 <div class="flex flex-col gap-8 animate-fade-in">
+  {#snippet tierTestControls(tier: TierKey, items: ProviderConnection[], emptyTitle: string, title: string)}
+    <Button
+      size="sm"
+      variant="outline"
+      onclick={() => runTierTestAll(tier, items)}
+      disabled={tierSweeps[tier].isTesting || items.length === 0}
+      title={items.length === 0 ? t(emptyTitle) : t(title)}
+      class="text-xs w-full sm:w-auto text-text-muted hover:text-text-main"
+    >
+      <Play class="w-3.5 h-3.5 mr-1 text-text-muted {tierSweeps[tier].isTesting ? 'animate-spin' : ''}" />{tierSweeps[tier].isTesting ? t('Testing...') : t('Test All')}</Button>
+    {#if tierSweeps[tier].isTesting}
+      <Button
+        size="sm"
+        variant="outline"
+        onclick={() => stopTierTestAll(tier)}
+        disabled={tierSweeps[tier].isStopping}
+        class="text-xs w-full sm:w-auto text-text-muted hover:text-text-main"
+      >
+        {tierSweeps[tier].isStopping ? t('Stopping...') : t('Stop')}</Button>
+    {/if}
+  {/snippet}
+
+  {#snippet tierSummaryBox(summary: TierSweepState['summary'])}
+    {#if summary}
+      <div class="rounded-lg border border-black/10 bg-black/[0.02] px-3 py-2 text-xs text-text-muted dark:border-white/10 dark:bg-white/[0.03]">
+        <div class="flex flex-wrap items-center gap-3">
+          <span>Total: {summary.total}</span>
+          <span>Completed: {summary.completed}</span>
+          <span>Passed: {summary.passed}</span>
+          <span>Failed: {summary.failed}</span>
+          {#if summary.stopped}
+            <span class="text-amber-600 dark:text-amber-400">{t('Stopped')}</span>
+          {/if}
+        </div>
+      </div>
+    {/if}
+  {/snippet}
+
   <!-- Search / Filter Bar -->
   <div class="flex flex-col gap-2">
     <div class="relative flex-1 max-w-md">
@@ -141,8 +298,11 @@
           <Button size="sm" variant="secondary" onclick={onImport} class="w-full sm:w-auto">
             <Download class="w-4 h-4 mr-1" />{t('Import')}</Button>
         {/if}
+        {@render tierTestControls('custom', customConnections, 'No custom provider connections to test', 'Test all custom provider connections')}
       </div>
     </div>
+
+    {@render tierSummaryBox(tierSweeps.custom.summary)}
 
     {#if customNodes.length === 0}
       <div class="flex items-center justify-center gap-2 py-4 border border-dashed border-border rounded-xl text-text-muted text-xs">
@@ -170,9 +330,9 @@
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 class="text-lg sm:text-xl font-semibold leading-tight text-text-main">{t('OAuth Providers')}</h2>
-        <Button size="sm" variant="outline" class="text-xs w-full sm:w-auto text-text-muted hover:text-text-main" onclick={() => notifications.info('Testing OAuth connections...')}>
-          <Play class="w-3.5 h-3.5 mr-1 text-text-muted" />{t('Test All')}</Button>
+        {@render tierTestControls('oauth', oauthConnections, 'No connections to test in this tier', 'Test all connections in this tier')}
       </div>
+      {@render tierSummaryBox(tierSweeps.oauth.summary)}
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
         {#each oauthProviders as p (p.id)}
           <ProviderCard
@@ -192,9 +352,9 @@
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 class="text-lg sm:text-xl font-semibold leading-tight text-text-main">{t('Free Tier Providers')}</h2>
-        <Button size="sm" variant="outline" class="text-xs w-full sm:w-auto text-text-muted hover:text-text-main" onclick={() => notifications.info('Testing Free Tier connections...')}>
-          <Play class="w-3.5 h-3.5 mr-1 text-text-muted" />{t('Test All')}</Button>
+        {@render tierTestControls('free', freeTierConnections, 'No connections to test in this tier', 'Test all connections in this tier')}
       </div>
+      {@render tierSummaryBox(tierSweeps.free.summary)}
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
         {#each freeTierProviders as p (p.id)}
           <ProviderCard
@@ -215,9 +375,9 @@
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 class="text-lg sm:text-xl font-semibold leading-tight text-text-main">{t('API Key Providers')}</h2>
-        <Button size="sm" variant="outline" class="text-xs w-full sm:w-auto text-text-muted hover:text-text-main" onclick={() => notifications.info('Testing API Key connections...')}>
-          <Play class="w-3.5 h-3.5 mr-1 text-text-muted" />{t('Test All')}</Button>
+        {@render tierTestControls('apikey', apikeyConnections, 'No connections to test in this tier', 'Test all connections in this tier')}
       </div>
+      {@render tierSummaryBox(tierSweeps.apikey.summary)}
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
         {#each visibleApikeyProviders as p (p.id)}
           <ProviderCard

@@ -153,8 +153,102 @@ func TestTestConnection_OpenAICompatibleNodeRejectsBadKey(t *testing.T) {
 	}
 }
 
-func TestTestConnection_AnthropicCompatibleNode(t *testing.T) {
+func TestTestConnection_CompatibleNodeWithoutKeyFailsFast(t *testing.T) {
 	repo, cleanup := setupProbeTestDB(t)
+	defer cleanup()
+
+	const id = "openai-compatible-chat-nokey"
+	data := `{"providerSpecificData":{"baseUrl":"https://node.example.com/v1"}}`
+	if err := repo.CreateProviderConnectionFull(id, id, "apikey", "Node", nil, data); err != nil {
+		t.Fatalf("create connection: %v", err)
+	}
+	called := false
+	stubProbeDo(t, func(string, string) (int, []byte) {
+		called = true
+		return http.StatusOK, []byte(`{"data":[]}`)
+	})
+
+	status, body := postTestConnection(t, repo, id)
+	if status != http.StatusOK || body["valid"] != false {
+		t.Fatalf("status/body = %d %v", status, body)
+	}
+	if body["error"] != "No API key" {
+		t.Errorf("error = %v, want \"No API key\"", body["error"])
+	}
+	if called {
+		t.Error("probe made a network call for a keyless connection; it must fail fast")
+	}
+}
+
+func TestTestConnection_CompatibleNodeWithoutKeyLoopbackStillProbes(t *testing.T) {
+	repo, cleanup := setupProbeTestDB(t)
+	defer cleanup()
+
+	const id = "openai-compatible-chat-local"
+	data := `{"providerSpecificData":{"baseUrl":"http://127.0.0.1:11434/v1"}}`
+	if err := repo.CreateProviderConnectionFull(id, id, "apikey", "Node", nil, data); err != nil {
+		t.Fatalf("create connection: %v", err)
+	}
+	var gotURL string
+	stubProbeDo(t, func(method, rawURL string) (int, []byte) {
+		gotURL = rawURL
+		return http.StatusOK, []byte(`{"data":[]}`)
+	})
+
+	status, body := postTestConnection(t, repo, id)
+	if status != http.StatusOK || body["valid"] != true {
+		t.Fatalf("status/body = %d %v", status, body)
+	}
+	if gotURL != "http://127.0.0.1:11434/v1/models" {
+		t.Errorf("probed %q, want the loopback /models endpoint", gotURL)
+	}
+}
+
+func TestTestConnection_CompatibleNodeKeyInPsdStillProbes(t *testing.T) {
+	repo, cleanup := setupProbeTestDB(t)
+	defer cleanup()
+
+	const id = "openai-compatible-chat-psdkey"
+	data := `{"providerSpecificData":{"baseUrl":"https://node.example.com/v1","apiKey":"sk-psd"}}`
+	if err := repo.CreateProviderConnectionFull(id, id, "apikey", "Node", nil, data); err != nil {
+		t.Fatalf("create connection: %v", err)
+	}
+	called := false
+	stubProbeDo(t, func(string, string) (int, []byte) {
+		called = true
+		return http.StatusOK, []byte(`{"data":[]}`)
+	})
+
+	status, body := postTestConnection(t, repo, id)
+	if status != http.StatusOK || body["valid"] != true {
+		t.Fatalf("status/body = %d %v", status, body)
+	}
+	if !called {
+		t.Error("probe skipped a connection that carries a key in providerSpecificData")
+	}
+}
+
+func TestTestConnection_RegistryProviderWithoutKeyFailsFast(t *testing.T) {
+	repo, cleanup := setupProbeTestDB(t)
+	defer cleanup()
+
+	if err := repo.CreateProviderConnectionFull("conn-openai-nokey", "openai", "apikey", "OpenAI", nil, `{}`); err != nil {
+		t.Fatalf("create connection: %v", err)
+	}
+	original := validateProbeDo
+	defer func() { validateProbeDo = original }()
+	validateProbeDo = func(context.Context, string, string, map[string]string, []byte) (int, []byte, error) {
+		t.Error("validate made a network call for a keyless provider; it must fail fast")
+		return http.StatusOK, nil, nil
+	}
+
+	_, body := postTestConnection(t, repo, "conn-openai-nokey")
+	if body["valid"] != false || body["error"] != "No API key" {
+		t.Fatalf("expected No API key failure, got %v", body)
+	}
+}
+
+func TestTestConnection_AnthropicCompatibleNode(t *testing.T) {	repo, cleanup := setupProbeTestDB(t)
 	defer cleanup()
 
 	const id = "anthropic-compatible-chat-probe3"

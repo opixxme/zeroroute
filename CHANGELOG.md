@@ -14,6 +14,19 @@ Release history up to the fork point is archived in the upstream repo's
   the pending-fragment splice now lands under this Unreleased heading instead
   of above the file title.
 
+## [v1.5.72] - 2026-12-02
+
+### Fixed
+- **"Test All" buttons on the Providers page now really test** — the OAuth, Free Tier, and API Key tier buttons previously only showed a "Testing..." notification and never probed anything. They now run the same bounded parallel sweep as Custom Providers (6 workers, live Total/Completed/Passed/Failed/Stopped summary, responsive Stop, per-probe 20s client timeout) and report the result.
+- **"Test Connection One-by-One" no longer stalls on providers with hundreds of accounts** — the sequential probe loop (1s pause per connection; TokenHarbor's 622 accounts took 10+ minutes and appeared stuck) is now a 6-worker bounded sweep with a 200ms per-worker pause; the per-row status updates are in-place instead of re-rendering all rows. TokenHarbor: 622/622 in ~36s, Stop reacts in ~2s.
+- **Provider detail page usage flood** — opening a detail page fired one `GET /api/usage/{id}` per account (622 at once for TokenHarbor), which queued behind the quota fetch gate and monopolised the browser's connections for ~3 minutes, starving the probe fetches behind it. Connections without any credentials now take a fast path that answers from local fallback data without taking a gate slot or calling upstream; responses are byte-identical to the gated path.
+- **Maintainer text under "Set up your gateway"** — the attribution header of `ConnectionHealthCards.svelte` was written with `//` comments above `<script>`, so Svelte rendered it as visible text on the Endpoint page. It is now a proper HTML comment; the attribution text itself is unchanged in source.
+- **Harvest progress and Cancel** — the proxy-pool harvest button now shows a live timer and candidate count (`Probing… Ns (M candidates)`) and Cancel aborts the in-flight fetch instead of only closing the panel.
+
+### Added
+- **"Test All" for Custom Providers** — a real Test All button next to Import, running a bounded parallel sweep (6 workers) over every custom-provider connection with a live summary and Stop button. Custom Providers: 969/969 in ~38s.
+- **"Apply Proxy Rotate" is now parallel** — assigning proxy pools round-robin to hundreds of accounts ran one `updateConnection` at a time; it now uses the same 6-worker pool with live progress and responsive Cancel. TokenHarbor: 622 accounts in ~8s.
+
 ## [v1.5.71] - 2026-12-02
 
 ### Fixed

@@ -78,6 +78,27 @@ func (h *DashboardHandler) HandleGetConnectionUsage(w http.ResponseWriter, r *ht
 		_ = json.Unmarshal([]byte(conn.Data), &data)
 	}
 
+	// Fast path for connections with no credential material: no live quota
+	// read can succeed without a key to present or a refresh token to
+	// exchange, so the only answer is the local fallback (or the fetcher's
+	// own "missing" message for custom quota providers). Skipping the quota
+	// gate here matters: the detail page fires one usage read per account on
+	// mount, and the gate paces those at one start per ~250ms — 622 keyless
+	// accounts queued ~150s of reads that monopolized the browser's
+	// per-origin connections, so the probe fetches behind them starved until
+	// their 20s client timeout and the test looked stuck at 0. A read that
+	// never touches an upstream provider does not need the gate that exists
+	// to keep bursts from looking like a fleet sharing one egress IP.
+	if !usageHasCredential(data) {
+		if res, ok := usageNoCredentialResult(conn.Provider, data); ok {
+			handlerutil.WriteJSON(w, http.StatusOK, res.toResponse())
+			return
+		}
+		// Otherwise a dedicated fetcher would still attempt a read (its
+		// empty-credential behaviour is its own), so fall through to the
+		// gated path unchanged.
+	}
+
 	// Live provider quota fetchers (ports of open-sse/services/usage/*.js).
 	// Antigravity keeps its existing dedicated path below.
 	if !acquireQuotaSlot(w, r) {
@@ -142,13 +163,24 @@ func (h *DashboardHandler) HandleGetConnectionUsage(w http.ResponseWriter, r *ht
 	}
 
 	// Fallback for connections with rate limit or locks in data
+	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
+		"plan":   conn.Provider,
+		"quotas": usageLocalFallbackQuotas(data, conn.Provider),
+	})
+}
+
+// usageLocalFallbackQuotas derives the quota rows a connection can report
+// without any live read: a rate-limit reset and per-model locks stored on the
+// row itself. This is the answer HandleGetConnectionUsage gives when no live
+// fetcher answers, and the no-credential fast path returns it directly.
+func usageLocalFallbackQuotas(data map[string]any, provider string) map[string]any {
 	respQuotas := make(map[string]any)
 	if data != nil {
 		if rateLimitedUntil, ok := data["rateLimitedUntil"].(string); ok && rateLimitedUntil != "" {
 			respQuotas["default"] = map[string]any{
 				"remainingPercentage": 0,
 				"resetAt":             rateLimitedUntil,
-				"displayName":         conn.Provider,
+				"displayName":         provider,
 			}
 		}
 		for k, v := range data {
@@ -164,11 +196,7 @@ func (h *DashboardHandler) HandleGetConnectionUsage(w http.ResponseWriter, r *ht
 			}
 		}
 	}
-
-	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
-		"plan":   conn.Provider,
-		"quotas": respQuotas,
-	})
+	return respQuotas
 }
 
 // HandleGetUsageProviders handles GET /api/usage/providers

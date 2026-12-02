@@ -14,6 +14,7 @@
   import MenuItem from '../lib/ui/MenuItem.svelte'
   import CountedSelect from '../lib/ui/CountedSelect.svelte'
   import { api, getAuthHeaders, type ProxyPool } from '../api/client'
+  import { isAbortError } from './connections/boundedSweep'
   import { notifications } from '../lib/notifications'
   import { parseProxyLine } from '../lib/proxy-import'
   import {
@@ -86,6 +87,15 @@
   let harvestPoolId = $state<string | null>(null)
   let harvestText = $state('')
   let harvestBusy = $state(false)
+  // Elapsed seconds + candidate count while a harvest runs: the server
+  // answers only when the whole batch is scored (bounded ~12s by its own
+  // probe context), so without a ticking clock a big batch reads as a hang.
+  let harvestElapsed = $state(0)
+  let harvestTotal = $state(0)
+  let harvestTimer: ReturnType<typeof setInterval> | null = null
+  // Aborts the in-flight harvest fetch; the batch already sent keeps
+  // running on the server, so cancelling ends the wait, not the batch.
+  let harvestAbort: AbortController | null = null
   let selectedIds = $state<string[]>([])
   let healthChecking = $state(false)
   let healthProgress = $state({ current: 0, total: 0 })
@@ -334,8 +344,14 @@
       return
     }
     harvestBusy = true
+    harvestTotal = lines.length
+    harvestElapsed = 0
+    harvestAbort = new AbortController()
+    harvestTimer = setInterval(() => {
+      harvestElapsed += 1
+    }, 1000)
     try {
-      const res = await api.harvestProxyPool(poolId, { proxies: lines })
+      const res = await api.harvestProxyPool(poolId, { proxies: lines }, harvestAbort.signal)
       notifications.success(
         `Harvest: ${res.added} ingested, ${res.alive} alive, ${res.dropped} dropped (pool now ${res.poolSize}).`
       )
@@ -343,10 +359,29 @@
       harvestText = ''
       await fetchProxyPools()
     } catch (e) {
-      notifications.error(`Harvest failed: ${e instanceof Error ? e.message : String(e)}`)
+      if (isAbortError(e)) {
+        notifications.info('Harvest cancelled — the batch already sent keeps running on the server for up to ~12s; refresh to see the pool.')
+        harvestPoolId = null
+        await fetchProxyPools()
+      } else {
+        notifications.error(`Harvest failed: ${e instanceof Error ? e.message : String(e)}`)
+      }
     } finally {
+      if (harvestTimer) clearInterval(harvestTimer)
+      harvestTimer = null
+      harvestAbort = null
       harvestBusy = false
     }
+  }
+
+  // While a harvest runs, Cancel aborts the wait (the server finishes the
+  // batch in the background); otherwise it just closes the panel.
+  function cancelHarvest() {
+    if (harvestBusy) {
+      harvestAbort?.abort()
+      return
+    }
+    harvestPoolId = null
   }
 
   async function handleTest(poolId: string) {
@@ -1149,11 +1184,11 @@ http://host:port
                       disabled={harvestBusy}
                       class="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-500 disabled:opacity-50 transition-colors"
                     >
-                      {harvestBusy ? 'Probing…' : 'Ingest & probe'}
+                      {harvestBusy ? `Probing… ${harvestElapsed}s (${harvestTotal} candidates)` : 'Ingest & probe'}
                     </button>
                     <button
                       type="button"
-                      onclick={() => (harvestPoolId = null)}
+                      onclick={cancelHarvest}
                       class="rounded-lg px-2.5 py-1.5 text-xs text-text-muted hover:text-text-main transition-colors"
                     >{t('Cancel')}</button>
                   </div>

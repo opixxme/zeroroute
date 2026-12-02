@@ -1,5 +1,5 @@
 {
-  "latestVersion": "1.5.71",
-  "releaseNotes": "ZRouterX 1.5.71: Cloudflare/NanoBanana parity, combo picker improvements, health summary + provider filter.",
-  "releaseUrl": "https://github.com/zaiyin/zrouterx/releases/tag/v1.5.71"
+  "latestVersion": "1.5.72",
+  "releaseNotes": "ZRouterX 1.5.72: parallel Test All sweeps, usage fast path, maintainer text fix.",
+  "releaseUrl": "https://github.com/zaiyin/zrouterx/releases/tag/v1.5.72"
 }

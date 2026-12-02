@@ -335,3 +335,48 @@ export function resolveFilteredGroups(
     })
     .filter((g): g is PickerGroup => g !== null)
 }
+
+// resolveVisiblePickerValues flattens the already-filtered picker rows into
+// the model values a "select all" action applies to: combo names first (the
+// Combos section renders above the provider sections), then every visible
+// model value in display order. Callers pass the filtered lists, so an active
+// search narrows the selection to exactly what the user sees.
+export function resolveVisiblePickerValues(
+  combos: Array<{ name: string }> = [],
+  groups: PickerGroup[] = []
+): string[] {
+  const values: string[] = []
+  for (const combo of combos) values.push(combo.name)
+  for (const group of groups) {
+    for (const model of group.models) values.push(model.value)
+  }
+  return values
+}
+
+// resolveTestSummary counts dead/alive probe results for the models
+// currently added in the picker: results for models removed since the run
+// don't inflate the badge.
+export function resolveTestSummary(
+  results: Record<string, { ok: boolean }> = {},
+  addedValues: string[] = []
+): { alive: number; total: number } {
+  let alive = 0
+  let total = 0
+  for (const value of addedValues) {
+    const result = results[value]
+    if (!result) continue
+    total += 1
+    if (result.ok) alive += 1
+  }
+  return { alive, total }
+}
+
+// resolveAliveValues returns the added models whose probe answered alive,
+// in selection order: the "add active models" action narrows the draft to
+// exactly this list.
+export function resolveAliveValues(
+  results: Record<string, { ok: boolean }> = {},
+  addedValues: string[] = []
+): string[] {
+  return addedValues.filter((value) => results[value]?.ok === true)
+}

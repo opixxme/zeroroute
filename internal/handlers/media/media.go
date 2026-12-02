@@ -978,6 +978,18 @@ func (h *MediaHandler) forwardMediaRequest(w http.ResponseWriter, r *http.Reques
 					continue
 				}
 			}
+			// NanoBanana's native lane POSTs an async generate job and polls
+			// a task id; the vendor serves no /v1/images/generations
+			// endpoint, so the generic forward always answers 404.
+			if (endpoint == "/v1/images/generations" || endpoint == "/images/generations" ||
+				endpoint == "/v1/images/edits" || endpoint == "/images/edits") && (subInfo.Provider == "nanobanana" || subInfo.Provider == "nb") {
+				if err := h.handleNanoBananaImage(w, r, body, subInfo); err == nil {
+					return
+				} else {
+					lastErr = err.Error()
+					continue
+				}
+			}
 			if (endpoint == "/v1/images/generations" || endpoint == "/images/generations") && (subInfo.Provider == "haiper" || subInfo.Provider == "hp") {
 				if err := h.handleHaiperMedia(w, r, body, subInfo, "image"); err == nil {
 					return
@@ -1037,11 +1049,10 @@ func (h *MediaHandler) forwardMediaRequest(w http.ResponseWriter, r *http.Reques
 				lastErr = err.Error()
 				continue
 			}
+			// Upstream parity (see the single-model path below): the 9Router
+			// media lane forwards without an API key and lets the upstream
+			// answer, so a keyless entry is not skipped here either.
 			apiKey := chat.ExtractAPIKey(connData)
-			if apiKey == "" {
-				lastErr = "no API key"
-				continue
-			}
 
 			finalBody := handlerutil.UpdateModelInBody(body, subInfo.Model)
 			// Cloudflare AI's flux-1-schnell schema rejects width/height (upstream #5373).
@@ -1056,6 +1067,11 @@ func (h *MediaHandler) forwardMediaRequest(w http.ResponseWriter, r *http.Reques
 			// serper got google.serper.dev/v1/search). Each vendor publishes its
 			// own search/fetch URL and verb in the registry.
 			targetURL := strings.TrimRight(providerCfg.BaseURL, "/") + endpoint
+			if (endpoint == "/v1/images/generations" || endpoint == "/images/generations" ||
+				endpoint == "/v1/images/edits" || endpoint == "/images/edits") &&
+				isCloudflareProvider(subInfo.Provider) && connData.BaseURL == "" {
+				targetURL = cloudflareImageURL(providerCfg.BaseURL, subInfo.Model)
+			}
 			method := r.Method
 			switch endpoint {
 			case "/v1/search":
@@ -1095,7 +1111,23 @@ func (h *MediaHandler) forwardMediaRequest(w http.ResponseWriter, r *http.Reques
 			for k, v := range r.Header {
 				req.Header[k] = v
 			}
-			handlerutil.SetAuthHeader(req, apiKey, providerCfg.AuthHeader, providerCfg.AuthScheme)
+			// The client's User-Agent is the caller's, not the gateway's,
+			// and forwarding it can get the request blocked upstream:
+			// Cloudflare's edge in front of the operator's relay workers
+			// answers 403 (error 1010, bad browser) for script UAs such as
+			// Python-urllib. Upstream sends its own fetch UA instead, so
+			// drop ours here and let Go send its default.
+			req.Header.Del("User-Agent")
+			if apiKey != "" {
+				handlerutil.SetAuthHeader(req, apiKey, providerCfg.AuthHeader, providerCfg.AuthScheme)
+			} else if authHeader := providerCfg.AuthHeader; authHeader != "" {
+				// No upstream credential: drop the client's gateway API key
+				// instead of forwarding it to the vendor. Upstream
+				// buildHeaders omits Authorization entirely when there is
+				// no key.
+				req.Header.Del(authHeader)
+				req.Header.Del("Authorization")
+			}
 			client, clientErr := h.ChatH.GetClientForConnection(connData)
 			if clientErr != nil {
 				lastErr = clientErr.Error()
@@ -1194,6 +1226,15 @@ func (h *MediaHandler) forwardMediaRequest(w http.ResponseWriter, r *http.Reques
 	if (endpoint == "/v1/images/generations" || endpoint == "/images/generations" ||
 		endpoint == "/v1/images/edits" || endpoint == "/images/edits") && (modelInfo.Provider == "leonardo" || modelInfo.Provider == "leo") {
 		if err := h.handleLeonardoImage(w, r, body, modelInfo); err != nil {
+			handlerutil.WriteJSONError(w, http.StatusBadGateway, err.Error())
+		}
+		return
+	}
+	// NanoBanana: native async generate + task poll; the vendor serves no
+	// /v1/images/generations endpoint.
+	if (endpoint == "/v1/images/generations" || endpoint == "/images/generations" ||
+		endpoint == "/v1/images/edits" || endpoint == "/images/edits") && (modelInfo.Provider == "nanobanana" || modelInfo.Provider == "nb") {
+		if err := h.handleNanoBananaImage(w, r, body, modelInfo); err != nil {
 			handlerutil.WriteJSONError(w, http.StatusBadGateway, err.Error())
 		}
 		return
@@ -1346,13 +1387,21 @@ func (h *MediaHandler) forwardMediaRequest(w http.ResponseWriter, r *http.Reques
 		if providerCfg != nil && providerCfg.DefaultAPIKey != "" {
 			apiKey = providerCfg.DefaultAPIKey
 		} else {
+			// Upstream parity: the 9Router media lane never gates on a
+			// missing API key. Every image provider's buildHeaders sets
+			// Authorization only when a key exists (the cloudflare-ai one
+			// included) and forwards the request anyway, so the upstream —
+			// not this gateway — answers. Failing fast here hid Cloudflare's
+			// own 401 (code 10000, Authentication error) behind a local
+			// one, and made a keyless connection behave differently from
+			// the same connection on 9Router. Forward unauthenticated
+			// instead; the Authorization header is dropped below when
+			// apiKey is empty.
 			connIDStr := ""
 			if conn != nil {
 				connIDStr = conn.ID[:min(8, len(conn.ID))]
 			}
-			log.Warn("media", "no api key", "endpoint", endpoint, "provider", modelInfo.Provider, "conn", connIDStr)
-			handlerutil.WriteJSONError(w, http.StatusUnauthorized, "no API key found")
-			return
+			log.Warn("media", "no api key, forwarding unauthenticated", "endpoint", endpoint, "provider", modelInfo.Provider, "conn", connIDStr)
 		}
 	}
 
@@ -1404,7 +1453,14 @@ func (h *MediaHandler) forwardMediaRequest(w http.ResponseWriter, r *http.Reques
 	var targetURL string
 	switch endpoint {
 	case "/v1/images/generations", "/images/generations", "/v1/images/edits", "/images/edits":
-		if !hasCustomBaseURL && providerCfg.ImageURL != "" {
+		if !hasCustomBaseURL && isCloudflareProvider(modelInfo.Provider) {
+			// Upstream parity: Cloudflare Workers AI image models are served
+			// from /ai/run/{model} under the account (upstream
+			// imageConfig.baseUrl + accountId + /ai/run/{model}); Cloudflare
+			// serves no .../ai/v1/images/generations endpoint, which is what
+			// the generic fallback below used to build.
+			targetURL = cloudflareImageURL(baseURL, modelInfo.Model)
+		} else if !hasCustomBaseURL && providerCfg.ImageURL != "" {
 			targetURL = providerCfg.ImageURL
 		} else {
 			targetURL = strings.TrimSuffix(baseURL, "/v1") + endpoint
@@ -1475,10 +1531,24 @@ func (h *MediaHandler) forwardMediaRequest(w http.ResponseWriter, r *http.Reques
 	}
 	req.Header.Del("Host")
 	req.Header.Del("Content-Length")
+	// The client's User-Agent is the caller's, not the gateway's, and
+	// forwarding it can get the request blocked upstream: Cloudflare's edge
+	// in front of the operator's relay workers answers 403 (error 1010, bad
+	// browser) for script UAs such as Python-urllib. Upstream sends its own
+	// fetch UA instead, so drop ours here and let Go send its default.
+	req.Header.Del("User-Agent")
 	for k, v := range providerCfg.StaticHeaders {
 		req.Header.Set(k, v)
 	}
-	handlerutil.SetAuthHeader(req, apiKey, providerCfg.AuthHeader, providerCfg.AuthScheme)
+	if apiKey != "" {
+		handlerutil.SetAuthHeader(req, apiKey, providerCfg.AuthHeader, providerCfg.AuthScheme)
+	} else if authHeader := providerCfg.AuthHeader; authHeader != "" {
+		// No upstream credential: drop the client's gateway API key instead
+		// of forwarding it to the vendor. Upstream buildHeaders omits
+		// Authorization entirely when there is no key.
+		req.Header.Del(authHeader)
+		req.Header.Del("Authorization")
+	}
 	connIDStr := ""
 	if conn != nil {
 		connIDStr = conn.ID[:min(8, len(conn.ID))]
@@ -1657,6 +1727,29 @@ func forwardGeminiEmbeddingDimensions(body []byte) []byte {
 		return updated
 	}
 	return body
+}
+
+// isCloudflareProvider reports whether a provider (after alias resolution)
+// is Cloudflare Workers AI.
+func isCloudflareProvider(provider string) bool {
+	alias := providers.ResolveAlias(provider)
+	return alias == "cloudflare-ai" || alias == "cf"
+}
+
+// cloudflareImageURL builds the Workers AI image endpoint for a Cloudflare
+// model from a base URL whose {accountId} has already been resolved and whose
+// /chat/completions suffix (if any) has been trimmed, e.g.
+// https://api.cloudflare.com/client/v4/accounts/<id>/ai/v1/chat/completions
+// becomes https://api.cloudflare.com/client/v4/accounts/<id>/ai/run/<model>.
+// Upstream parity: the 9Router cloudflare-ai image provider posts to
+// {imageConfig.baseUrl}/{accountId}/ai/run/{model}; Cloudflare serves no
+// OpenAI images endpoint on that host.
+func cloudflareImageURL(baseURL, model string) string {
+	u := strings.TrimRight(baseURL, "/")
+	u = strings.TrimSuffix(u, "/chat/completions")
+	u = strings.TrimSuffix(u, "/messages")
+	u = strings.TrimSuffix(u, "/v1")
+	return u + "/run/" + model
 }
 
 // isFluxSchnellModel reports whether model is Cloudflare's FLUX.1 Schnell, whose

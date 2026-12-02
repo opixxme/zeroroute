@@ -2,6 +2,14 @@
 // ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 import type { Combo, SmartRule, SmartRulePreview } from '../../api/client'
 
+/** Dead/alive probe result for one draft model, keyed by model value. */
+export interface ComboModelTestResult {
+  ok: boolean
+  latencyMs: number
+  error?: string
+}
+export type ComboModelTestResults = Record<string, ComboModelTestResult>
+
 export interface ComboStrategyInfo {
   fallbackStrategy?: string
   judgeModel?: string

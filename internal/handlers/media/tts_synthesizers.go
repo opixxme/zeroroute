@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"zrouterx/proxy/internal/log"
 )
 
 var (
@@ -46,6 +48,10 @@ func doDirectOrClient(ctx context.Context, client *http.Client, req *http.Reques
 	}
 	resp, err := client.Do(req)
 	if err != nil {
+		// The direct retry below replaces this error, so log it here:
+		// otherwise the only trace of a proxy/relay failure is the
+		// retry's own error, which misattributes the cause.
+		log.Warn("media", "upstream client failed, retrying direct", "url", req.URL.String(), "error", err)
 		// Transport-level failure only: retry once direct. A real upstream
 		// 403 (e.g. key rejected) must surface, not be retried against the
 		// same target where a sandbox mock could mask it as success.

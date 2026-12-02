@@ -4,9 +4,12 @@ import assert from 'node:assert'
 import { describe, it } from 'node:test'
 import type { Combo, ProviderConnection, ProviderNode } from '../../api/client'
 import {
+  resolveAliveValues,
   resolveFilteredCombos,
   resolveFilteredGroups,
   resolveModelPickerGroups,
+  resolveTestSummary,
+  resolveVisiblePickerValues,
 } from './pickerData'
 
 describe('pickerData', () => {
@@ -381,5 +384,71 @@ describe('pickerData', () => {
     const filtered = resolveFilteredCombos(combos, undefined, '!haiku', 'combo')
     assert.strictEqual(filtered.length, 1)
     assert.strictEqual(filtered[0].name, 'combo-sonnet')
+  })
+})
+
+describe('resolveVisiblePickerValues', () => {
+  const group = (id: string, values: string[]) => ({
+    id,
+    name: id,
+    models: values.map((value) => ({
+      id: value,
+      name: value,
+      value,
+      caps: { vision: false, audioInput: false, reasoning: false },
+    })),
+  })
+
+  it('lists combo names first, then provider models in display order', () => {
+    const values = resolveVisiblePickerValues(
+      [{ name: 'combo-a' }, { name: 'combo-b' }],
+      [group('openai', ['openai/gpt-4', 'openai/gpt-5']), group('anthropic', ['anthropic/claude-opus'])]
+    )
+    assert.deepStrictEqual(values, [
+      'combo-a',
+      'combo-b',
+      'openai/gpt-4',
+      'openai/gpt-5',
+      'anthropic/claude-opus',
+    ])
+  })
+
+  it('returns an empty list when nothing is visible', () => {
+    assert.deepStrictEqual(resolveVisiblePickerValues([], []), [])
+    assert.deepStrictEqual(resolveVisiblePickerValues(), [])
+  })
+})
+
+describe('resolveTestSummary', () => {
+  it('counts only results for models still added', () => {
+    const results = {
+      'openai/gpt-4': { ok: true },
+      'openai/gpt-5': { ok: false },
+      'anthropic/claude-opus': { ok: true },
+    }
+    assert.deepStrictEqual(resolveTestSummary(results, ['openai/gpt-4', 'openai/gpt-5']), {
+      alive: 1,
+      total: 2,
+    })
+    // A result for a model removed since the run must not inflate the badge.
+    assert.deepStrictEqual(resolveTestSummary(results, ['openai/gpt-4']), { alive: 1, total: 1 })
+    assert.deepStrictEqual(resolveTestSummary(results, []), { alive: 0, total: 0 })
+    assert.deepStrictEqual(resolveTestSummary(), { alive: 0, total: 0 })
+  })
+})
+
+describe('resolveAliveValues', () => {
+  it('keeps only added models whose probe answered alive, in order', () => {
+    const results = {
+      'openai/gpt-4': { ok: true },
+      'openai/gpt-5': { ok: false },
+      'anthropic/claude-opus': { ok: true },
+    }
+    assert.deepStrictEqual(
+      resolveAliveValues(results, ['openai/gpt-5', 'openai/gpt-4', 'unprobed/model']),
+      ['openai/gpt-4']
+    )
+    assert.deepStrictEqual(resolveAliveValues(results, ['openai/gpt-5']), [])
+    assert.deepStrictEqual(resolveAliveValues(), [])
   })
 })

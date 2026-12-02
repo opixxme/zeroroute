@@ -1,5 +1,5 @@
 {
-  "latestVersion": "1.5.70",
-  "releaseNotes": "ZRouterX 1.5.70: gemini tts, credential restore, probe/breaker fixes.",
-  "releaseUrl": "https://github.com/zaiyin/zrouterx/releases/tag/v1.5.70"
+  "latestVersion": "1.5.71",
+  "releaseNotes": "ZRouterX 1.5.71: Cloudflare/NanoBanana parity, combo picker improvements, health summary + provider filter.",
+  "releaseUrl": "https://github.com/zaiyin/zrouterx/releases/tag/v1.5.71"
 }

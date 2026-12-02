@@ -35,13 +35,20 @@
     planBulkKeys,
     type BulkKeyProblem,
   } from '../lib/bulk-keys'
-  import { api, type APIKey, type Settings, type TunnelStatusResponse } from '../api/client'
+  import { api, type APIKey, type ProviderConnection, type Settings, type TunnelStatusResponse } from '../api/client'
   import type { ActiveTab } from '../lib/router'
+  import ConnectionHealthCards from './connections/ConnectionHealthCards.svelte'
+  import { getConnectionHealth } from './connections/connectionHealth'
+  import type { ProviderStatusFilter } from './connections/types'
   interface Props {
     apiKeys?: APIKey[]
     settings?: Settings
     onRefresh?: () => void
     navigate?: (tab: ActiveTab) => void
+    /** Connections the app already loaded; the health cards count from these. */
+    connections?: ProviderConnection[]
+    /** A health card opens the providers tab pre-filtered to that card. */
+    onSelectProviderStatus?: (filter: ProviderStatusFilter) => void
   }
 
   let {
@@ -49,7 +56,13 @@
     settings = {},
     onRefresh,
     navigate,
+    connections = [],
+    onSelectProviderStatus,
   }: Props = $props()
+
+  // Health summary, derived live from the loaded connections — the same data
+  // the providers tab lists, so the numbers can never drift from it.
+  let health = $derived(getConnectionHealth(connections))
 
   // Local state for the endpoint + tunnel settings. The key list owns its own
   // state in ApiKeysTable (issue #199); nothing here mirrors it any more.
@@ -1124,6 +1137,11 @@
 {/snippet}
 
 <div class="flex flex-col gap-6">
+  <!-- Connection health: live counts from the loaded connections, above the
+       endpoint card so the landing page answers "what is broken" at a glance.
+       Clicking a card opens the providers tab pre-filtered to that card. -->
+  <ConnectionHealthCards {health} onSelect={(filter) => onSelectProviderStatus?.(filter)} />
+
   <!-- TOP SECTION: API Endpoint Card -->
   <Card padding="md" class="space-y-4">
     <div class="flex items-center gap-2 mb-2">

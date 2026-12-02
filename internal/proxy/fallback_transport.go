@@ -6,12 +6,26 @@ import (
 	"bytes"
 	"io"
 	"net/http"
+
+	"zrouterx/proxy/internal/constants"
+	"zrouterx/proxy/internal/log"
 )
 
 // FallbackTransport intercepts outbound HTTP requests and automatically retries
 // via a direct connection (Proxy: nil) if the environment proxy or local sandbox proxy
 // refuses the connection (CONNECT tunnel failed, 403 Forbidden, blocked-by-allowlist).
-var defaultDirectTransport = NewSafeTransport()
+var defaultDirectTransport = newDirectSafeTransport()
+
+// newDirectSafeTransport builds the FallbackTransport escape leg: a safe
+// transport that dials the target itself (Proxy: nil). NewSafeTransport
+// honours the ambient proxy, so it cannot serve as the leg that routes around
+// a refused one; this keeps the SSRF-filtering dialer with no proxy endpoint
+// exempted.
+func newDirectSafeTransport() *http.Transport {
+	t := constants.DefaultHTTPTransportConfig.NewTransport()
+	t.DialContext = newSafeDialerForProxyWithCache(nil, sharedAddrCache).DialContext
+	return t
+}
 
 type FallbackTransport struct {
 	Base   http.RoundTripper
@@ -46,6 +60,14 @@ func (t *FallbackTransport) RoundTrip(req *http.Request) (*http.Response, error)
 
 	resp, err := base.RoundTrip(req)
 	if isProxyFailure(err, resp) {
+		// The direct retry replaces this error, so log it here: otherwise
+		// the only trace of a refused proxy is the retry's own error,
+		// which misattributes the cause (same pattern as doDirectOrClient).
+		status := 0
+		if resp != nil {
+			status = resp.StatusCode
+		}
+		log.Warn("proxy", "base transport failed, falling back to direct", "url", req.URL.String(), "status", status, "error", err)
 		if resp != nil && resp.Body != nil {
 			_ = resp.Body.Close()
 		}

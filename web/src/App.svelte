@@ -41,7 +41,7 @@
   import AsciiRoutingBg from './components/AsciiRoutingBg.svelte'
   import { parseMediaProvider, parseProviderId, pathToTab, providerPath, mediaProviderPath, TAB_ROUTES, type ActiveTab, type MediaProviderRoute } from './lib/router'
   import { PROVIDER_CATALOG, loadProviderCatalog } from './lib/providers'
-  import { getIconPath } from './components/connections/types'
+  import { getIconPath, type ProviderStatusFilter } from './components/connections/types'
   import { isNavHidden, NAV_ORDER, normalizeHiddenNav, normalizeNavOrder } from './lib/nav'
   import { setHiddenNavEntries } from './lib/navVisibility.svelte'
   import { loadPinnedNavEntries } from './lib/navFavorites.svelte'
@@ -54,6 +54,9 @@
   )
   let connections = $state<ProviderConnection[]>([])
   let providerNodes = $state<ProviderNode[]>([])
+  // Provider-list status filter, lifted here so the health cards on the
+  // landing page can open the providers tab pre-filtered.
+  let providerStatusFilter = $state<ProviderStatusFilter>('all')
   let combos = $state<Combo[]>([])
   let apiKeys = $state<APIKey[]>([])
   let settings = $state<Settings>({})
@@ -622,7 +625,7 @@
               {/await}
             {/if}
             {#if activeTab === 'endpoint'}
-              <LazyView load={() => import('./components/EndpointView.svelte')} {apiKeys} {settings} onRefresh={loadData} navigate={(tab: ActiveTab) => navigate(tab)} />
+              <LazyView load={() => import('./components/EndpointView.svelte')} {apiKeys} {settings} {connections} onRefresh={loadData} navigate={(tab: ActiveTab) => navigate(tab)} onSelectProviderStatus={(filter: ProviderStatusFilter) => { providerStatusFilter = filter; navigate('connections') }} />
             {:else if activeTab === 'connections'}
               {#await import('./components/connections/ConnectionsView.svelte')}
                 <div class="flex min-h-[60vh] items-center justify-center text-text-muted">
@@ -635,6 +638,7 @@
                   {providerNodes}
                   onRefresh={loadData}
                   bind:selectedProviderId
+                  bind:statusFilter={providerStatusFilter}
                   onSelectProvider={(id) => navigate('connections', false, id)}
                   onBackToOverview={() => navigate('connections', false, null)}
                   onImport={() => (isImportOpen = true)}

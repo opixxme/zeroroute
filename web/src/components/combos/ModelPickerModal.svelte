@@ -12,14 +12,18 @@
   import ModelPill from './ModelPill.svelte'
   import ProviderArtwork from '../providers/ProviderArtwork.svelte'
   import {
+    resolveAliveValues,
     resolveFilteredCombos,
     resolveFilteredGroups,
     resolveModelPickerGroups,
+    resolveTestSummary,
+    resolveVisiblePickerValues,
   } from './pickerData'
   import { EMPTY_PICKER_EXTRAS, loadPickerExtras, type ResolvedPickerExtras } from './pickerExtras'
   import { emailPrivacy, formatEmailLabel } from '../../lib/privacy'
   import { parseSearchQuery } from '../../lib/modelSearchFilter'
   import { pushEscapeHandler } from '../../lib/ui/escapeStack'
+  import type { ComboModelTestResults } from './types'
 
   interface Props {
     isOpen: boolean
@@ -36,6 +40,18 @@
     addedModelValues?: string[]
     onSelect: (modelValue: string) => void
     onDeselect?: (modelValue: string) => void
+    /** Batch-select the visible values in one call; falls back to looping onSelect. */
+    onSelectAll?: (modelValues: string[]) => void
+    /** Batch-deselect the visible values in one call; falls back to looping onDeselect. */
+    onDeselectAll?: (modelValues: string[]) => void
+    /** Dead/alive probe results for the models currently added, keyed by model value. */
+    testResults?: ComboModelTestResults
+    isTesting?: boolean
+    activeTestModel?: string | null
+    /** Probe the models currently added in the picker (combo target only). */
+    onTestModels?: () => void
+    /** Narrow the selection to the models that probed alive. */
+    onAddActiveModels?: (aliveValues: string[]) => void
     onClose: () => void
   }
 
@@ -53,6 +69,13 @@
     addedModelValues = [],
     onSelect,
     onDeselect,
+    onSelectAll,
+    onDeselectAll,
+    testResults,
+    isTesting = false,
+    activeTestModel = null,
+    onTestModels,
+    onAddActiveModels,
     onClose,
   }: Props = $props()
 
@@ -94,6 +117,50 @@
     resolveFilteredCombos(combos, currentComboName, searchQuery, target)
   )
   let filteredGroups = $derived(resolveFilteredGroups(groups, searchQuery, target))
+
+  // "Select all" applies to exactly what is on screen: the filtered combos
+  // plus the filtered provider models, in display order. Judge/router pick a
+  // single model and close on select, so the bulk action is hidden there.
+  let canSelectAll = $derived(target === 'combo' || target === 'vision' || target === 'audio')
+  let visibleValues = $derived(resolveVisiblePickerValues(filteredCombos, filteredGroups))
+  let allVisibleSelected = $derived(
+    visibleValues.length > 0 && visibleValues.every((v) => addedModelValues.includes(v))
+  )
+
+  // Testing lives in the picker for the combo target only: vision/audio
+  // adapters save on every toggle, and judge/router pick a single model and
+  // close, so there is no draft list to probe there.
+  let canTest = $derived(target === 'combo' && !!onTestModels)
+  // The summary counts only results for models still added: a result for a
+  // model removed since the run must not inflate the badge.
+  let testSummary = $derived(resolveTestSummary(testResults ?? {}, addedModelValues))
+  let aliveValues = $derived(resolveAliveValues(testResults ?? {}, addedModelValues))
+
+  function handleAddActiveModels() {
+    if (!onAddActiveModels || aliveValues.length === 0) return
+    onAddActiveModels(aliveValues)
+  }
+
+  function handleSelectAllToggle() {
+    if (visibleValues.length === 0) return
+    if (allVisibleSelected) {
+      if (onDeselectAll) {
+        onDeselectAll(visibleValues)
+      } else if (onDeselect) {
+        for (const val of visibleValues) onDeselect(val)
+      }
+      return
+    }
+    const missing = visibleValues.filter((v) => !addedModelValues.includes(v))
+    if (missing.length === 0) return
+    if (onSelectAll) {
+      onSelectAll(missing)
+    } else {
+      // One synchronous loop: Svelte batches the state updates into a single
+      // render, so selecting thousands of pills costs one pass, not one per item.
+      for (const val of missing) onSelect(val)
+    }
+  }
 
   function handleToggle(val: string) {
     if (addedModelValues.includes(val)) {
@@ -196,6 +263,60 @@
         </div>
       </div>
 
+      <!-- Test models + select all visible -->
+      {#if canTest || (canSelectAll && visibleValues.length > 0)}
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2 min-w-0 flex-wrap">
+            {#if canTest}
+              <button
+                type="button"
+                disabled={addedModelValues.length === 0 || isTesting}
+                onclick={() => onTestModels?.()}
+                class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-text-muted hover:text-text-main hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 whitespace-nowrap"
+                title={addedModelValues.length === 0
+                  ? t('No models to test')
+                  : isTesting
+                    ? t('Testing draft models...')
+                    : t('Test draft models (Dead/Alive check)')}
+              >
+                {#if isTesting}
+                  <span class="material-symbols-outlined animate-spin text-[13px] text-brand-500 shrink-0">progress_activity</span>
+                {:else}
+                  <span class="material-symbols-outlined text-[13px] shrink-0">play_circle</span>
+                {/if}
+                <span>{isTesting ? t('Testing...') : t('Test Models')}</span>
+              </button>
+              {#if testSummary.total > 0}
+                <span class="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0 whitespace-nowrap">
+                  {testSummary.alive}/{testSummary.total} Alive
+                </span>
+                <button
+                  type="button"
+                  disabled={aliveValues.length === 0 || isTesting}
+                  onclick={handleAddActiveModels}
+                  class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-brand-500 hover:bg-brand-500/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 whitespace-nowrap"
+                  title={aliveValues.length === 0
+                    ? t('No active models — every tested model is dead')
+                    : t('Add only the models that tested alive to the combo')}
+                >
+                  <span class="material-symbols-outlined text-[13px] shrink-0">check_circle</span>
+                  <span>{t('Add active models')} ({aliveValues.length})</span>
+                </button>
+              {/if}
+            {/if}
+          </div>
+          {#if canSelectAll && visibleValues.length > 0}
+            <button
+              type="button"
+              onclick={handleSelectAllToggle}
+              class="text-xs font-medium text-brand-500 hover:text-brand-600 hover:underline transition-colors cursor-pointer shrink-0"
+            >
+              {allVisibleSelected ? t('Unselect all') : t('Select all')} ({visibleValues.length})
+            </button>
+          {/if}
+        </div>
+      {/if}
+
       <!-- Categories & Models List -->
       <div class="max-h-[400px] overflow-y-auto space-y-3 custom-scrollbar">
         <!-- Combos section - always first -->
@@ -211,6 +332,10 @@
                   label={combo.name}
                   value={combo.name}
                   isAdded={addedModelValues.includes(combo.name)}
+                  testOk={testResults?.[combo.name]?.ok}
+                  testActive={isTesting && activeTestModel === combo.name}
+                  testLatencyMs={testResults?.[combo.name]?.latencyMs}
+                  testError={testResults?.[combo.name]?.error}
                   onToggle={handleToggle}
                 />
               {/each}
@@ -243,6 +368,10 @@
                   vision={model.caps.vision}
                   reasoning={model.caps.reasoning}
                   deprecated={model.deprecated}
+                  testOk={testResults?.[model.value]?.ok}
+                  testActive={isTesting && activeTestModel === model.value}
+                  testLatencyMs={testResults?.[model.value]?.latencyMs}
+                  testError={testResults?.[model.value]?.error}
                   onToggle={handleToggle}
                 />
               {/each}

@@ -916,6 +916,11 @@ var KnownProviders = map[string]ProviderConfig{
 		BaseURL:    "https://api.nanobananaapi.ai/v1/chat/completions",
 		AuthHeader: "Authorization",
 		AuthScheme: "bearer",
+		// Upstream imageConfig.baseUrl (open-sse registry): the async
+		// generate endpoint the native image lane POSTs to. The generic
+		// media forward must never use it as an OpenAI images endpoint —
+		// the vendor serves no /v1/images/generations there.
+		ImageURL: "https://api.nanobananaapi.ai/api/v1/nanobanana/generate",
 	},
 	"opencode-go": {
 		BaseURL:    "https://opencode.ai/zen/go/v1/chat/completions",

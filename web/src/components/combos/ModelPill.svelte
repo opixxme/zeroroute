@@ -20,9 +20,15 @@
      *  model the gateway saw refuse with a 410, so the operator knows before
      *  putting it in a combo. */
     deprecated?: boolean
+    /** Dead/alive probe outcome for this pill (undefined = not tested).
+     * Flattened primitives for the same reason as caps above. */
+    testOk?: boolean
+    testActive?: boolean
+    testLatencyMs?: number
+    testError?: string
   }
 
-  let { label, value, isAdded, vision = false, reasoning = false, onToggle, deprecated = false }: Props = $props()
+  let { label, value, isAdded, vision = false, reasoning = false, onToggle, deprecated = false, testOk, testActive = false, testLatencyMs, testError }: Props = $props()
 
   function handleClick() {
     onToggle(value)
@@ -43,6 +49,19 @@
     <Check class="w-3 h-3 shrink-0" />
   {/if}
   <span class="min-w-0 truncate">{label}</span>
+  {#if isAdded && testActive}
+    <span
+      class="material-symbols-outlined animate-spin text-[13px] leading-none shrink-0 text-white/90"
+      title={t('Testing...')}
+      aria-label={t('Testing...')}
+    >progress_activity</span>
+  {:else if isAdded && testOk !== undefined}
+    <span
+      class="material-symbols-outlined text-[13px] leading-none shrink-0 text-white/90"
+      title={testOk ? `Alive · ${testLatencyMs ?? 0}ms` : `Dead · ${testError || 'Failed'}`}
+      aria-label={testOk ? `Alive · ${testLatencyMs ?? 0}ms` : `Dead · ${testError || 'Failed'}`}
+    >{testOk ? 'check_circle' : 'cancel'}</span>
+  {/if}
   {#if vision}
     <Eye class={isAdded ? 'w-3 h-3 text-white/90 shrink-0' : 'w-3 h-3 text-blue-500 shrink-0'} title={t('Vision — Supports image input')} />
   {/if}

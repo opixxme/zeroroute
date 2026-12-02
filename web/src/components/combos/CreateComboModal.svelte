@@ -33,7 +33,7 @@
     smartRuleSummary,
     sortComboMembers
   } from './types'
-  import type { ComboSortKey, ModelMetaMap } from './types'
+  import type { ComboSortKey, ComboModelTestResults, ModelMetaMap } from './types'
 
   interface Props {
     isOpen: boolean
@@ -64,6 +64,11 @@
     ) => Promise<void> | void
     onOpenModelPicker: () => void
     onUpdateModels: (models: string[]) => void
+    /** Dead/alive probe results for the draft models, owned by CombosView
+     * (the Test Models button lives in the model picker now). */
+    draftTestResults?: ComboModelTestResults
+    isTestingDraft?: boolean
+    draftActiveModel?: string | null
   }
 
   let {
@@ -80,6 +85,9 @@
     onSave,
     onOpenModelPicker,
     onUpdateModels,
+    draftTestResults = {},
+    isTestingDraft = false,
+    draftActiveModel = null,
   }: Props = $props()
 
   let modalName = $state(editingCombo?.name || '')
@@ -203,10 +211,6 @@
   let sortNote = $state('')
   let modelMeta = $state<ModelMetaMap | null>(null)
 
-  // Draft model testing state
-  let isTestingDraft = $state(false)
-  let draftTestResults = $state<Record<string, { ok: boolean; latencyMs: number; error?: string }>>({})
-  let draftActiveModel = $state<string | null>(null)
   // Four of the options need data the editor does not already hold, so it is
   // fetched lazily on first use rather than on every open.
   async function ensureMeta() {
@@ -241,33 +245,6 @@
     }
     onUpdateModels(sorted)
     sortNote = key === 'shuffle' ? 'shuffled once' : 'sorted'
-  }
-
-  async function handleTestDraftModels() {
-    if (models.length === 0 || isTestingDraft) return
-    isTestingDraft = true
-    draftActiveModel = null
-    // Clear previous results for a fresh run
-    draftTestResults = {}
-    try {
-      for (const model of models) {
-        draftActiveModel = model
-        try {
-          const res = await api.testComboModels(editingCombo?.id || 'draft', { models: [model], kind: 'llm' })
-          const r = res.results?.find((x) => x.model === model)
-          if (r) {
-            draftTestResults[model] = { ok: r.ok, latencyMs: r.latencyMs, error: r.error }
-          } else {
-            draftTestResults[model] = { ok: false, latencyMs: 0, error: 'No result' }
-          }
-        } catch (e) {
-          draftTestResults[model] = { ok: false, latencyMs: 0, error: e instanceof Error ? e.message : String(e) }
-        }
-      }
-    } finally {
-      isTestingDraft = false
-      draftActiveModel = null
-    }
   }
 
   function rulePreviewFor(id: string) {
@@ -705,28 +682,6 @@
             <Plus class="w-3 h-3 shrink-0" />
             <span>{t('Add Models Manually')}</span>
           </button>
-          <!-- Test Models: dead/alive check for draft models -->
-          <button
-            type="button"
-            disabled={models.length === 0 || isTestingDraft}
-            onclick={handleTestDraftModels}
-            class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-text-muted hover:text-text-main hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 whitespace-nowrap"
-            title={models.length === 0 ? "No models to test" : isTestingDraft ? "Testing draft models..." : "Test draft models (Dead/Alive check)"}
-          >
-            {#if isTestingDraft}
-              <span class="material-symbols-outlined animate-spin text-[12px] text-brand-500 shrink-0">progress_activity</span>
-            {:else}
-              <span class="material-symbols-outlined text-[13px] shrink-0">play_circle</span>
-            {/if}
-            <span class="hidden sm:inline">{isTestingDraft ? "Testing..." : "Test Models"}</span>
-          </button>
-          {#if Object.keys(draftTestResults).length > 0}
-            {@const alive = Object.values(draftTestResults).filter((r) => r.ok).length}
-            {@const total = Object.keys(draftTestResults).length}
-            <span class="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0 whitespace-nowrap">
-              {alive}/{total} Alive
-            </span>
-          {/if}
         </div>
       </div>
 

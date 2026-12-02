@@ -10,7 +10,35 @@ import (
 	"zrouterx/proxy/internal/providers"
 )
 
-// TestForwardOpenAI_defaultHeadersMatchNode pins the Node (undici) outbound
+// TestForwardOpenAI_omitsAuthorizationWithoutKey pins upstream parity for
+// the keyless-forward path: executor buildHeaders only sets Authorization
+// when a key exists, so a request without one must carry no Authorization
+// header at all — never an empty `Bearer ` credential.
+func TestForwardOpenAI_omitsAuthorizationWithoutKey(t *testing.T) {
+	t.Setenv("ALLOW_PRIVATE_NETWORKING", "true")
+	var gotAuth string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	cfg := &providers.ProviderConfig{
+		BaseURL:    srv.URL,
+		AuthHeader: "Authorization",
+		AuthScheme: "bearer",
+	}
+	resp, err := ForwardOpenAI(t.Context(), srv.Client(), cfg, "", []byte(`{}`), false)
+	if err != nil {
+		t.Fatalf("ForwardOpenAI() error = %v", err)
+	}
+	resp.Body.Close()
+
+	if gotAuth != "" {
+		t.Errorf("Authorization = %q, want empty (header omitted)", gotAuth)
+	}
+}
+
 // header shape: default User-Agent "node", Accept "*/*", and operator
 // StaticHeaders always winning, even when written lowercase.
 func TestForwardOpenAI_defaultHeadersMatchNode(t *testing.T) {

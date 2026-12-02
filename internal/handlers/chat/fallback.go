@@ -261,11 +261,31 @@ func (h *ChatHandler) handleAccountFallback(
 			providerCfg, pErr := h.getProviderConfig(provider, connData)
 			if pErr == nil && providerCfg.DefaultAPIKey != "" {
 				apiKey = providerCfg.DefaultAPIKey
-			} else {
+			} else if endpoint == responsesEndpoint {
+				// The Responses endpoint keeps its documented fail-fast
+				// (TestHandleResponses_ConnectionProblemsAreReported):
+				// a connection without a usable key is refused here so
+				// no credential-less call is ever dispatched upstream.
+				// Only the chat-completions / messages lanes forward
+				// unauthenticated, matching upstream's chatCore.
 				if lastErr == nil {
 					lastErr = fmt.Errorf("connection %s has no API key", connObj.ID)
 				}
 				continue
+			} else {
+				// Upstream parity: the 9Router chat lane never gates on a
+				// missing API key. Every executor's buildHeaders sets
+				// Authorization only when a key exists and forwards the
+				// request anyway, so the upstream — not this gateway —
+				// answers. Failing fast here hid the vendor's own auth
+				// error behind a local one, and made a keyless connection
+				// behave differently from the same connection on 9Router
+				// (e.g. nanobanana chat: 9Router forwards and the vendor
+				// answers 503 Unauthorized, ZRouterX answered 502
+				// "connection ... has no API key" without dialling).
+				// Forward unauthenticated instead; ForwardOpenAI drops
+				// the Authorization header entirely when apiKey is empty.
+				log.Warn("fallback", "no api key, forwarding unauthenticated", "provider", provider, "model", model, "conn", connObj.ID)
 			}
 		}
 		// connObj, not the loop candidate: a candidate in cooldown can resolve
@@ -719,8 +739,20 @@ func (h *ChatHandler) tryForwardWithConnection(f forwardRequestParams) error {
 			apiKey = providerCfg.DefaultAPIKey
 		} else if providerCfg.AuthOptional {
 			apiKey = "public"
-		} else {
+		} else if f.Endpoint == responsesEndpoint {
+			// The Responses endpoint keeps its documented fail-fast
+			// (TestHandleResponses_ConnectionProblemsAreReported): refuse
+			// here so a keyless connection is never dispatched, including
+			// via the pinned-connection path that bypasses the loop above.
 			return &upstreamError{StatusCode: http.StatusUnauthorized, Body: []byte(`{"error":{"message":"no API key found","type":"auth_error","code":401}}`)}
+		} else {
+			// Upstream parity (same rationale as the rotation loop
+			// above): the 9Router chat lane forwards without a key and
+			// lets the upstream answer, so a keyless connection must not
+			// fail here with a synthetic local 401. Forward
+			// unauthenticated; ForwardOpenAI drops the Authorization
+			// header entirely when apiKey is empty.
+			log.Warn("fallback", "no api key, forwarding unauthenticated", "provider", provider, "model", model, "conn", connectionID)
 		}
 	}
 

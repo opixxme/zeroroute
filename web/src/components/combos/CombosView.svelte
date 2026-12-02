@@ -18,6 +18,7 @@
     updateRouterModel,
     updateSmartPolicy,
     type CapacityAdapterState,
+    type ComboModelTestResults,
     type ComboStrategyInfo
   } from './types'
   import SmartPolicyModal from './SmartPolicyModal.svelte'
@@ -78,6 +79,14 @@
   let showModelPicker = $state(false)
   let modelPickerTarget = $state<'combo' | 'vision' | 'audio' | 'judge' | 'router'>('combo')
   let policyCombo = $state<Combo | null>(null)
+
+  // Draft model testing lives here (moved from CreateComboModal) so the Test
+  // Models button can sit inside the model picker: the picker probes the
+  // models currently selected in it, and the results are shared back to the
+  // edit modal's rows.
+  let isTestingDraft = $state(false)
+  let draftTestResults = $state<ComboModelTestResults>({})
+  let draftActiveModel = $state<string | null>(null)
 
   // Confirm Delete Modal state (upstream confirmState parity). Carries the ids
   // to remove.
@@ -531,6 +540,83 @@
       showModelPicker = false
     }
   }
+
+  // Batch counterparts of handleSelectModel/handleDeselectModel for the
+  // picker's "select all" action: one state write per target instead of one
+  // per model, so selecting thousands of pills costs a single render.
+  function handleSelectAllModels(values: string[]) {
+    if (modelPickerTarget === 'combo') {
+      modalModels = [...new Set([...modalModels, ...values])]
+    } else if (modelPickerTarget === 'vision') {
+      const cur = capacityAdapter.vision.models
+      const merged = [...new Set([...cur, ...values])]
+      if (merged.length !== cur.length) {
+        saveCapacityAdapter({ ...capacityAdapter, vision: { ...capacityAdapter.vision, models: merged } })
+      }
+    } else if (modelPickerTarget === 'audio') {
+      const cur = capacityAdapter.audioInput.models
+      const merged = [...new Set([...cur, ...values])]
+      if (merged.length !== cur.length) {
+        saveCapacityAdapter({ ...capacityAdapter, audioInput: { ...capacityAdapter.audioInput, models: merged } })
+      }
+    }
+    // judge/router pick a single model; the picker hides the bulk action there.
+  }
+
+  function handleDeselectAllModels(values: string[]) {
+    const drop = new Set(values)
+    if (modelPickerTarget === 'combo') {
+      modalModels = modalModels.filter((m) => !drop.has(m))
+    } else if (modelPickerTarget === 'vision') {
+      const cur = capacityAdapter.vision.models
+      saveCapacityAdapter({ ...capacityAdapter, vision: { ...capacityAdapter.vision, models: cur.filter((m) => !drop.has(m)) } })
+    } else if (modelPickerTarget === 'audio') {
+      const cur = capacityAdapter.audioInput.models
+      saveCapacityAdapter({ ...capacityAdapter, audioInput: { ...capacityAdapter.audioInput, models: cur.filter((m) => !drop.has(m)) } })
+    }
+  }
+
+  // Probes the models currently selected in the picker (combo target only),
+  // one at a time so the active model can be shown while it runs. The combo
+  // id is the saved row's when editing, 'draft' while creating — the same
+  // call the old header button made.
+  async function handleTestDraftModels() {
+    if (modelPickerTarget !== 'combo' || isTestingDraft) return
+    const targets = addedModelValues
+    if (targets.length === 0) return
+    isTestingDraft = true
+    draftActiveModel = null
+    // Clear previous results for a fresh run
+    draftTestResults = {}
+    try {
+      for (const model of targets) {
+        draftActiveModel = model
+        try {
+          const res = await api.testComboModels(editingCombo?.id || 'draft', { models: [model], kind: 'llm' })
+          const r = res.results?.find((x) => x.model === model)
+          if (r) {
+            draftTestResults[model] = { ok: r.ok, latencyMs: r.latencyMs, error: r.error }
+          } else {
+            draftTestResults[model] = { ok: false, latencyMs: 0, error: 'No result' }
+          }
+        } catch (e) {
+          draftTestResults[model] = { ok: false, latencyMs: 0, error: e instanceof Error ? e.message : String(e) }
+        }
+      }
+    } finally {
+      isTestingDraft = false
+      draftActiveModel = null
+    }
+  }
+
+  // "Add active models": after a probe run, narrow the draft to the models
+  // that answered alive. A model added after the run has no live result, so
+  // it is dropped too — only a live result keeps a model in the list. This
+  // only rewrites the local draft; nothing is saved until the combo's Save.
+  function handleAddActiveModels(aliveValues: string[]) {
+    if (modelPickerTarget !== 'combo') return
+    modalModels = [...aliveValues]
+  }
   async function handleDeleteCombos() {
     if (!confirmState) return
     const ids = confirmState.ids
@@ -838,6 +924,9 @@
     onSave={handleSaveCombo}
     onOpenModelPicker={() => openModelPicker('combo')}
     onUpdateModels={(newModels) => (modalModels = newModels)}
+    draftTestResults={draftTestResults}
+    isTestingDraft={isTestingDraft}
+    draftActiveModel={draftActiveModel}
   />
 {/key}
 
@@ -852,6 +941,13 @@
   {addedModelValues}
   onSelect={handleSelectModel}
   onDeselect={handleDeselectModel}
+  onSelectAll={handleSelectAllModels}
+  onDeselectAll={handleDeselectAllModels}
+  testResults={draftTestResults}
+  isTesting={isTestingDraft}
+  activeTestModel={draftActiveModel}
+  onTestModels={handleTestDraftModels}
+  onAddActiveModels={handleAddActiveModels}
   onClose={() => (showModelPicker = false)}
 />
 

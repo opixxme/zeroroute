@@ -14,6 +14,19 @@ Release history up to the fork point is archived in the upstream repo's
   the pending-fragment splice now lands under this Unreleased heading instead
   of above the file title.
 
+## [v1.5.71] - 2026-12-02
+
+### Fixed
+- **Cloudflare image lane parity with 9Router** — removed the fail-fast 401 for missing API keys (forward unauthenticated and let upstream answer), corrected the Workers AI image URL to `/ai/run/{model}`, fixed the safe transport to honour the egress proxy from the environment, fixed the SSRF allowlist for proxies that resolve to private IPs, and stopped forwarding the client's User-Agent upstream.
+- **NanoBanana image lane parity with 9Router** — image requests now use the vendor's async generate + poll flow (`/api/v1/nanobanana/generate` and `/api/v1/nanobanana/record-info`) instead of the unserved `/v1/images/generations`.
+- **Chat lane parity with 9Router** — connections without an API key are forwarded unauthenticated instead of failing fast with "has no API key" (except `/v1/responses`, which keeps its documented behaviour); empty `Authorization` headers are omitted.
+
+### Added
+- **Combo model picker: "Select all"** — selects every visible model, respects the active search filter, and toggles to "Unselect all".
+- **Combo model picker: "Test Models" moved into the picker** — dead/alive results show per model with an alive/total summary; a new **"Add active models (N)"** button appears after testing and adds only the alive models.
+- **Dashboard health summary cards** — live Total / Alive / Dead / No API Key counts on the main page; clicking a card opens the provider list with the matching filter.
+- **Provider status filter** — All / Alive / Dead / No API Key / Disabled / Not Connected chips in the provider list.
+
 ## [v1.5.70] - 2026-12-01
 
 ### Fixed

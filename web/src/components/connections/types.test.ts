@@ -1,7 +1,7 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
 // ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 import { describe, expect, test } from 'bun:test'
-import { getIconPath, getProviderStats, providerAuthTypes } from './types'
+import { getIconPath, getProviderStats, matchesFilter, providerAuthTypes } from './types'
 import type { ProviderConnection } from '../../api/client'
 
 function conn(overrides: Partial<ProviderConnection> = {}): ProviderConnection {
@@ -78,6 +78,34 @@ describe('getProviderStats', () => {
     expect(stats.allDisabled).toBe(true)
     expect(stats.connected).toBe(0)
     expect(stats.errorCount).toBe(0)
+  })
+
+  test('counts apikey connections without a mask in noKeyCount', () => {
+    const list = [
+      conn({ id: 'c1', authType: 'apikey', apiKeyMasked: 'sk-•••abcd' }),
+      conn({ id: 'c2', authType: 'apikey', apiKeyMasked: undefined }),
+      conn({ id: 'c3', authType: 'api_key', apiKeyMasked: '' }),
+      // OAuth lanes authenticate with sessions, not keys — never keyless.
+      conn({ id: 'c4', authType: 'oauth', apiKeyMasked: undefined }),
+    ]
+    const stats = getProviderStats(list, 'antigravity')
+    expect(stats.noKeyCount).toBe(2)
+  })
+})
+
+describe('matchesFilter', () => {
+  test('no_key keeps only providers with at least one keyless connection', () => {
+    const withKey = getProviderStats(
+      [conn({ id: 'c1', authType: 'apikey', apiKeyMasked: 'sk-•••abcd' })],
+      'antigravity'
+    )
+    const withoutKey = getProviderStats(
+      [conn({ id: 'c2', authType: 'apikey', apiKeyMasked: undefined })],
+      'antigravity'
+    )
+    expect(matchesFilter(withKey, 'no_key')).toBe(false)
+    expect(matchesFilter(withoutKey, 'no_key')).toBe(true)
+    expect(matchesFilter(withKey, 'all')).toBe(true)
   })
 })
 

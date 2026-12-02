@@ -1,6 +1,11 @@
 // 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
 // ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 import { api, getAuthHeaders, type ProviderConnection } from '../../api/client'
+import {
+  isConnectionAlive,
+  isConnectionDead,
+  isConnectionKeyless,
+} from './connectionHealth'
 import { parseCustomModelsResponse, parseDisabledModelsMap } from '../../lib/customModels'
 import { getModelCaps, getModelKind } from '../../lib/models'
 import { PROVIDER_CATALOG, PROVIDER_CATALOG_MAP, type ProviderCatalogItem } from '../../lib/providers'
@@ -26,10 +31,25 @@ export interface ProviderStats {
   total: number
   connected: number
   errorCount: number
+  /** API-key connections on this provider with nothing on file. */
+  noKeyCount: number
   allDisabled: boolean
   latestError?: string | null
   connections: ProviderConnection[]
 }
+
+/**
+ * The provider-list status filter, shared by the overview grid, the health
+ * cards on the landing page, and the app shell that threads the selection
+ * between them. 'connected'/'error' render as the Alive/Dead chips.
+ */
+export type ProviderStatusFilter =
+  | 'all'
+  | 'connected'
+  | 'error'
+  | 'disabled'
+  | 'not_connected'
+  | 'no_key'
 
 export interface ModelItem {
   id: string
@@ -129,17 +149,15 @@ export function getProviderStats(
   })
 
   const total = list.length
-  const isConnError = (c: ProviderConnection) =>
-    c.testStatus === 'error' || c.testStatus === 'failed' || (c.testStatus !== 'active' && c.testStatus !== 'passed' && !!c.lastError)
-  const isConnConnected = (c: ProviderConnection) =>
-    c.isActive === 1 && (c.testStatus === 'active' || c.testStatus === 'passed' || (c.testStatus !== 'error' && c.testStatus !== 'failed' && !c.lastError))
-
-  const connected = list.filter(isConnConnected).length
-  const errorCount = list.filter(isConnError).length
+  // The alive/dead rules live in ./connectionHealth so the health cards on
+  // the landing page count the same way this per-provider rollup does.
+  const connected = list.filter(isConnectionAlive).length
+  const errorCount = list.filter(isConnectionDead).length
+  const noKeyCount = list.filter(isConnectionKeyless).length
   const allDisabled = total > 0 && list.every((c) => c.isActive === 0)
-  const latestError = list.find(isConnError)?.lastError
+  const latestError = list.find(isConnectionDead)?.lastError
 
-  return { total, connected, errorCount, allDisabled, latestError, connections: list }
+  return { total, connected, errorCount, noKeyCount, allDisabled, latestError, connections: list }
 }
 
 
@@ -176,6 +194,7 @@ export function matchesFilter(stats: ProviderStats, statusFilter: string, noAuth
   if (statusFilter === 'all') return true
   if (statusFilter === 'connected') return stats.connected > 0 || (!!noAuth && stats.total === 0)
   if (statusFilter === 'error') return stats.errorCount > 0
+  if (statusFilter === 'no_key') return stats.noKeyCount > 0
   if (statusFilter === 'disabled') return stats.allDisabled
   if (statusFilter === 'not_connected') return stats.total === 0 && !noAuth
   return true

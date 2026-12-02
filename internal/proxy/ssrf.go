@@ -237,10 +237,8 @@ func newProxyAllowlist(hosts ...string) *proxyAllowlist {
 // which is a resolved "ip:port", never a name. A literal address therefore
 // matches exactly, and a proxy URL written without a port exempts its host on
 // any port (the operator named that host as their proxy; the port is implied by
-// the scheme). A proxy named by *hostname* cannot be compared there without a
-// DNS lookup in the dial path, and is not matched — the reported case, and every
-// local proxy, is written as a literal address, while a hostname proxy that
-// resolves to a public IP is never blocked to begin with.
+// the scheme). A proxy named by hostname is resolved to its addresses by
+// proxyAllowlistForHost at construction time, so it matches too; see there.
 func (a *proxyAllowlist) allow(hostPort string) {
 	if a == nil || hostPort == "" {
 		return
@@ -278,13 +276,48 @@ func (a *proxyAllowlist) allows(address, host string) bool {
 	return ok
 }
 
+// proxyAllowlistForHost remembers a proxy endpoint (host or host:port) and
+// every address its hostname resolves to. The cached dialer rewrites a
+// hostname to its resolved IP before ControlContext sees the dial, so a
+// hostname entry alone never matches a proxy that resolves to a private
+// address — the exact case of a sandbox egress proxy (hatch-egress-proxy
+// resolves to CGNAT space), whose every upstream call then died with
+// ErrSSRFBlocked before it could CONNECT. The lookup runs once, at transport
+// construction, never in the dial path; a failed lookup degrades to the
+// hostname entry alone, i.e. today's behaviour.
+func proxyAllowlistForHost(hostPort string) *proxyAllowlist {
+	allow := newProxyAllowlist(hostPort)
+	host, port, err := net.SplitHostPort(hostPort)
+	if err != nil {
+		// No port: the entry is a bare host.
+		host, port = hostPort, ""
+	}
+	if net.ParseIP(host) != nil {
+		return allow
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	addrs, err := net.DefaultResolver.LookupHost(ctx, host)
+	if err != nil {
+		return allow
+	}
+	for _, ip := range addrs {
+		if port != "" {
+			allow.allow(net.JoinHostPort(ip, port))
+		}
+		allow.allow(ip)
+	}
+	return allow
+}
+
 // proxyFromEnvironment is http.ProxyFromEnvironment, indirect so a test can
 // supply a proxy without mutating the process environment: the stdlib caches
 // the environment on first use for the life of the process, which would make an
 // env-driven test depend on whether an earlier call had already frozen it.
-// The transports themselves keep using the stdlib function directly — see
-// proxyFuncIsAssigned, which tells an assigned proxy from an ambient one by that
-// function's identity.
+// The transports install this resolver (see NewSafeTransportForProxy), so in
+// production it is the stdlib function itself — which is also what
+// proxyFuncIsAssigned compares against to tell an ambient proxy from an
+// assigned one.
 var proxyFromEnvironment = http.ProxyFromEnvironment
 
 // ambientProxyURL reports the proxy the environment installs for outbound
@@ -303,7 +336,7 @@ func ambientProxyURL() *url.URL {
 // ambientProxyAllowlist permits the environment's own proxy endpoint.
 func ambientProxyAllowlist() *proxyAllowlist {
 	if u := ambientProxyURL(); u != nil {
-		return newProxyAllowlist(u.Host)
+		return proxyAllowlistForHost(u.Host)
 	}
 	return nil
 }
@@ -357,9 +390,19 @@ func newSafeDialerForProxy(allow *proxyAllowlist) *net.Dialer {
 }
 
 // NewSafeTransport returns an *http.Transport configured with production pool
-// defaults and an active SSRF-filtering DialContext. t.Proxy is left nil so the
-// stdlib applies http.ProxyFromEnvironment, and the dialer permits whatever
-// endpoint that environment names.
+// defaults and an active SSRF-filtering DialContext. t.Proxy is the
+// environment resolver, so the stdlib honours HTTP_PROXY/HTTPS_PROXY, and the
+// dialer permits whatever endpoint that environment names.
+//
+// A nil Proxy would NOT do that: in Go a nil Proxy means "no proxy at all"
+// (only http.DefaultTransport sets ProxyFromEnvironment explicitly), so the
+// earlier nil here silently bypassed the operator's egress proxy and every
+// upstream call dialled direct — fatal wherever direct egress is filtered
+// ("tls: first record does not look like a TLS handshake"). The field holds
+// the package resolver rather than the stdlib func so tests can stub it; in
+// production it is http.ProxyFromEnvironment, which is also what
+// proxiesViaAssignment compares against to tell an ambient proxy from an
+// assigned one.
 func NewSafeTransport() *http.Transport {
 	return NewSafeTransportForProxy("")
 }
@@ -374,10 +417,14 @@ func NewSafeTransportForProxy(proxyURL string) *http.Transport {
 	if proxyURL != "" {
 		if u, err := url.Parse(proxyURL); err == nil && u.Host != "" {
 			t.Proxy = http.ProxyURL(u)
-			t.DialContext = newSafeDialerForProxyWithCache(newProxyAllowlist(u.Host), sharedAddrCache).DialContext
+			t.DialContext = newSafeDialerForProxyWithCache(proxyAllowlistForHost(u.Host), sharedAddrCache).DialContext
 			return t
 		}
 	}
+	// No assigned proxy: honour the environment's own egress proxy. This must
+	// be an explicit assignment — see NewSafeTransport above for why nil
+	// does not mean "use the environment".
+	t.Proxy = proxyFromEnvironment
 	t.DialContext = newSafeDialerForProxyWithCache(ambientProxyAllowlist(), sharedAddrCache).DialContext
 	return t
 }

@@ -7,6 +7,7 @@
   import ProvidersOverviewGrid from './ProvidersOverviewGrid.svelte'
   import ProviderDetailView from './ProviderDetailView.svelte'
   import AddCompatibleNodeModal from './AddCompatibleNodeModal.svelte'
+  import type { ProviderStatusFilter } from './types'
 
   interface Props {
     connections?: ProviderConnection[]
@@ -17,6 +18,11 @@
     onBackToOverview?: () => void
     /** Opens the provider-import surface. */
     onImport?: () => void
+    /**
+     * Status filter, lifted to the app shell so the health cards on the
+     * landing page can open this tab pre-filtered. Defaults to 'all'.
+     */
+    statusFilter?: ProviderStatusFilter
   }
 
   let {
@@ -25,6 +31,7 @@
     onRefresh,
     onImport = () => {},
     selectedProviderId = $bindable(null),
+    statusFilter = $bindable<ProviderStatusFilter>('all'),
     onSelectProvider,
     onBackToOverview
   }: Props = $props()
@@ -101,6 +108,7 @@
   <ProvidersOverviewGrid
     {connections}
     {providerNodes}
+    bind:statusFilter
     onSelectProvider={(id) => {
       selectedProviderId = id
       onSelectProvider?.(id)

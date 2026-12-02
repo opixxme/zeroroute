@@ -670,3 +670,155 @@ func TestHandleImages_CloudflareFluxSchnellComboStripsDimensions(t *testing.T) {
 		t.Errorf("expected prompt preserved, got %q", prompt)
 	}
 }
+
+func TestHandleImages_CloudflareNoAPIKeyForwardsUnauthenticated(t *testing.T) {
+	// Upstream parity: 9Router's image lane never gates on a missing API key —
+	// its cloudflare-ai buildHeaders sets Authorization only when a key exists
+	// and forwards anyway, so Cloudflare answers with its own 401 (code
+	// 10000). A keyless Cloudflare connection (accountId only, as restored
+	// from the 28 Nov 2026 backup) must reach the upstream instead of failing
+	// fast locally with "no API key found", and must not leak the client's
+	// gateway API key as an upstream Authorization header.
+	var mu sync.Mutex
+	var gotAuth string
+	var gotPath string
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		gotAuth = r.Header.Get("Authorization")
+		gotPath = r.URL.Path
+		mu.Unlock()
+
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"result":null,"success":false,"errors":[{"code":10000,"message":"Authentication error"}],"messages":[]}`))
+	}))
+	defer upstream.Close()
+
+	database, cleanup := setupMultimodalTestDB(t)
+	defer cleanup()
+
+	data, _ := json.Marshal(map[string]any{
+		"baseUrl":              upstream.URL,
+		"providerSpecificData": map[string]any{"accountId": "test-account"},
+	})
+	if _, err := database.Exec(`INSERT INTO providerConnections (id, provider, authType, name, priority, isActive, data, createdAt, updatedAt) VALUES
+		('conn-cf-nokey', 'cloudflare-ai', 'apikey', 'Cloudflare AI No Key', 1, 1, ?, '2026-07-18T00:00:00Z', '2026-07-18T00:00:00Z')`, string(data)); err != nil {
+		t.Fatalf("seed cloudflare connection: %v", err)
+	}
+
+	repo := db.NewRepo(database)
+	handler := newTestMediaHandler(repo)
+
+	body := `{"model":"cf/@cf/black-forest-labs/flux-1-schnell","prompt":"a red fox"}`
+	req := httptest.NewRequest("POST", "/v1/images/generations", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer sk-gateway-test-key")
+	rec := httptest.NewRecorder()
+
+	handler.HandleImages(rec, req)
+
+	mu.Lock()
+	defer mu.Unlock()
+	if gotPath == "" {
+		t.Fatalf("request never reached the upstream (local fail-fast?) — got status %d: %s", rec.Code, rec.Body.String())
+	}
+	if gotAuth != "" {
+		t.Errorf("expected no upstream Authorization header without a key, got %q", gotAuth)
+	}
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected upstream 401 to pass through, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "10000") {
+		t.Errorf("expected Cloudflare's upstream error body to pass through, got %s", rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "no API key found") {
+		t.Errorf("local fail-fast error leaked into the response: %s", rec.Body.String())
+	}
+}
+
+func TestCloudflareImageURL(t *testing.T) {
+	tests := []struct {
+		name    string
+		baseURL string
+		model   string
+		want    string
+	}{
+		{
+			name:    "chat completions base",
+			baseURL: "https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1/chat/completions",
+			model:   "@cf/black-forest-labs/flux-1-schnell",
+			want:    "https://api.cloudflare.com/client/v4/accounts/abc123/ai/run/@cf/black-forest-labs/flux-1-schnell",
+		},
+		{
+			name:    "already trimmed base",
+			baseURL: "https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1",
+			model:   "@cf/leonardo/lucid-origin",
+			want:    "https://api.cloudflare.com/client/v4/accounts/abc123/ai/run/@cf/leonardo/lucid-origin",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := cloudflareImageURL(tt.baseURL, tt.model); got != tt.want {
+				t.Errorf("cloudflareImageURL() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestHandleImages_DropsClientUserAgent(t *testing.T) {
+	// The media lane copies the client's headers upstream, but the client's
+	// User-Agent is the caller's, not the gateway's: Cloudflare's edge in
+	// front of the operator's relay workers answers 403 (error 1010, bad
+	// browser) for script UAs such as Python-urllib, so the request never
+	// reaches the provider. Upstream sends its own fetch UA instead.
+	var mu sync.Mutex
+	var gotUA string
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		gotUA = r.Header.Get("User-Agent")
+		mu.Unlock()
+
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"created":1,"data":[{"b64_json":"aGVsbG8="}]}`))
+	}))
+	defer upstream.Close()
+
+	database, cleanup := setupMultimodalTestDB(t)
+	defer cleanup()
+
+	data, _ := json.Marshal(map[string]any{
+		"baseUrl":              upstream.URL,
+		"providerSpecificData": map[string]any{"accountId": "test-account"},
+	})
+	if _, err := database.Exec(`INSERT INTO providerConnections (id, provider, authType, name, priority, isActive, data, createdAt, updatedAt) VALUES
+		('conn-cf-ua', 'cloudflare-ai', 'apikey', 'Cloudflare AI UA', 1, 1, ?, '2026-07-18T00:00:00Z', '2026-07-18T00:00:00Z')`, string(data)); err != nil {
+		t.Fatalf("seed cloudflare connection: %v", err)
+	}
+
+	repo := db.NewRepo(database)
+	handler := newTestMediaHandler(repo)
+
+	body := `{"model":"cf/@cf/black-forest-labs/flux-1-schnell","prompt":"a red fox"}`
+	req := httptest.NewRequest("POST", "/v1/images/generations", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer sk-gateway-test-key")
+	req.Header.Set("User-Agent", "Python-urllib/3.12")
+	rec := httptest.NewRecorder()
+
+	handler.HandleImages(rec, req)
+
+	mu.Lock()
+	defer mu.Unlock()
+	if gotUA == "" {
+		t.Fatalf("request never reached the upstream — got status %d: %s", rec.Code, rec.Body.String())
+	}
+	if gotUA == "Python-urllib/3.12" {
+		t.Errorf("client User-Agent was forwarded upstream; Cloudflare blocks it with 403 error 1010")
+	}
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected upstream 200 to pass through, got %d: %s", rec.Code, rec.Body.String())
+	}
+}

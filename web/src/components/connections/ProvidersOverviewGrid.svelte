@@ -8,7 +8,7 @@
   import Button from '../../lib/ui/Button.svelte'
   import { PROVIDER_CATALOG, isChatProvider } from '../../lib/providers'
   import ProviderCard from './ProviderCard.svelte'
-  import { getProviderStats, matchesFilter, matchesSearch, providerAuthTypes } from './types'
+  import { getProviderStats, matchesFilter, matchesSearch, providerAuthTypes, type ProviderStatusFilter } from './types'
 
   interface Props {
     connections: ProviderConnection[]
@@ -19,6 +19,11 @@
     onAddCustom: () => void
     /** Opens the import surface. Optional so existing callers keep working. */
     onImport?: () => void
+    /**
+     * Status filter, lifted to the app shell so the health cards on the
+     * landing page can open this tab pre-filtered. Defaults to 'all'.
+     */
+    statusFilter?: ProviderStatusFilter
   }
 
   let {
@@ -28,13 +33,32 @@
     onToggleAll,
     onAddCustom,
     onImport,
+    statusFilter = $bindable<ProviderStatusFilter>('all'),
   }: Props = $props()
 
   let searchQuery = $state('')
-  let statusFilter = $state<'all' | 'connected' | 'error' | 'disabled' | 'not_connected'>('all')
   let showAllApikey = $state(false)
 
   const APIKEY_INITIAL_VISIBLE = 20
+
+  // Single-select status chips (same pill style as ModelFilterChips): the
+  // dropdown this replaced hid the options behind a click, and the new
+  // "No API key" filter deserves to be seen, not discovered. Alive/Dead
+  // are the operator-facing names for the connected/error rollups.
+  const STATUS_CHIPS: { value: ProviderStatusFilter; label: string; title: string }[] = [
+    { value: 'all', label: 'All', title: 'Show all providers' },
+    { value: 'connected', label: 'Alive', title: 'Providers with at least one alive connection' },
+    { value: 'error', label: 'Dead', title: 'Providers with at least one failed connection' },
+    { value: 'no_key', label: 'No API Key', title: 'Providers with an API-key connection that has no key on file' },
+    { value: 'disabled', label: 'Disabled', title: 'Providers switched off' },
+    { value: 'not_connected', label: 'Not Connected', title: 'Providers with no connections yet' },
+  ]
+
+  function statusChipClass(on: boolean): string {
+    return on
+      ? 'inline-flex items-center gap-1 rounded-full border border-brand-500/40 bg-brand-500/10 px-2 py-0.5 text-[11px] font-medium text-brand-500 cursor-pointer transition-colors hover:bg-brand-500/20'
+      : 'inline-flex items-center gap-1 rounded-full border border-border bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-text-muted cursor-pointer transition-colors hover:text-text-main hover:border-text-muted/40'
+  }
 
   // 1. Custom Providers
   let customNodes = $derived(
@@ -85,7 +109,7 @@
 
 <div class="flex flex-col gap-8 animate-fade-in">
   <!-- Search / Filter Bar -->
-  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+  <div class="flex flex-col gap-2">
     <div class="relative flex-1 max-w-md">
       <Search class="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
       <input
@@ -95,17 +119,15 @@
         class="w-full pl-9 pr-4 py-1.5 text-xs rounded-xl bg-surface border border-border text-text-main placeholder:text-text-muted focus:outline-none focus:border-brand-500 transition-colors"
       />
     </div>
-
-    <select
-      bind:value={statusFilter}
-      class="h-8 rounded-lg border border-border bg-surface px-2 text-xs text-text-main outline-none transition-colors hover:border-brand-500/40 cursor-pointer"
-    >
-      <option value="all">{t('All')}</option>
-      <option value="connected">{t('Connected')}</option>
-      <option value="error">{t('Error')}</option>
-      <option value="disabled">{t('Disabled')}</option>
-      <option value="not_connected">{t('Not Connected')}</option>
-    </select>
+    <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Filter by status')}>
+      <span class="w-14 shrink-0 text-[10px] font-semibold uppercase tracking-wide text-text-muted/70">{t('Status')}</span>
+      {#each STATUS_CHIPS as chip (chip.value)}
+        <button type="button" class={statusChipClass(statusFilter === chip.value)} onclick={() => (statusFilter = chip.value)} title={t(chip.title)}>
+          {#if statusFilter === chip.value}<span class="material-symbols-outlined text-[12px] leading-none">check</span>{/if}
+          {t(chip.label)}
+        </button>
+      {/each}
+    </div>
   </div>
 
   <!-- 1. Custom Providers -->

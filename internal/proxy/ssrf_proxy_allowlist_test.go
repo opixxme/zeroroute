@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -233,6 +234,92 @@ func TestSafeTransportForProxyWiresTheExemptionIntoTheDialContext(t *testing.T) 
 	})
 }
 
+// TestAmbientProxyIsUsed is the end-to-end form of the nil-Proxy bug: a
+// transport built the way the chat path builds one must send the request
+// through the proxy the environment names. A nil Proxy means "no proxy" in
+// Go, so before the fix this request dialled upstream.invalid directly and
+// died in DNS instead of reaching the proxy.
+func TestAmbientProxyIsUsed(t *testing.T) {
+	var seenPath string
+	fakeProxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenPath = r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer fakeProxy.Close()
+
+	withProxyResolver(t, fakeProxy.URL)
+	tr := NewSafeTransport()
+	client := &http.Client{Transport: tr, Timeout: 10 * time.Second}
+
+	resp, err := client.Get("http://upstream.invalid/v1/models")
+	if err != nil {
+		t.Fatalf("request through the ambient proxy = %v, want it to reach the proxy", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("status = %d, want 200 from the fake proxy", resp.StatusCode)
+	}
+	if seenPath != "/v1/models" {
+		t.Errorf("proxy saw path %q, want /v1/models", seenPath)
+	}
+}
+
+// TestAmbientProxyHostnameResolvingToPrivateIPIsUsed: the ambient proxy is
+// usually named by hostname, and a sandbox egress proxy resolves to private
+// (CGNAT) space. The cached dialer rewrites the hostname to its resolved IP
+// before ControlContext sees the dial, so a hostname-only allowlist entry
+// never matched and every upstream call died with ErrSSRFBlocked before it
+// could CONNECT. The allowlist must remember the resolved addresses too.
+func TestAmbientProxyHostnameResolvingToPrivateIPIsUsed(t *testing.T) {
+	var seenPath string
+	fakeProxy := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenPath = r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	// Dual-stack listener: localhost may resolve to 127.0.0.1 or ::1 first,
+	// and the test must not depend on which answer the resolver prefers.
+	ln, err := net.Listen("tcp", "[::]:0")
+	if err != nil {
+		t.Fatalf("listen dual-stack: %v", err)
+	}
+	fakeProxy.Listener = ln
+	fakeProxy.Start()
+	defer fakeProxy.Close()
+
+	_, port, err := net.SplitHostPort(fakeProxy.Listener.Addr().String())
+	if err != nil {
+		t.Fatalf("fake proxy addr %q: %v", fakeProxy.Listener.Addr(), err)
+	}
+	withProxyResolver(t, "http://localhost:"+port)
+	tr := NewSafeTransport()
+	client := &http.Client{Transport: tr, Timeout: 10 * time.Second}
+
+	resp, err := client.Get("http://upstream.invalid/v1/models")
+	if err != nil {
+		t.Fatalf("request through a hostname ambient proxy = %v, want it to reach the proxy", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("status = %d, want 200 from the fake proxy", resp.StatusCode)
+	}
+	if seenPath != "/v1/models" {
+		t.Errorf("proxy saw path %q, want /v1/models", seenPath)
+	}
+}
+
+// TestFallbackDirectTransportStaysDirect pins the FallbackTransport escape
+// leg: NewSafeTransport honours the ambient proxy, so it cannot serve as the
+// leg that routes around a refused one.
+func TestFallbackDirectTransportStaysDirect(t *testing.T) {
+	if defaultDirectTransport.Proxy != nil {
+		t.Error("the FallbackTransport direct leg must keep Proxy nil so a refused ambient proxy can still be routed around")
+	}
+}
+
 // TestProxyIdentityIsUnchanged pins the invariant the fix had to preserve:
 // proxyFuncIsAssigned tells an operator-assigned proxy from an ambient one by
 // comparing func identity against http.ProxyFromEnvironment. Wrapping t.Proxy to
@@ -241,10 +328,12 @@ func TestSafeTransportForProxyWiresTheExemptionIntoTheDialContext(t *testing.T) 
 // replay the ambient case exists to allow.
 func TestProxyIdentityIsUnchanged(t *testing.T) {
 	t.Run("an ambient transport still reads as ambient", func(t *testing.T) {
-		withProxyResolver(t, "http://127.0.0.1:8888")
 		tr := NewSafeTransport()
-		if tr.Proxy != nil {
-			t.Fatal("NewSafeTransport set a Proxy func; it must leave the field nil so the stdlib applies the environment and identity stays intact")
+		if tr.Proxy == nil {
+			t.Fatal("NewSafeTransport left Proxy nil; a nil Proxy means no proxy at all in Go, so the environment proxy was silently bypassed")
+		}
+		if reflect.ValueOf(tr.Proxy).Pointer() != reflect.ValueOf(http.ProxyFromEnvironment).Pointer() {
+			t.Error("NewSafeTransport must install the environment resolver so proxiesViaAssignment still reads it as ambient")
 		}
 		if proxiesViaAssignment(&http.Client{Transport: tr}) {
 			t.Error("a transport that inherits its proxy from the environment reads as assigned")
@@ -268,8 +357,11 @@ func TestProxyIdentityIsUnchanged(t *testing.T) {
 
 	t.Run("an unparseable proxy URL falls back to the ambient path", func(t *testing.T) {
 		tr := NewSafeTransportForProxy("://not a url")
-		if tr.Proxy != nil {
-			t.Error("an unparseable proxy URL must not install a Proxy func")
+		if reflect.ValueOf(tr.Proxy).Pointer() != reflect.ValueOf(http.ProxyFromEnvironment).Pointer() {
+			t.Error("an unparseable proxy URL must fall back to the environment proxy, not install a Proxy func of its own")
+		}
+		if proxiesViaAssignment(&http.Client{Transport: tr}) {
+			t.Error("a transport that fell back to the environment proxy reads as assigned")
 		}
 	})
 }

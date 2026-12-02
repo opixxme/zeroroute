@@ -7,7 +7,6 @@ import (
 	"context"
 	"database/sql"
 	json "encoding/json/v2"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -156,24 +155,33 @@ func TestTryForwardWithConnection_Success(t *testing.T) {
 }
 
 func TestTryForwardWithConnection_NoAPIKey(t *testing.T) {
+	// Upstream parity: a keyless connection is forwarded unauthenticated
+	// and the upstream answers, instead of failing fast with a synthetic
+	// local 401. The Authorization header must be omitted entirely —
+	// upstream buildHeaders only sets it when a key exists.
+	srv := openaiOKServer()
+	defer srv.Close()
+
 	h, cleanup := setupHandlerForForward(t)
 	defer cleanup()
 
 	rec := httptest.NewRecorder()
 	err := h.tryForwardWithConnection(forwardRequestParams{
 		Ctx: context.Background(), W: rec, Provider: "deepseek", Model: "deepseek-chat",
-		ConnectionID: "conn-x", ConnData: &ConnectionData{}, Body: []byte(`{}`),
+		ConnectionID: "conn-x", ConnData: &ConnectionData{BaseURL: srv.URL}, Body: []byte(`{"model":"deepseek-chat","messages":[{"role":"user","content":"hi"}]}`),
 		IsStream: false, TranslateResponse: false, Endpoint: "/v1/chat/completions",
 	})
-	if err == nil {
-		t.Fatal("expected error when API key missing")
+	if err != nil {
+		t.Fatalf("keyless connection must be forwarded, got error: %v", err)
 	}
-	var ue *upstreamError
-	if !errors.As(err, &ue) {
-		t.Fatalf("expected *upstreamError, got %T", err)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected upstream 200 to pass through, got %d: %s", rec.Code, rec.Body.String())
 	}
-	if ue.StatusCode != http.StatusUnauthorized {
-		t.Errorf("expected 401, got %d", ue.StatusCode)
+	if !strings.Contains(rec.Body.String(), `"auth":""`) {
+		t.Errorf("expected no upstream Authorization header without a key, got %s", rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "no API key found") {
+		t.Errorf("local fail-fast error leaked into the response: %s", rec.Body.String())
 	}
 }
 

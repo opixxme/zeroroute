@@ -15,7 +15,14 @@ import (
 // ForwardOpenAI sends an OpenAI-format request to the provider endpoint.
 func ForwardOpenAI(ctx context.Context, client *http.Client, cfg *providers.ProviderConfig, apiKey string, body []byte, isStream bool) (*http.Response, error) {
 	headers := map[string]string{}
-	if !cfg.NoAuth && (!cfg.AuthOptional || apiKey != "" && apiKey != "public" && apiKey != "anonymous") {
+	// Upstream parity: every executor buildHeaders sets Authorization
+	// only when a key exists (open-sse media adapters and the chat
+	// executor alike). Sending `Bearer ` with an empty token is a
+	// malformed credential no upstream wants, and it differs from the
+	// header-omitted request 9Router sends for a keyless connection.
+	// Callers that always have a key are unaffected: this only changes
+	// the keyless-forward path.
+	if apiKey != "" && !cfg.NoAuth && (!cfg.AuthOptional || apiKey != "public" && apiKey != "anonymous") {
 		switch cfg.AuthScheme {
 		case "bearer":
 			headers[cfg.AuthHeader] = "Bearer " + apiKey

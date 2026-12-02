@@ -1,5 +1,5 @@
 {
-  "latestVersion": "0.0.0",
-  "releaseNotes": "No ZRouterX release has been published. Build from source until the release workflow publishes fork binaries and their SHA-256 checksums.",
-  "releaseUrl": "https://github.com/zaiyin/zrouterx/releases"
+  "latestVersion": "1.5.70",
+  "releaseNotes": "ZRouterX 1.5.70: gemini tts, credential restore, probe/breaker fixes.",
+  "releaseUrl": "https://github.com/zaiyin/zrouterx/releases/tag/v1.5.70"
 }

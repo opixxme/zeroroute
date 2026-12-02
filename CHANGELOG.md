@@ -14,6 +14,12 @@ Release history up to the fork point is archived in the upstream repo's
   the pending-fragment splice now lands under this Unreleased heading instead
   of above the file title.
 
+## [v1.5.73] - 2026-12-02
+
+### Fixed
+- **"Apply Proxy Rotate" no longer starves behind the usage drain on keyed providers** — opening a detail page fired one `GET /api/usage/{id}` per connection at once; with 950 keyed Gonka connections those queued at the server's quota gate (~3/s, ~5 minutes) and occupied all ~6 of the browser's per-origin connections, so the rotate PUTs were never sent and the modal read as stuck at 0/950 (reproduced: 179.7s at 0, zero PUTs in the server log). Usage is now fetched through a bounded pool of 3 workers, leaving half the browser's connections free for user actions — rotate starts within seconds while usage still drains in the background.
+- **Rotate PUTs now time out instead of hanging a worker forever** — `updateConnection` had no client-side timeout, so six hung PUTs could hold the whole Apply Proxy sweep at 0 with no progress at all. Bulk applies now use the same 20s cap as the probe sweeps, and Cancel aborts the in-flight PUTs immediately instead of waiting the timeout out.
+
 ## [v1.5.72] - 2026-12-02
 
 ### Fixed

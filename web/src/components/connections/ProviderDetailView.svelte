@@ -56,7 +56,7 @@
     type SuggestedModel
   } from './types'
   import { proxyBadgeInfo } from './proxyBadge'
-  import { isAbortError, runBoundedSweep, SWEEP_TIMEOUT_MS } from './boundedSweep'
+  import { isAbortError, runBoundedSweep, SWEEP_TIMEOUT_MS, USAGE_WORKERS } from './boundedSweep'
   import {
     formatCheckAllSummary,
     finalizeSweepStatuses,
@@ -190,6 +190,9 @@
   let savedFreeProxy = $state(false)
   // Quota & Cooldown tracking state
   let connectionQuotas = $state<Record<string, ConnectionUsageResponse>>({})
+  // Generation counter for the usage drain below: a new loadData pass bumps
+  // it, and the superseded sweep stops taking new connections.
+  let usagePassId = 0
   let currentTime = $state(Date.now())
 
   onMount(() => {
@@ -708,6 +711,9 @@
   // Bulk-apply progress + abort flag for the Apply Proxy modal.
   let applyProxyDone = $state(0)
   let applyProxyAbort = $state(false)
+  // Non-null while a bulk apply is running; Cancel aborts the in-flight
+  // PUTs through it instead of waiting out their timeout.
+  let applyProxyAbortController: AbortController | null = null
   let proxyPoolSearch = $state('')
 
   let filteredProxyPools = $derived.by(() => {
@@ -966,14 +972,37 @@
         freeProxyPoolId = strategy.proxyPoolId || 'none'
         freeRotateStrategy = (strategy.rotateStrategy as 'none' | 'round-robin' | 'random') || 'none'
       }
-      // Fetch quota info for each connection
-      for (const c of providerConnections) {
-        api.getConnectionUsage(c.id).then((usage) => {
-          if (usage && !usage.error) {
-            connectionQuotas[c.id] = usage
+      // Fetch quota info for each connection through a bounded pool, not
+      // one fetch per connection at once. The old loop fired all N
+      // GET /api/usage requests simultaneously: with 950 keyed connections
+      // those queue at the server's quota gate (~3/s, ~5 minutes) and
+      // occupy all ~6 of the browser's per-origin connections, so a user
+      // action started while usage is still draining — Apply Proxy's PUTs
+      // — never gets a connection and reads as stuck at 0/950 (reproduced
+      // 2026-12-02: 179.7s at 0, zero PUTs in the server log). Three
+      // workers leave half the pool free for user actions; the rows fill
+      // in progressively either way. A superseded pass (provider changed
+      // under it) stops taking new connections via the generation guard.
+      const usagePass = ++usagePassId
+      runBoundedSweep(
+        providerConnections,
+        async (c) => {
+          try {
+            const usage = await api.getConnectionUsage(c.id)
+            if (usage && !usage.error) {
+              connectionQuotas[c.id] = usage
+            }
+            return true
+          } catch {
+            return false
           }
-        }).catch(() => {})
-      }
+        },
+        {
+          workers: USAGE_WORKERS,
+          delayMs: 0,
+          shouldStop: () => usagePass !== usagePassId,
+        },
+      ).catch(() => {})
       if (isFreebuff) {
         loadFreebuffSession()
       }
@@ -1439,14 +1468,27 @@
     isApplyingProxy = true
     applyProxyAbort = false
     applyProxyDone = 0
+    applyProxyAbortController = new AbortController()
+    const signal = applyProxyAbortController.signal
     try {
       const result = await runBoundedSweep(
         assignments,
         async (assignment) => {
           try {
-            await api.updateConnection(assignment.id, proxyAssignmentPayload(assignment.poolId))
+            // 20s cap, same as the probe sweeps: a PUT that truly hangs
+            // settles as a failure instead of holding a worker forever —
+            // without it, six hung PUTs read as a modal stuck at 0.
+            await api.updateConnection(
+              assignment.id,
+              proxyAssignmentPayload(assignment.poolId),
+              SWEEP_TIMEOUT_MS,
+              signal,
+            )
             return true
-          } catch {
+          } catch (err) {
+            // A PUT aborted by Cancel carries no verdict: it is not a
+            // failed update, and it must not advance the counter.
+            if (isAbortError(err) && applyProxyAbort) throw err
             return false
           }
         },
@@ -1473,12 +1515,16 @@
     } finally {
       isApplyingProxy = false
       applyProxyAbort = false
+      applyProxyAbortController = null
     }
   }
 
   function cancelApplyProxy() {
     if (isApplyingProxy) {
       applyProxyAbort = true
+      // Abort the in-flight PUTs now: without this, Cancel would wait out
+      // the 20s timeout on every busy worker first.
+      applyProxyAbortController?.abort()
       return
     }
     showApplyProxyModal = false

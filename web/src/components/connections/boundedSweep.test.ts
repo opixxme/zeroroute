@@ -5,6 +5,7 @@ import {
   SWEEP_DELAY_MS,
   SWEEP_TIMEOUT_MS,
   SWEEP_WORKERS,
+  USAGE_WORKERS,
   runBoundedSweep,
 } from './boundedSweep'
 
@@ -137,5 +138,13 @@ describe('runBoundedSweep', () => {
     expect(SWEEP_WORKERS).toBe(6)
     expect(SWEEP_DELAY_MS).toBeLessThanOrEqual(500)
     expect(SWEEP_TIMEOUT_MS).toBe(20000)
+  })
+
+  test('usage fetches stay below the browser connection ceiling', () => {
+    // The detail page's usage drain must leave connections free for user
+    // actions (a rotate's PUTs, a probe): at 6 it would occupy the whole
+    // per-origin pool exactly like the unfettered loop it replaces.
+    expect(USAGE_WORKERS).toBe(3)
+    expect(USAGE_WORKERS).toBeLessThan(SWEEP_WORKERS)
   })
 })

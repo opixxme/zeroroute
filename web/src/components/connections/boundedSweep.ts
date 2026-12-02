@@ -34,6 +34,17 @@ export const SWEEP_WORKERS = 6
 export const SWEEP_DELAY_MS = 200
 export const SWEEP_TIMEOUT_MS = 20000
 
+/**
+ * Usage fetches on the provider detail page run at half the browser's
+ * per-origin connection ceiling (Chrome/Firefox allow ~6 concurrent fetches
+ * to one host): three usage fetches in flight still leave three connections
+ * for whatever the operator does next — a rotate's PUTs, a probe — so a
+ * 950-row usage drain can no longer starve user actions behind it. The
+ * drain itself only gets slower (rows fill in progressively either way);
+ * the actions stop waiting on it.
+ */
+export const USAGE_WORKERS = 3
+
 export interface SweepProgress {
   completed: number
   passed: number

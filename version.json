@@ -1,5 +1,5 @@
 {
-  "latestVersion": "1.5.72",
-  "releaseNotes": "ZRouterX 1.5.72: parallel Test All sweeps, usage fast path, maintainer text fix.",
-  "releaseUrl": "https://github.com/zaiyin/zrouterx/releases/tag/v1.5.72"
+  "latestVersion": "1.5.73",
+  "releaseNotes": "ZRouterX 1.5.73: bounded usage drain, rotate PUT timeout.",
+  "releaseUrl": "https://github.com/zaiyin/zrouterx/releases/tag/v1.5.73"
 }

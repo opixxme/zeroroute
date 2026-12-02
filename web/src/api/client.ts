@@ -1708,15 +1708,39 @@ export const api = {
           assignedModel?: string | null
           providerSpecificData?: { assignedModel?: string | null; [key: string]: unknown }
           [key: string]: unknown
-        }
+        },
+    // Same hand-combined timeout + signal as testConnection: a bulk apply
+    // (Apply Proxy) runs a PUT per connection through a worker pool, and a
+    // PUT that truly hangs must settle as a failure instead of holding a
+    // worker forever. Callers that do not pass either keep the old
+    // no-timeout behaviour. `signal` lets the apply's Cancel abort the
+    // in-flight PUTs the moment the operator presses Stop.
+    timeoutMs?: number,
+    signal?: AbortSignal,
   ) => {
     const body: Record<string, unknown> = { ...payload }
     if ('isActive' in body && typeof body.isActive === 'number') {
       body.isActive = body.isActive === 1
     }
-    return request<{ success: boolean }>(`/api/connections/${encodeURIComponent(id)}`, {
-      method: 'PUT',
-      body: JSON.stringify(body),
+    if (!timeoutMs && !signal) {
+      return request<{ success: boolean }>(`/api/connections/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      })
+    }
+    const controller = new AbortController()
+    const onAbort = () => controller.abort(signal?.reason)
+    if (signal) {
+      if (signal.aborted) controller.abort(signal.reason)
+      else signal.addEventListener('abort', onAbort, { once: true })
+    }
+    const timer = timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : undefined
+    return request<{ success: boolean }>(
+      `/api/connections/${encodeURIComponent(id)}`,
+      { method: 'PUT', body: JSON.stringify(body), signal: controller.signal },
+    ).finally(() => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', onAbort)
     })
   },
   // reorderConnection moves a connection one slot up or down inside its

@@ -129,14 +129,15 @@ type SettingsData struct {
 	// in, so "a URL exists" cannot stand in for "the operator turned this on".
 	// Off by default: an unconfigured proxy must not be a slow path on every
 	// request.
-	HeadroomEnabled         bool `json:"headroomEnabled"`
-	HeadroomCodeAware       bool `json:"headroomCodeAware"`
-	HeadroomKompress        bool `json:"headroomKompress"`
-	HeadroomTimeoutMs       int  `json:"headroomTimeoutMs"`
-	SemanticCacheEnabled    bool `json:"semanticCacheEnabled"`
-	SemanticCacheTTL        int  `json:"semanticCacheTTL,omitempty"`
-	SemanticCacheMaxEntries int  `json:"semanticCacheMaxEntries,omitempty"`
-	AutoUpdate              bool `json:"autoUpdate"`
+	HeadroomEnabled              bool     `json:"headroomEnabled"`
+	HeadroomCodeAware            bool     `json:"headroomCodeAware"`
+	HeadroomKompress             bool     `json:"headroomKompress"`
+	HeadroomTimeoutMs            int      `json:"headroomTimeoutMs"`
+	TokenSaverProviderExclusions []string `json:"tokenSaverProviderExclusions,omitempty"`
+	SemanticCacheEnabled         bool     `json:"semanticCacheEnabled"`
+	SemanticCacheTTL             int      `json:"semanticCacheTTL,omitempty"`
+	SemanticCacheMaxEntries      int      `json:"semanticCacheMaxEntries,omitempty"`
+	AutoUpdate                   bool     `json:"autoUpdate"`
 	// UpdateCheckEnabled governs the version CHECK (the dashboard banner and
 	// the background freshness ticker), not the install. Default ON — a fresh
 	// install learns about releases unless the operator opts out. Distinct

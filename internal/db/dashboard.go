@@ -18,6 +18,12 @@ import (
 // sort the row ahead of every other account (priority 0 beats every positive
 // rank) and silently promote it to the top of the rotation.
 func (r *Repo) UpdateProviderConnection(id string, name string, priority *int, isActive bool, data string) error {
+	// Use the same credential sealing path as create and background updates.
+	// Otherwise hydration can overwrite a replacement with the stale sealed key.
+	sealed, err := r.sealOnWrite(id, data)
+	if err != nil {
+		return err
+	}
 	activeInt := 0
 	if isActive {
 		activeInt = 1
@@ -27,9 +33,9 @@ func (r *Repo) UpdateProviderConnection(id string, name string, priority *int, i
 	if name != "" {
 		nameVal = name
 	}
-	_, err := r.db.Exec(
+	_, err = r.db.Exec(
 		`UPDATE providerConnections SET name = ?, priority = ?, isActive = ?, data = ?, updatedAt = ? WHERE id = ?`,
-		nameVal, priority, activeInt, data, now, id,
+		nameVal, priority, activeInt, sealed, now, id,
 	)
 	if err != nil {
 		return fmt.Errorf("update provider connection %s: %w", id, err)

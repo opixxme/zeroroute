@@ -3,6 +3,7 @@
 package shared
 
 import (
+	"strings"
 	"sync"
 
 	"zrouterx/proxy/internal/db"
@@ -39,6 +40,9 @@ type TokenSaverConfig struct {
 	systemPromptSuffix      string
 	injectionGuardEnabled   bool
 	semanticCacheEnabled    bool
+	// Providers excluded from ALL prompt injection / RTK: trial/free
+	// providers reject the inflated body outright.
+	excludedProviders       map[string]bool
 	semanticCacheTTL        int
 	semanticCacheMaxEntries int
 
@@ -421,6 +425,16 @@ func (c *TokenSaverConfig) UpdateFromSettings(s *db.SettingsData) {
 		c.semanticCacheMaxEntries = s.SemanticCacheMaxEntries
 	}
 	c.headroomEnabled = s.HeadroomEnabled
+	if s.TokenSaverProviderExclusions != nil {
+		c.excludedProviders = make(map[string]bool, len(s.TokenSaverProviderExclusions))
+		for _, name := range s.TokenSaverProviderExclusions {
+			if name != "" {
+				c.excludedProviders[name] = true
+			}
+		}
+	} else {
+		c.excludedProviders = nil
+	}
 	if s.HeadroomUrl != "" {
 		c.headroomURL = s.HeadroomUrl
 	}
@@ -442,6 +456,30 @@ func (c *TokenSaverConfig) HeadroomEndpoint() (string, int) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.headroomURL, c.headroomTimeoutMs
+}
+
+// SetProviderExclusions replaces the provider exclusion list (nil clears).
+func (c *TokenSaverConfig) SetProviderExclusions(list []string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(list) == 0 {
+		c.excludedProviders = nil
+		return
+	}
+	m := make(map[string]bool, len(list))
+	for _, name := range list {
+		if name = strings.TrimSpace(name); name != "" {
+			m[name] = true
+		}
+	}
+	c.excludedProviders = m
+}
+
+// ProviderExcluded reports whether a provider is in the exclusion list.
+func (c *TokenSaverConfig) ProviderExcluded(provider string) bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.excludedProviders[provider]
 }
 
 // SetAll sets all flags atomically.

@@ -14,6 +14,67 @@ Release history up to the fork point is archived in the upstream repo's
   the pending-fragment splice now lands under this Unreleased heading instead
   of above the file title.
 
+## [v1.5.70] - 2026-12-01
+
+### Fixed
+- **FreePI device OAuth** — wired the device flow (upstream #61); note: the ZRouterX port currently registers the API-key lane only.
+- **Nous lane resilience and validation** — repair batch (upstream #63).
+- **Free model catalogs synced from source** (upstream #64).
+- **Devin CLI lane withdrawn** — unservable executor registration removed (upstream #66); `devin-desktop` unchanged.
+- **AI Horde OpenCode and OVH contracts aligned** (upstream #62).
+- **CLI clients and provider counts updated in docs** (upstream #65).
+
+## [v1.5.69] - 2026-11-30
+
+### Added
+- **MCP server guide** — `wiki/mcp.md` documenting `internal/mcpserver`: stdio and HTTP POST `/api/mcp` transports, token auth, all 14 tools.
+- **SEO claims and per-page canonical refreshed** (upstream #60).
+
+## [v1.5.68] - 2026-11-30
+
+### Added
+- **FreePI provider** — ported with a single-concurrency executor (upstream #56).
+- **Login hint, Telegram link and uiverse button repairs** (upstream #57).
+- **CLI logo table, contributors and count sync** (upstream #58).
+
+### Fixed
+- **Audit log manual clear endpoint and token UX** (upstream #55).
+
+## [v1.5.67] - 2026-11-30
+
+### Added
+- **54 free providers ported** from FreeLLMAPI, upstream 9Router and OmniRoute (upstream #49).
+- **Free-tier catalog table polish and cross-language guards** (upstream #51, #52).
+- **Connection/runtime optimizations and cache/dedupe improvements** (O-1..O-8, upstream #53, #54).
+- **Nous catalog and validation model refreshed** (upstream #50).
+- **Audit manual clear + scoped token UX** (upstream #55).
+
+## [v1.5.66] - 2026-11-29
+
+### Fixed
+- **TOTP gate enforced on dashboard login** — a correct password alone no longer issues a session when TOTP enrollment is enabled (upstream #42).
+- **Audit log hash chain wired** with the `GET /api/audit/verify` endpoint (upstream #42).
+- **Provider counts generated from the registry** (upstream #42).
+- **Gemini request-body dumps gated behind debug opt-in** (upstream #43).
+- **json_schema guardrail validation activated** (upstream #43).
+- **Duplicate Gemini model ids, shadowed mimocode and naga-ai duplicates removed; dead chat lanes dropped** (upstream #43).
+- **Check All: cooldown models kept out of auto-disable; probe responses named their connection; single-field envelopes unwrapped; compatible probe writes guarded against provider switch; stuck sweep statuses finalized; combo strategy dispatch shared across lanes** (upstream #44).
+- **`connect` requires a model for opencode — empty models block refused** (upstream #46).
+- **E2E/CI flakes removed; usage chart rows seeded on the bucket UTC date** (upstream #45).
+- **`go-chi/chi/v5` bumped to v5.4.0** (upstream #47).
+- **Changelog splice kept the file title; conventional `chore` titles exempted from the fragment check** (upstream #48).
+
+## [v1.5.65] - 2026-11-28
+
+### Added
+- **MartLLM API-key provider** (OpenAI-compatible) (upstream #41).
+- **Usage long-range windows served from raw history through the window cache**; daily chart, burn rate, cache-hit totals, Details count and analytics cached behind watermarks (upstream #40).
+
+### Fixed
+- **The lifetime token-quota TTL cache was reverted** — a short TTL broke the contract that an exhausted key is refused on the very next request; the EXPLAIN QUERY PLAN index test is kept (upstream #40).
+- **Unknown usage periods resolve to the shared 24h window on both resolvers** (upstream #40).
+- **Overview polls slow to 15s/60s on long ranges; breakdown capped at 200 rows with Show more** (upstream #40).
+
 ## [v1.5.64] - 2026-11-28
 
 ### Added

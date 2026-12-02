@@ -57,6 +57,7 @@ var RegistryAliases = map[string]string{
 	"daoxe":                "dx",
 	"elevenlabs":           "el",
 	"fal-ai":               "fal",
+	"freepi":               "fp",
 	"featherless":          "fl",
 	"fish-audio":           "fish",
 	"gemini-cli":           "gc",

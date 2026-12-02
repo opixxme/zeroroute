@@ -44,4 +44,6 @@ type Config struct {
 	SimilarityThreshold float64
 	TTL                 time.Duration
 	MaxEntries          int
+	MaxBytes            int64
+	MaxEntryBytes       int64
 }

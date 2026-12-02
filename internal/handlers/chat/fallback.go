@@ -780,7 +780,7 @@ func (h *ChatHandler) tryForwardWithConnection(f forwardRequestParams) error {
 	// beta query, the OAuth cloaking and the beta-flag merge below.
 	upstreamClaude := isAnthropic || servesClaudeMessages(provider, providerCfg)
 	compressStart := time.Now()
-	pipedBody, origTokens, savedTokens, savedPct := h.applyTokenSavers(ctx, body, claudeNative)
+	pipedBody, origTokens, savedTokens, savedPct := h.applyTokenSavers(ctx, body, claudeNative, provider)
 	compressDurMs := int(time.Since(compressStart).Milliseconds())
 	if compressDurMs <= 0 {
 		compressDurMs = 1
@@ -1549,8 +1549,14 @@ func isClientCanceled(ctx context.Context, err error) bool {
 // /v1/messages): system prompts must go to the top-level "system" field —
 // a role:"system" message is rejected by the Anthropic API.
 // false from compress/inject means nothing changed (or unparseable) — keep original, not a failure.
-func (h *ChatHandler) applyTokenSavers(ctx context.Context, body []byte, claudeNative bool) ([]byte, int, int, int) {
+func (h *ChatHandler) applyTokenSavers(ctx context.Context, body []byte, claudeNative bool, provider string) ([]byte, int, int, int) {
 	if h.TokenSaver == nil {
+		return body, 0, 0, 0
+	}
+	// Provider exclusion: trial/free providers reject prompt-inflated
+	// bodies (Verboo 422 free_tokens_request_too_large), so for them
+	// skip RTK and every injection outright.
+	if h.TokenSaver.ProviderExcluded(provider) {
 		return body, 0, 0, 0
 	}
 	// Prompt-injection guard: tag (never block) flagged user content. Early

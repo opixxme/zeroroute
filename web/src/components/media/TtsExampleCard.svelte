@@ -2,7 +2,8 @@
 <!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { t } from '../../lib/i18n.svelte'
-  import { onMount } from 'svelte'
+  import { onMount, onDestroy } from 'svelte'
+  import { buildTTSBody, buildTTSCurl, getTTSAudioExtension, GEMINI_TTS_LANGUAGES, type TTSAudioExtension } from '../../lib/ttsPlayground'
   import { api, getStoredAPIKey, type APIKey, type ProviderConnection } from '../../api/client'
   import { copyToClipboard } from '../../lib/clipboard'
   import { getModelKind, getModelsByProviderId } from '../../lib/models'
@@ -38,6 +39,16 @@
   let languageHint = $state('')
   let responseFormat = $state<'mp3' | 'json'>('mp3')
   let audioUrl = $state('')
+  let audioExtension = $state<TTSAudioExtension>('mp3')
+  let binaryExtension = $derived(getTTSAudioExtension(providerId))
+  let responseExample = $derived(providerId === 'gemini' ? '// Audio will appear here after running.\n// JSON (Base64) returns WAV audio:\n{\n  "format": "wav",\n  "audio": "UklGR..."\n}' : DEFAULT_TTS_RESPONSE_EXAMPLE)
+  let availableVoices = $derived(config.voicesPerModel && config.voiceKey ? getModelsByProviderId(config.voiceKey).filter((m) => getModelKind(m) === 'tts').map((m) => ({ id: m.id, name: m.name || m.id })) : countryVoices)
+
+  function clearAudio() {
+    if (audioUrl.startsWith('blob:')) URL.revokeObjectURL(audioUrl)
+    audioUrl = ''
+  }
+  onDestroy(clearAudio)
   let jsonResponse = $state<any>(null)
   let running = $state(false)
   let error = $state('')
@@ -74,7 +85,7 @@
       const pub = d?.tunnel?.publicUrl || d?.tunnel?.tunnelUrl || d?.publicUrl
       if (pub) tunnelEndpoint = pub
     }).catch(() => {})
-    selectedVoice = config.defaultVoiceId || ''
+    selectedVoice = config.defaultVoiceId || (config.voicesPerModel && config.voiceKey ? getModelsByProviderId(config.voiceKey)[0]?.id : '') || ''
     voiceId = config.defaultVoiceId || ''
 
     if (config.hasModelSelector) {
@@ -162,20 +173,10 @@
     return ''
   })
 
-  let ttsBody = $derived.by(() => {
-    const b: Record<string, any> = { model: modelFull, input }
-    if (config.hasLanguageHint && languageHint) b.language = languageHint
-    if (config.hasStyleInput && style.trim()) b.style = style.trim()
-    return b
-  })
+  let ttsBody = $derived(buildTTSBody(providerId, modelFull, input, config.hasLanguageHint ? languageHint : '', config.hasStyleInput ? style : ''))
 
   let effectiveEndpoint = $derived(useTunnel && tunnelEndpoint ? tunnelEndpoint : endpoint)
-
-  let curlSnippet = $derived.by(() => {
-    const key = activeApiKey || 'YOUR_KEY'
-    const url = `${effectiveEndpoint}/v1/audio/speech${responseFormat === 'json' ? '?response_format=json' : ''}`
-    return `curl -X POST ${url} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${key}" \\\n  -d '${JSON.stringify(ttsBody)}' \\\n  ${responseFormat === 'json' ? '' : '--output speech.mp3'}`
-  })
+  let curlSnippet = $derived(buildTTSCurl(effectiveEndpoint, 'YOUR_KEY', ttsBody, responseFormat, binaryExtension))
 
   async function handleCopyCurl() {
     await copyToClipboard(curlSnippet)
@@ -185,18 +186,19 @@
 
   async function handleRun() {
     error = ''
-    audioUrl = ''
+    clearAudio()
+    audioExtension = binaryExtension
     jsonResponse = null
     running = true
     const start = performance.now()
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }
       if (activeApiKey) headers['Authorization'] = `Bearer ${activeApiKey}`
-      const url = `${effectiveEndpoint}/v1/audio/speech${responseFormat === 'json' ? '?response_format=json' : ''}`
+      const url = `${effectiveEndpoint}/v1/audio/speech`
       const res = await fetch(url, {
         method: 'POST',
         headers,
-        body: JSON.stringify(ttsBody),
+        body: JSON.stringify(responseFormat === 'json' ? { ...ttsBody, response_format: 'json' } : ttsBody),
       })
       latency = Math.round(performance.now() - start)
       if (!res.ok) {
@@ -212,12 +214,14 @@
         const json = await res.json()
         jsonResponse = json
         if (json.audio) {
+          audioExtension = getTTSAudioExtension(providerId, json.format === 'wav' ? 'audio/wav' : json.format === 'ogg' ? 'audio/ogg' : 'audio/mpeg')
           const b64 = json.audio
           const mime = json.format === 'wav' ? 'audio/wav' : json.format === 'ogg' ? 'audio/ogg' : 'audio/mpeg'
           audioUrl = `data:${mime};base64,${b64}`
         }
       } else {
         const blob = await res.blob()
+        audioExtension = getTTSAudioExtension(providerId, blob.type)
         audioUrl = URL.createObjectURL(blob)
       }
     } catch (e: any) {
@@ -284,6 +288,7 @@
         <span class="w-full text-xs font-medium text-text-muted sm:w-24 sm:shrink-0">{t('Model')}</span>
         <div class="w-full min-w-0 flex-1">
           <select
+            aria-label="Model"
             bind:value={selectedModel}
             class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main"
           >
@@ -321,20 +326,35 @@
       </div>
     {/if}
 
+    {#if config.hasLanguageHint}
+      <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+        <label for="tts-language" class="w-full text-xs font-medium text-text-muted sm:w-24 sm:shrink-0">{t('Language')}</label>
+        <div class="w-full min-w-0 flex-1">
+          <select id="tts-language" bind:value={languageHint} class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main">
+            <option value="">Auto-detect</option>
+            {#each (config.languageOptions || (providerId === 'gemini' ? GEMINI_TTS_LANGUAGES : [])) as language (language)}
+              <option value={language}>{language}</option>
+            {/each}
+          </select>
+        </div>
+      </div>
+    {/if}
+
     <!-- Voice chips -->
-    {#if countryVoices.length > 0}
+    {#if availableVoices.length > 0}
       <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
         <span class="w-full text-xs font-medium text-text-muted sm:w-24 sm:shrink-0">{t('Voice')}</span>
         <div class="w-full min-w-0 flex-1 flex flex-wrap gap-1.5">
-          {#each countryVoices as v (v.id)}
+          {#each availableVoices as v (v.id)}
             <button
               type="button"
+              aria-pressed={activeVoiceId === v.id}
               onclick={() => {
                 selectedVoice = v.id
                 selectedVoiceName = v.name
                 if (config.hasVoiceIdInput) voiceId = v.id
               }}
-              class="text-xs px-2.5 py-1 rounded-lg border transition-colors cursor-pointer {activeVoiceId === v.id ? 'border-primary bg-primary/10 text-primary font-medium' : 'border-border text-text-muted hover:border-primary/40 hover:text-text-main'}"
+              class="text-xs px-2.5 py-1 rounded-full border transition-colors cursor-pointer {activeVoiceId === v.id ? 'border-primary bg-primary/10 text-primary font-medium' : 'border-border text-text-muted hover:border-primary/40 hover:text-text-main'}"
             >
               {v.name}
             </button>
@@ -362,6 +382,7 @@
       <span class="w-full text-xs font-medium text-text-muted sm:w-24 sm:shrink-0">{t('Input')}</span>
       <div class="w-full min-w-0 flex-1 relative">
         <input
+          aria-label="Input"
           bind:value={input}
           class="w-full px-3 py-1.5 pr-7 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
         />
@@ -382,10 +403,11 @@
       <span class="w-full text-xs font-medium text-text-muted sm:w-24 sm:shrink-0">{t('Output Format')}</span>
       <div class="w-full min-w-0 flex-1">
         <select
+          aria-label="Output Format"
           bind:value={responseFormat}
           class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main"
         >
-          <option value="mp3">{t('MP3 (Binary)')}</option>
+          <option value="mp3">{binaryExtension === 'wav' ? 'WAV (Binary)' : t('MP3 (Binary)')}</option>
           <option value="json">{t('JSON (base64 audio)')}</option>
         </select>
       </div>
@@ -407,7 +429,7 @@
           <button
             type="button"
             onclick={handleRun}
-            disabled={running}
+            disabled={running || !input.trim() || !modelFull}
             class="inline-flex items-center justify-center gap-1.5 h-8 px-4 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer shadow-sm"
           >
             <span class="material-symbols-outlined text-[16px]">{running ? 'hourglass_empty' : 'play_arrow'}</span>
@@ -415,7 +437,8 @@
           </button>
         </div>
       </div>
-      <pre class="bg-sidebar rounded-lg px-3 py-2.5 text-xs font-mono text-text-main overflow-x-auto whitespace-pre-wrap break-all">{curlSnippet}</pre>
+      <pre data-testid="tts-request" class="bg-sidebar rounded-lg px-3 py-2.5 text-xs font-mono text-text-main overflow-x-auto whitespace-pre-wrap break-all">{curlSnippet}</pre>
+      <p class="text-xs text-text-muted mt-1">Replace YOUR_KEY with your API key when using curl. Run uses your stored key.</p>
     </div>
 
     {#if error}
@@ -431,7 +454,7 @@
           </span>
           <a
             href={audioUrl}
-            download="speech.mp3"
+            download={`speech.${audioExtension}`}
             class="inline-flex items-center gap-1 text-xs text-text-muted hover:text-primary transition-colors"
           >
             <span class="material-symbols-outlined text-[14px]">download</span>{t('Download')}</a>
@@ -453,7 +476,7 @@
     {:else}
       <div class="mt-2">
         <span class="text-xs font-semibold text-text-muted uppercase tracking-wider">{t('Response')}</span>
-        <pre class="mt-1.5 bg-sidebar rounded-lg px-3 py-2.5 text-xs font-mono text-text-main overflow-x-auto whitespace-pre-wrap break-all opacity-50">{DEFAULT_TTS_RESPONSE_EXAMPLE}</pre>
+        <pre class="mt-1.5 bg-sidebar rounded-lg px-3 py-2.5 text-xs font-mono text-text-main overflow-x-auto whitespace-pre-wrap break-all opacity-50">{responseExample}</pre>
       </div>
     {/if}
   </div>

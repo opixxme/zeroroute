@@ -407,6 +407,7 @@ type createConnectionRequest struct {
 	Name                 string         `json:"name"`
 	DisplayName          string         `json:"displayName"`
 	APIKey               string         `json:"apiKey"`
+	Key                  string         `json:"key"` // Legacy media form alias.
 	TestStatus           string         `json:"testStatus"`
 	ProxyPoolID          string         `json:"proxyPoolId"`
 	Priority             *int           `json:"priority"`
@@ -476,6 +477,9 @@ func (h *DashboardHandler) HandleCreateConnection(w http.ResponseWriter, r *http
 	}
 
 	apiKey := req.APIKey
+	if apiKey == "" {
+		apiKey = req.Key
+	}
 	if apiKey == "" {
 		if k, ok := dataMap["apiKey"].(string); ok {
 			apiKey = k

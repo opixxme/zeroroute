@@ -22,6 +22,7 @@ func parseSettings(rawData string) (*SettingsData, bool) {
 	s := DefaultSettings()
 	applyRTKSettings(s, raw)
 	applyPromptSettings(s, raw)
+	applyTokenSaverExclusions(s, raw)
 	applyHeadroomSettings(s, raw)
 	applyCacheSettings(s, raw)
 	applyObservabilitySettings(s, raw)
@@ -124,6 +125,26 @@ func applyRTKSettings(s *SettingsData, raw map[string]any) {
 	if v := handlerutil.GetString(raw, "rtkRawRetention"); v != "" {
 		s.RTKRawRetention = v
 	}
+}
+
+// applyTokenSaverExclusions reads the per-provider prompt-injection exclusion
+// list. Trial/free providers reject prompt-inflated bodies (Verboo:
+// free_tokens_request_too_large), so their names are listed here and every
+// injection and RTK compression skips them. Absent means empty (exclude
+// nothing); non-array values are ignored so a hand-edited blob cannot widen
+// the list by accident.
+func applyTokenSaverExclusions(s *SettingsData, raw map[string]any) {
+	items, ok := raw["tokenSaverProviderExclusions"].([]any)
+	if !ok {
+		return
+	}
+	list := make([]string, 0, len(items))
+	for _, item := range items {
+		if name, ok := item.(string); ok && name != "" {
+			list = append(list, name)
+		}
+	}
+	s.TokenSaverProviderExclusions = list
 }
 
 func applyPromptSettings(s *SettingsData, raw map[string]any) {

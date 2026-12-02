@@ -1519,8 +1519,17 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const headers: Record<string, string> = { ...getAuthHeaders() }
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+  authentication: 'engine' | 'dashboard' = 'engine',
+): Promise<T> {
+  // Operator probes use the same-origin dashboard session (or the open
+  // dashboard when login is disabled), never the engine key saved by the
+  // Endpoint & Key page. The dashboard guard deliberately rejects that key.
+  const headers: Record<string, string> = authentication === 'dashboard'
+    ? { 'Content-Type': 'application/json' }
+    : { ...getAuthHeaders() }
   // A FormData body must carry its own boundary. Forcing application/json here
   // makes the server fail to parse the upload, so the header is dropped for
   // exactly that case.
@@ -1730,7 +1739,7 @@ export const api = {
   testConnection: (id: string) =>
     request<{ valid: boolean; error?: string }>(`/api/providers/${encodeURIComponent(id)}/test`, {
       method: 'POST',
-    }),
+    }, 'dashboard'),
 
   // Provider Nodes (Custom Endpoints)
   getProviderNodes: async () => {
@@ -2210,7 +2219,7 @@ export const api = {
     request<{ ok: boolean; error?: string; note?: string; latencyMs?: number; status?: number; blocked?: boolean; resetAt?: string; connectionId?: string }>('/api/models/test', {
       method: 'POST',
       body: JSON.stringify({ model, kind }),
-    }),
+    }, 'dashboard'),
 
   // Settings
   getSettings: () => request<Settings>('/api/settings'),

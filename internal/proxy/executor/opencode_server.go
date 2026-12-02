@@ -43,7 +43,7 @@ func ForwardOpenCodeServer(w http.ResponseWriter, req *Request) error {
 		return err
 	}
 	body := opencodeServerMessageBody{
-		Model:  map[string]string{"providerID": resolved.ProviderID, "modelID": model},
+		Model:  map[string]string{"providerID": resolved.ProviderID, "modelID": resolved.ID},
 		System: input.system,
 		Tools:  map[string]any{},
 		Parts:  input.parts,

@@ -121,8 +121,8 @@ func TestNewProbeRelayClient_RejectsUnusableInput(t *testing.T) {
 	if c := newProbeRelayClient("", "https://api.openai.com/v1/models"); c != nil {
 		t.Error("no relay host must produce no client, not a direct-dial one")
 	}
-	if c := newProbeRelayClient("https://relay.example", ""); c != nil {
-		t.Error("no upstream target must produce no client, not a direct-dial one")
+	if c := newProbeRelayClient("https://relay.example", ""); c == nil {
+		t.Error("registry-based OAuth targets must resolve from each request")
 	}
 	if c := newProbeRelayClient("https://relay.example", "garbage"); c != nil {
 		t.Error("an unparseable upstream must produce no client")

@@ -30,11 +30,14 @@ type lruItem struct {
 
 // LRUStore is a thread-safe, bounded in-memory LRU cache store.
 type LRUStore struct {
-	mu         sync.RWMutex
-	items      map[string]*list.Element
-	evictList  *list.List
-	maxEntries int
-	ttl        time.Duration
+	mu            sync.RWMutex
+	items         map[string]*list.Element
+	evictList     *list.List
+	maxEntries    int
+	ttl           time.Duration
+	maxBytes      int64
+	maxEntryBytes int64
+	bytes         int64
 }
 
 // NewLRUStore creates a thread-safe LRUStore bounded by maxEntries and TTL.
@@ -43,10 +46,12 @@ func NewLRUStore(maxEntries int, ttl time.Duration) *LRUStore {
 		maxEntries = 1000
 	}
 	return &LRUStore{
-		items:      make(map[string]*list.Element, min(maxEntries, 128)),
-		evictList:  list.New(),
-		maxEntries: maxEntries,
-		ttl:        ttl,
+		items:         make(map[string]*list.Element, min(maxEntries, 128)),
+		evictList:     list.New(),
+		maxEntries:    maxEntries,
+		ttl:           ttl,
+		maxBytes:      64 << 20,
+		maxEntryBytes: 512 << 10,
 	}
 }
 
@@ -78,6 +83,9 @@ func (s *LRUStore) Put(_ context.Context, key string, e Entry) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if int64(len(e.ResponseBody)) > s.maxEntryBytes || int64(len(e.ResponseBody)) > s.maxBytes {
+		return nil
+	}
 	e.ResponseBody = bytes.Clone(e.ResponseBody)
 	if e.StoredAt.IsZero() {
 		e.StoredAt = time.Now()
@@ -86,7 +94,9 @@ func (s *LRUStore) Put(_ context.Context, key string, e Entry) error {
 	// Update existing entry
 	if elem, ok := s.items[key]; ok {
 		s.evictList.MoveToFront(elem)
+		s.bytes += int64(len(e.ResponseBody) - len(elem.Value.(*lruItem).entry.ResponseBody))
 		elem.Value.(*lruItem).entry = e
+		s.enforceByteBudget()
 		return nil
 	}
 
@@ -98,6 +108,8 @@ func (s *LRUStore) Put(_ context.Context, key string, e Entry) error {
 	item := &lruItem{key: key, entry: e}
 	elem := s.evictList.PushFront(item)
 	s.items[key] = elem
+	s.bytes += int64(len(e.ResponseBody))
+	s.enforceByteBudget()
 	return nil
 }
 
@@ -189,6 +201,7 @@ func (s *LRUStore) InvalidateOlderThan(_ context.Context, d time.Duration) int {
 func (s *LRUStore) removeElement(elem *list.Element) {
 	s.evictList.Remove(elem)
 	item := elem.Value.(*lruItem)
+	s.bytes -= int64(len(item.entry.ResponseBody))
 	delete(s.items, item.key)
 }
 
@@ -212,4 +225,5 @@ func (s *LRUStore) Clear() {
 	defer s.mu.Unlock()
 	s.items = make(map[string]*list.Element)
 	s.evictList.Init()
+	s.bytes = 0
 }

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	json "encoding/json/v2"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -345,11 +346,18 @@ func TestForwardQoder_SendsEncodeFlagAndRequiredHeaders(t *testing.T) {
 func TestForwardQoder_UnknownModelNamesTheModel(t *testing.T) {
 	creds := qoderFixture(t)
 	srv, _ := qoderCaptureServer(t, qoderSSE("[DONE]"))
+	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) *http.Response {
+		if r.Method != http.MethodGet || r.URL.Path != "/algo/api/v2/model/list" {
+			t.Errorf("unknown model must not reach chat: %s %s", r.Method, r.URL.Path)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header),
+			Body: io.NopCloser(strings.NewReader(`{"chat":[{"key":"qfmodel"}]}`))}
+	})}
 
 	rec := httptest.NewRecorder()
 	req := &Request{
 		Ctx:      t.Context(),
-		Client:   srv.Client(),
+		Client:   client,
 		Config:   &providers.ProviderConfig{BaseURL: srv.URL},
 		APIKey:   creds.AuthToken,
 		ConnData: map[string]any{"userId": creds.UserID},
@@ -382,5 +390,23 @@ func TestForwardQoder_MissingUserIDIsA401NamingTheFix(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "userId") {
 		t.Errorf("error %q must say the userId is missing", err)
+	}
+}
+
+// A catalogue transport failure must retain both model context and its cause.
+func TestQoderBuildRequest_CatalogFailureNamesModel(t *testing.T) {
+	creds := qoderFixture(t)
+	cause := errors.New("catalogue transport unavailable")
+	do := func(context.Context, string, string, map[string]string, []byte) (int, []byte, error) {
+		return 0, nil, cause
+	}
+	_, err := qoderBuildRequest(t.Context(), do, &Request{
+		Body: []byte(`{"model":"qd/not-a-real-model","messages":[{"role":"user","content":"hi"}]}`),
+	}, creds, QoderRegionIntl)
+	if err == nil || !strings.Contains(err.Error(), "not-a-real-model") {
+		t.Fatalf("error must name requested model, got %v", err)
+	}
+	if !errors.Is(err, cause) {
+		t.Fatalf("error must preserve catalogue failure: %v", err)
 	}
 }

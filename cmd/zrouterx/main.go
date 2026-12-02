@@ -37,6 +37,12 @@ func binaryName() string {
 }
 
 func main() {
+	// O-2 (upstream 6a9a2addd62f): an operator-supplied soft memory limit is
+	// applied before anything boots; an invalid value logs and continues so a
+	// typo cannot take the gateway down.
+	if err := app.ApplyMemoryLimit(os.Getenv("ZROUTERX_GOMEMLIMIT")); err != nil {
+		log.Printf("invalid ZROUTERX_GOMEMLIMIT: %v", err)
+	}
 	self := binaryName()
 	app := &cli.App{
 		Name:  self,

@@ -99,23 +99,29 @@ func (h *MediaHandler) ProbeModelForHealth(ctx context.Context, model string) te
 // body has to be read out of the payload, not the status line.
 func (h *MediaHandler) probeModel(r *http.Request, model, kind string) testModelResult {
 	start := time.Now()
-	payload := probeFor(kind, model)
 	ctx, cancel := context.WithTimeout(r.Context(), testModelTimeout)
 	defer cancel()
 	ctx = handlerutil.WithProbeContext(ctx)
 	connectionRecorder := &handlerutil.ProbeConnectionRecorder{}
 	ctx = handlerutil.WithProbeConnectionRecorder(ctx, connectionRecorder)
 
-	probe, err := http.NewRequestWithContext(ctx, http.MethodPost, probePath(kind), payload.body)
-	if err != nil {
-		return testModelResult{Error: err.Error()}
-	}
-	if payload.contentType != "" {
-		probe.Header.Set("Content-Type", payload.contentType)
-	}
-
-	rec := httptest.NewRecorder()
-	h.dispatchProbe(rec, probe, kind)
+	rec := runBudgetProbe(kind, func(tokens int) *httptest.ResponseRecorder {
+		payload := probeFor(kind, model)
+		if kind == "" && tokens != probeMaxTokens {
+			payload = jsonProbe(map[string]any{"model": model, "messages": []map[string]string{{"role": "user", "content": "hi"}}, "max_tokens": tokens, "stream": false})
+		}
+		probe, err := http.NewRequestWithContext(ctx, http.MethodPost, probePath(kind), payload.body)
+		rec := httptest.NewRecorder()
+		if err != nil {
+			rec.WriteHeader(http.StatusInternalServerError)
+			return rec
+		}
+		if payload.contentType != "" {
+			probe.Header.Set("Content-Type", payload.contentType)
+		}
+		h.dispatchProbe(rec, probe, kind)
+		return rec
+	})
 
 	result := readProbeResult(rec, kind)
 	result.LatencyMs = time.Since(start).Milliseconds()

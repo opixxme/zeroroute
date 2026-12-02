@@ -571,7 +571,7 @@ func qoderBuildRequest(ctx context.Context, do QoderDoer, req *Request, creds Qo
 	}
 	modelConfig, err := qoderModelConfig(ctx, do, creds, region, modelKey)
 	if err != nil {
-		return qoderBuiltChat{}, err
+		return qoderBuiltChat{}, fmt.Errorf("qoder: resolve model_config for %q: %w", modelKey, err)
 	}
 	return buildQoderChatRequestWithAttachments(ctx, req.Body, modelConfig, creds, time.Now().UnixMilli(), region, req.Client, nil)
 }

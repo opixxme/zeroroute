@@ -125,6 +125,17 @@ var freeModelCatalog = []freeBudget{
 	// fine with a sane value. See minOutputTokensForProvider.
 	{"opencode", "muse-spark-1.3-contributor-free", regimeKeyless, ""},
 	{"opencode", "muse-spark-1.2-contributor-free", regimeKeyless, ""},
+	// Upstream 0dab83cc9c58 re-adds the rows below. The retired local
+	// exclusions above stay out until live re-verification (see the opencode
+	// block comment); these additions carry no recorded local failure.
+	{"opencode", "exo-free", regimeRecurringUncapped, ""},
+	{"opencode", "fledge-alpha-free", regimeRecurringUncapped, ""},
+	{"opencode", "flint-40b-free", regimeRecurringUncapped, ""},
+	{"opencode", "hy4-flash-free", regimeRecurringUncapped, ""},
+	{"opencode", "iceman-free", regimeRecurringUncapped, ""},
+	{"opencode", "inkling-2-small-free", regimeRecurringUncapped, ""},
+	{"opencode", "longcat-2.5-free", regimeRecurringUncapped, ""},
+	{"opencode", "tidepool-alpha-free", regimeRecurringUncapped, ""},
 
 	// Google AI Studio (api-key free tier).
 	{"gemini", "gemini-2.5-flash", regimeRecurringDaily, ""},
@@ -391,6 +402,13 @@ var freeModelCatalog = []freeBudget{
 	{"opencode-zen", "deepseek-v4.1-flash-free", regimeRecurringUncapped, ""},
 	{"opencode-zen", "glm-5.3-flash-free", regimeRecurringUncapped, ""},
 	{"opencode-zen", "minimax-m3.1-flash-free", regimeRecurringUncapped, ""},
+	// Upstream 0dab83cc9c58 additions; the two rows with recorded local
+	// failure evidence (deepseek-v4-flash-free, jev-1.13-free) stay out.
+	{"opencode-zen", "mimo-v2.5-free", regimeRecurringUncapped, ""},
+	{"opencode-zen", "ling-3.0-flash-fin-free", regimeRecurringUncapped, ""},
+	{"opencode-zen", "nemotron-3-ultra-free", regimeRecurringUncapped, ""},
+	{"opencode-zen", "muse-spark-1.2-contributor-free", regimeRecurringUncapped, ""},
+	{"opencode-zen", "muse-spark-1.3-contributor-free", regimeRecurringUncapped, ""},
 
 	// SambaNova (free tier, 200K tokens/day per model; omni evidence
 	// docs.sambanova.ai 2026-10-10).
@@ -410,6 +428,13 @@ var freeModelCatalog = []freeBudget{
 	// tokenharbor.ai/models 2026-10-29).
 	{"tokenharbor", "deepseek-v4.1-flash:free", regimeRecurringUncapped, ""},
 	{"tokenharbor", "mimo-v2.6-flash:free", regimeRecurringUncapped, ""},
+
+	// Fish Audio (upstream 0dab83cc9c58): the s2.1-pro free tier.
+	{"fish-audio", "s2.1-pro-free", regimeRecurringUncapped, ""},
+
+	// TokenRouter free routes (upstream 0dab83cc9c58).
+	{"tokenrouter", "moonshotai/kimi-k3-free", regimeRecurringUncapped, ""},
+	{"tokenrouter", "z-ai/glm-5.3-free", regimeRecurringUncapped, ""},
 }
 
 var (

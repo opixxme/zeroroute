@@ -49,7 +49,7 @@ func newProbeRelayClient(relayURL, upstreamURL string) *http.Client {
 		return nil
 	}
 	target, ok := splitRelayTarget(upstreamURL)
-	if !ok {
+	if !ok && strings.TrimSpace(upstreamURL) != "" {
 		return nil
 	}
 	return &http.Client{
@@ -79,6 +79,9 @@ func (t *probeRelayRoundTripper) RoundTrip(req *http.Request) (*http.Response, e
 		base = http.DefaultTransport
 	}
 
+	// The configured URL may be only a base; use the final probe path.
+	requestPath := req.URL.RequestURI()
+	requestTarget := req.URL.Scheme + "://" + req.URL.Host
 	relayed := req.Clone(req.Context())
 	relayed.URL.Scheme = t.relay.Scheme
 	relayed.URL.Host = t.relay.Host
@@ -88,7 +91,7 @@ func (t *probeRelayRoundTripper) RoundTrip(req *http.Request) (*http.Response, e
 	relayed.URL.RawQuery = ""
 	relayed.Host = t.relay.Host
 	relayed.RequestURI = ""
-	relayed.Header.Set("x-relay-target", t.target.origin)
-	relayed.Header.Set("x-relay-path", t.target.path)
+	relayed.Header.Set("x-relay-target", requestTarget)
+	relayed.Header.Set("x-relay-path", requestPath)
 	return base.RoundTrip(relayed)
 }

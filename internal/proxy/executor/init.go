@@ -6,6 +6,7 @@ package executor
 // Called once at init or server startup.
 func RegisterAll() {
 	Register("moonshot", func() Executor { return ForwardMoonshot })
+	Register("freepi", func() Executor { return ForwardFreepi })
 	// Replicate owns its prediction lifecycle (POST, native SSE relay, bounded
 	// poll), so it cannot use the generic Chat Completions forwarder.
 	Register("replicate", func() Executor { return ForwardReplicate })
@@ -311,7 +312,6 @@ func RegisterAll() {
 	Register("baidu", func() Executor { return ForwardOpenAI })
 	Register("bazaarlink", func() Executor { return ForwardOpenAI })
 	Register("bluesminds", func() Executor { return ForwardOpenAI })
-	Register("devin-cli", func() Executor { return ForwardOpenAI })
 	Register("freebuff", func() Executor { return ForwardFreebuff })
 	Register("kilo-gateway", func() Executor { return ForwardOpenAI })
 	Register("llm7", func() Executor { return ForwardOpenAI })
@@ -328,4 +328,43 @@ func RegisterAll() {
 	Register("daoxe", func() Executor { return ForwardOpenAI })
 	Register("nan", func() Executor { return ForwardOpenAI })
 	Register("openadapter", func() Executor { return ForwardOpenAI })
+	// PR49 free-provider batch (yanstd888/9routerx 8ec8cdfcb955): chat lanes
+	// ride the generic OpenAI forwarder. Hidden lanes without a wire executor
+	// (puter, aclide, sail, jamai, inner-ai, twinmind, promptql) register no
+	// executor, matching upstream until their executors are ported.
+	Register("cheapllm", func() Executor { return ForwardOpenAI })
+	Register("powertokens", func() Executor { return ForwardOpenAI })
+	Register("radeon", func() Executor { return ForwardOpenAI })
+	Register("pollinations-direct", func() Executor { return ForwardOpenAI })
+	Register("moondream", func() Executor { return ForwardOpenAI })
+	Register("blockrun", func() Executor { return ForwardOpenAI })
+	Register("inferbase", func() Executor { return ForwardOpenAI })
+	Register("kenari", func() Executor { return ForwardOpenAI })
+	Register("kiosapi", func() Executor { return ForwardOpenAI })
+	Register("llmtr", func() Executor { return ForwardOpenAI })
+	Register("lucidity", func() Executor { return ForwardOpenAI })
+	Register("meldport", func() Executor { return ForwardOpenAI })
+	Register("novai", func() Executor { return ForwardOpenAI })
+	Register("silvr", func() Executor { return ForwardOpenAI })
+	Register("waterfall", func() Executor { return ForwardOpenAI })
+	Register("iteracompute", func() Executor { return ForwardOpenAI })
+	Register("dreamprompting", func() Executor { return ForwardOpenAI })
+	Register("simplellm", func() Executor { return ForwardOpenAI })
+	Register("zro", func() Executor { return ForwardOpenAI })
+	Register("clod", func() Executor { return ForwardOpenAI })
+	Register("gizmo", func() Executor { return ForwardOpenAI })
+	Register("nabh", func() Executor { return ForwardOpenAI })
+	Register("nutrient", func() Executor { return ForwardOpenAI })
+	Register("experiential", func() Executor { return ForwardOpenAI })
+	Register("septor", func() Executor { return ForwardOpenAI })
+	Register("apinex", func() Executor { return ForwardOpenAI })
+	Register("blaze", func() Executor { return ForwardOpenAI })
+	Register("plugsky", func() Executor { return ForwardOpenAI })
+	Register("deeprelay", func() Executor { return ForwardOpenAI })
+	Register("opendesign-go", func() Executor { return ForwardOpenAI })
+	Register("qwencloud", func() Executor { return ForwardOpenAI })
+	Register("x5lab", func() Executor { return ForwardOpenAI })
+	Register("maxai", func() Executor { return ForwardOpenAI })
+	Register("chat-oripe", func() Executor { return ForwardOpenAI })
+	Register("meta-llama", func() Executor { return ForwardOpenAI })
 }

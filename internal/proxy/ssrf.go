@@ -71,6 +71,126 @@ func IsPrivateNetworkingAllowed() bool {
 	return false
 }
 
+// dnsCacheTTL and dnsErrorCacheTTL bound how long a resolved hostname (or its
+// lookup failure) is reused, mirroring upstream O-1: every dial re-resolved
+// the host, so a provider under load paid a DNS round trip per request and a
+// dead resolver multiplied every failure.
+const (
+	dnsCacheTTL      = 45 * time.Second
+	dnsErrorCacheTTL = 3 * time.Second
+)
+
+// addrCacheEntry is one cached resolution. The timestamp is taken BEFORE the
+// lookup runs, so a slow resolve shortens the entry's usable lifetime — the
+// same convention upstream O-1 pins.
+type addrCacheEntry struct {
+	addr string
+	err  error
+	at   time.Time
+	ttl  time.Duration
+}
+
+// addrCache memoises hostname resolutions for the safe dialer. Entries are
+// keyed by host and never bounded: the set of hosts a gateway dials is the
+// set of providers it routes to, which is small and operator-chosen.
+type addrCache struct {
+	mu      sync.Mutex
+	entries map[string]addrCacheEntry
+	ttl     time.Duration
+	errTTL  time.Duration
+	now     func() time.Time
+	resolve func(context.Context, string) (string, error)
+}
+
+// sharedAddrCache is the process-wide resolution memoire; every safe dialer
+// branch shares it so concurrent transports for one host also share answers.
+var sharedAddrCache = newAddrCache()
+
+func newAddrCache() *addrCache {
+	return &addrCache{
+		entries: make(map[string]addrCacheEntry),
+		ttl:     dnsCacheTTL,
+		errTTL:  dnsErrorCacheTTL,
+		now:     time.Now,
+		resolve: func(ctx context.Context, host string) (string, error) {
+			addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+			if err != nil {
+				return "", err
+			}
+			for _, a := range addrs {
+				ip := netguard.ParseIP(a.String())
+				if ip != nil && !ip.IsLoopback() {
+					return ip.String(), nil
+				}
+			}
+			if len(addrs) > 0 {
+				// Every answer is loopback or unparseable; the first is still
+				// the honest answer for the dial path — the SSRF guard below
+				// then refuses it, which is the correct outcome.
+				return addrs[0].String(), nil
+			}
+			return "", errors.New("dns: no addresses for " + host)
+		},
+	}
+}
+
+// get returns the cached address for host, resolving on a miss or expiry.
+func (c *addrCache) get(ctx context.Context, host string) (string, error) {
+	now := c.now()
+	c.mu.Lock()
+	if entry, ok := c.entries[host]; ok && now.Sub(entry.at) < entry.ttl {
+		c.mu.Unlock()
+		return entry.addr, entry.err
+	}
+	c.mu.Unlock()
+
+	addr, err := c.resolve(ctx, host)
+
+	c.mu.Lock()
+	if c.entries == nil {
+		c.entries = make(map[string]addrCacheEntry)
+	}
+	ttl := c.ttl
+	if err != nil {
+		ttl = c.errTTL
+	}
+	c.entries[host] = addrCacheEntry{addr: addr, err: err, at: now, ttl: ttl}
+	c.mu.Unlock()
+	return addr, err
+}
+
+// cachedDialer wraps a net.Dialer with the shared DNS memoire. The SSRF
+// ControlContext hook still runs after resolution on the base dialer, so a
+// hostname that resolves to a private address stays blocked (DNS rebinding
+// is answered by the same layer that always answered it).
+type cachedDialer struct {
+	base  *net.Dialer
+	cache *addrCache
+}
+
+func (d *cachedDialer) DialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		// Not host:port — hand it to the base dialer unchanged.
+		return d.base.DialContext(ctx, network, address)
+	}
+	if net.ParseIP(host) != nil {
+		// A literal address needs no lookup and keeps its own guard path.
+		return d.base.DialContext(ctx, network, address)
+	}
+	resolved, err := d.cache.get(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	return d.base.DialContext(ctx, network, net.JoinHostPort(resolved, port))
+}
+
+// newSafeDialerForProxyWithCache builds the safe dialer with the given DNS
+// memoire attached.
+func newSafeDialerForProxyWithCache(allow *proxyAllowlist, cache *addrCache) *cachedDialer {
+	return &cachedDialer{base: newSafeDialerForProxy(allow), cache: cache}
+}
+
 // NewSafeDialer returns a *net.Dialer equipped with an active socket ControlContext
 // hook that aborts connection attempts to private or reserved IP addresses after
 // DNS resolution (mitigating DNS rebinding).
@@ -254,10 +374,10 @@ func NewSafeTransportForProxy(proxyURL string) *http.Transport {
 	if proxyURL != "" {
 		if u, err := url.Parse(proxyURL); err == nil && u.Host != "" {
 			t.Proxy = http.ProxyURL(u)
-			t.DialContext = newSafeDialerForProxy(newProxyAllowlist(u.Host)).DialContext
+			t.DialContext = newSafeDialerForProxyWithCache(newProxyAllowlist(u.Host), sharedAddrCache).DialContext
 			return t
 		}
 	}
-	t.DialContext = newSafeDialerForProxy(ambientProxyAllowlist()).DialContext
+	t.DialContext = newSafeDialerForProxyWithCache(ambientProxyAllowlist(), sharedAddrCache).DialContext
 	return t
 }

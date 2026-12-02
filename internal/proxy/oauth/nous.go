@@ -51,7 +51,10 @@ func refreshNous(ctx context.Context, p *Params) (*TokenResult, error) {
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
-		return nil, fmt.Errorf("nous token refresh returned %d: %s", resp.StatusCode, string(body))
+		return nil, &providers.OAuthRefreshError{
+			Status: resp.StatusCode,
+			Body:   strings.ReplaceAll(string(body), p.RefreshToken, "[redacted]"),
+		}
 	}
 
 	bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))

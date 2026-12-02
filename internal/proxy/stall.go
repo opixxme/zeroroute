@@ -30,6 +30,12 @@ const DefaultFirstEventTimeout = 5 * time.Minute
 // families (OMP classes/gemini.kdl stream-first-event-timeout-ms 60000).
 const FlashFirstEventTimeout = 60 * time.Second
 
+// FreeTierStallBudget is the stall budget free-tier lanes run with. Free
+// queues are slow by design (volunteer workers, shared capacity), so the
+// 6-minute default cuts streams that would still have produced output —
+// upstream O-4 pins 120 seconds for exactly the regime set below.
+const FreeTierStallBudget = 120 * time.Second
+
 // ResolveDefaultStallTimeout reads STREAM_STALL_TIMEOUT_MS, ZROUTERX_STREAM_STALL_TIMEOUT_MS,
 // 9ROUTERX_STREAM_STALL_TIMEOUT_MS, and NINEROUTER_STREAM_STALL_TIMEOUT_MS. If set to a
 // positive integer (milliseconds), returns that duration. Otherwise returns DefaultStallTimeout.
@@ -40,6 +46,25 @@ func ResolveDefaultStallTimeout() time.Duration {
 		"NINEROUTER_STREAM_STALL_TIMEOUT_MS",
 	); ok {
 		return time.Duration(ms) * time.Millisecond
+	}
+	return DefaultStallTimeout
+}
+
+// ResolveStallTimeoutForRegime resolves the stall budget for a provider's
+// free-tier regime (O-4, upstream 6a9a2addd62f). A provider's own override
+// always wins; an explicit environment override wins when it differs from
+// the default; a documented free regime gets the longer free-tier budget so
+// slow volunteer queues are not mistaken for stalls.
+func ResolveStallTimeoutForRegime(regime string, providerTimeoutMs int64) time.Duration {
+	if providerTimeoutMs > 0 {
+		return time.Duration(providerTimeoutMs) * time.Millisecond
+	}
+	if override := ResolveDefaultStallTimeout(); override != DefaultStallTimeout {
+		return override
+	}
+	switch regime {
+	case "free", "freetier", "free-tier":
+		return FreeTierStallBudget
 	}
 	return DefaultStallTimeout
 }

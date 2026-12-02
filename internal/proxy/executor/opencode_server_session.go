@@ -152,23 +152,41 @@ func opencodeServerMajor(version string) int {
 	return major
 }
 
-// opencodeServerResolveModel reads the server catalog with a 60s TTL. Bare
-// model ids are keyed to the first provider that declares them; a model the
-// catalog does not know is a client 404.
+// opencodeServerResolveModel refreshes one catalog miss before allowing the
+// local OpenCode server to resolve an explicit provider/model itself.
 func opencodeServerResolveModel(ctx context.Context, client *http.Client, base, model string) (opencodeServerModel, error) {
+	bare, providerID := model, "opencode"
+	if index := strings.LastIndex(model, "/"); index >= 0 {
+		bare = model[index+1:]
+		if index > 0 {
+			providerID = model[:index]
+		}
+	}
 	models, err := opencodeServerCatalog(ctx, client, base)
 	if err != nil {
 		return opencodeServerModel{}, err
 	}
+	if found, ok := models[bare]; ok {
+		return found, nil
+	}
 	if found, ok := models[model]; ok {
 		return found, nil
 	}
-	for _, seed := range opencodeServerSeedModelIDs {
-		if seed == model {
-			return opencodeServerModel{ID: model, ProviderID: "opencode", Free: true}, nil
-		}
+	invalidateOpenCodeServerCatalog(base)
+	models, err = opencodeServerCatalog(ctx, client, base)
+	if err != nil {
+		return opencodeServerModel{}, err
 	}
-	return opencodeServerModel{}, proxy.UpstreamFailure(http.StatusNotFound, "unknown OpenCode CLI Server model: "+model)
+	if found, ok := models[bare]; ok {
+		return found, nil
+	}
+	return opencodeServerModel{ID: bare, ProviderID: providerID, Free: strings.HasSuffix(bare, "-free")}, nil
+}
+
+func invalidateOpenCodeServerCatalog(base string) {
+	opencodeServerCatalogMu.Lock()
+	defer opencodeServerCatalogMu.Unlock()
+	delete(opencodeServerCatalogs, base)
 }
 func opencodeServerCatalog(ctx context.Context, client *http.Client, base string) (map[string]opencodeServerModel, error) {
 	opencodeServerCatalogMu.Lock()

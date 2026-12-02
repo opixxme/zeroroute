@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"zrouterx/proxy/internal/providers"
 )
 
 // capturedProbe records one stubbed outbound probe.
@@ -812,7 +814,7 @@ func TestHandleValidateProvider_Nous(t *testing.T) {
 		if err := json.Unmarshal([]byte(call.body), &reqBody); err != nil {
 			t.Fatalf("failed to unmarshal probe body: %v", err)
 		}
-		if reqBody.Model != "poolside/laguna-xs-2.1:free" {
+		if reqBody.Model != providers.NousValidationModel {
 			t.Errorf("expected model poolside/laguna-xs-2.1:free, got %q", reqBody.Model)
 		}
 		if reqBody.MaxTokens != 1 || reqBody.Stream != false {

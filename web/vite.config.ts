@@ -20,6 +20,21 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // O-3 (upstream 6a9a2addd62f): Svelte and Tailwind land in one vendor
+        // chunk so the app's own changes stop invalidating the framework
+        // cache entry.
+        manualChunks(id: string) {
+          if (id.includes('/node_modules/svelte/') || id.includes('/node_modules/@tailwindcss/')) {
+            return 'vendor'
+          }
+          return undefined
+        },
+      },
+    },
+  },
   plugins: [svelte(), tailwindcss()],
   /* via shadcn-svelte (MIT): $lib alias required by the shadcn-svelte Vite install */
   resolve: {

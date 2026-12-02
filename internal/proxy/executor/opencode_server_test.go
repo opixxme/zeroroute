@@ -91,11 +91,14 @@ func TestOpenCodeServerCatalogAndUnknownModel(t *testing.T) {
 			t.Fatalf("catalog fetches = %d, want 1", got)
 		}
 	})
-	t.Run("unknown model is 404", func(t *testing.T) {
+	t.Run("unknown model is delegated after catalog refresh", func(t *testing.T) {
 		f := newOpenCodeServerFixture(t)
-		err := ForwardOpenCodeServer(httptest.NewRecorder(), opencodeServerRequest(f, "not-a-model", false, nil))
-		if got := opencodeServerStatus(t, err); got != http.StatusNotFound {
-			t.Fatalf("status = %d, want 404", got)
+		got, err := opencodeServerResolveModel(t.Context(), f.server.Client(), f.server.URL, "new-provider/model-new")
+		if err != nil || got.ID != "model-new" || got.ProviderID != "new-provider" {
+			t.Fatalf("model = %+v, error = %v", got, err)
+		}
+		if count := len(f.calls("/config/providers")); count != 2 {
+			t.Fatalf("catalog fetches = %d, want 2", count)
 		}
 	})
 }

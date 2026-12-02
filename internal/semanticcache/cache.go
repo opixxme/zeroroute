@@ -27,6 +27,7 @@ type Cache struct {
 
 // New creates a Cache instance with default config and optional enabled predicate.
 func New(cfg Config, store Store, enabledFn ...func() bool) *Cache {
+	applyByteBudgetEnv(&cfg)
 	if cfg.MaxEntries <= 0 {
 		cfg.MaxEntries = 1000
 	}
@@ -37,7 +38,7 @@ func New(cfg Config, store Store, enabledFn ...func() bool) *Cache {
 		cfg.SimilarityThreshold = 0.95
 	}
 	if store == nil {
-		store = NewLRUStore(cfg.MaxEntries, cfg.TTL)
+		store = NewLRUStoreWithBytes(cfg.MaxEntries, cfg.TTL, cfg.MaxBytes, cfg.MaxEntryBytes)
 	}
 
 	var fn func() bool

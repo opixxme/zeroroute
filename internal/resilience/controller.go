@@ -52,7 +52,7 @@ type Decision struct {
 // Admit reports whether a request to this provider/account may proceed, without
 // reserving anything. Use Reserve to actually take a slot.
 func (c *Controller) Admit(provider, accountKey, proxyHash string) Decision {
-	b := BreakerFor(provider, c.Breaker)
+	b := BreakerFor(breakerName(provider, proxyHash), c.Breaker)
 	if !b.Allow() {
 		return Decision{RetryAfter: b.RetryAfter(), Reason: "breaker"}
 	}
@@ -104,7 +104,7 @@ func (c *Controller) ReportSuccess(provider, accountKey, proxyHash string, relea
 	if release != nil {
 		release()
 	}
-	BreakerFor(provider, c.Breaker).RecordSuccess()
+	BreakerFor(breakerName(provider, proxyHash), c.Breaker).RecordSuccess()
 }
 
 // ReportFailure records a failed upstream call against the provider breaker and
@@ -122,7 +122,7 @@ func (c *Controller) ReportFailure(provider, accountKey, proxyHash string, relea
 	if status != 0 && !IsProviderFailureStatus(status) {
 		return
 	}
-	BreakerFor(provider, c.Breaker).RecordFailure()
+	BreakerFor(breakerName(provider, proxyHash), c.Breaker).RecordFailure()
 }
 
 // BlockAccount holds an account's gate for the given duration, used when the
@@ -151,6 +151,17 @@ func (c *Controller) RecordModelFailure(provider, connectionID, model string, st
 // RecordModelSuccess clears the tuple's per-model lockout and failure streak.
 func (c *Controller) RecordModelSuccess(provider, connectionID, model string) {
 	RecordModelSuccess(provider, connectionID, model)
+}
+
+// breakerName scopes a breaker to the provider AND its egress route, so a
+// relay pool failing for a provider cannot block direct traffic (or another
+// pool) to the same provider. A bare or direct proxy hash keeps the plain
+// provider name.
+func breakerName(provider, proxyHash string) string {
+	if proxyHash == "" || proxyHash == "direct" {
+		return provider
+	}
+	return provider + "|" + proxyHash
 }
 
 // BreakerStatus returns the provider's breaker snapshot.

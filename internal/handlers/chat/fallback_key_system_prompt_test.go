@@ -26,7 +26,7 @@ func TestApplyTokenSaversPerKeySystemPrompt(t *testing.T) {
 		defer cleanup()
 		ctx := context.WithValue(context.Background(), middleware.ApiKeyContextKey,
 			&models.APIKey{ID: "k1", SystemPrompt: keyPrompt})
-		got, _, _, _ := h.applyTokenSavers(ctx, []byte(body), false)
+		got, _, _, _ := h.applyTokenSavers(ctx, []byte(body), false, "")
 		if !strings.Contains(string(got), keyPrompt) {
 			t.Fatalf("body = %s, want the key prompt injected", got)
 		}
@@ -38,7 +38,7 @@ func TestApplyTokenSaversPerKeySystemPrompt(t *testing.T) {
 		h.TokenSaver.SetSystemPrompt(true, "GLOBAL-HEAD", "GLOBAL-TAIL")
 		ctx := context.WithValue(context.Background(), middleware.ApiKeyContextKey,
 			&models.APIKey{ID: "k1", SystemPrompt: keyPrompt})
-		got, _, _, _ := h.applyTokenSavers(ctx, []byte(body), false)
+		got, _, _, _ := h.applyTokenSavers(ctx, []byte(body), false, "")
 		s := string(got)
 		head := strings.Index(s, "GLOBAL-HEAD")
 		key := strings.Index(s, keyPrompt)
@@ -57,12 +57,12 @@ func TestApplyTokenSaversPerKeySystemPrompt(t *testing.T) {
 	t.Run("no_key_or_empty_prompt_is_untouched", func(t *testing.T) {
 		h, cleanup := setupHandlerForForward(t)
 		defer cleanup()
-		if got, _, _, _ := h.applyTokenSavers(context.Background(), []byte(body), false); strings.Contains(string(got), keyPrompt) {
+		if got, _, _, _ := h.applyTokenSavers(context.Background(), []byte(body), false, ""); strings.Contains(string(got), keyPrompt) {
 			t.Fatalf("body = %s, want untouched without a key", got)
 		}
 		ctx := context.WithValue(context.Background(), middleware.ApiKeyContextKey,
 			&models.APIKey{ID: "k1", SystemPrompt: ""})
-		got, _, _, _ := h.applyTokenSavers(ctx, []byte(body), false)
+		got, _, _, _ := h.applyTokenSavers(ctx, []byte(body), false, "")
 		if strings.Contains(string(got), keyPrompt) {
 			t.Fatalf("body = %s, want untouched with an empty prompt", got)
 		}
@@ -74,7 +74,7 @@ func TestApplyTokenSaversPerKeySystemPrompt(t *testing.T) {
 		ctx := context.WithValue(context.Background(), middleware.ApiKeyContextKey,
 			&models.APIKey{ID: "k1", SystemPrompt: keyPrompt})
 		claudeBody := `{"messages":[{"role":"user","content":"hi"}]}`
-		got, _, _, _ := h.applyTokenSavers(ctx, []byte(claudeBody), true)
+		got, _, _, _ := h.applyTokenSavers(ctx, []byte(claudeBody), true, "")
 		s := string(got)
 		if !strings.Contains(s, `"system"`) || !strings.Contains(s, keyPrompt) {
 			t.Fatalf("body = %s, want a top-level system field with the key prompt", s)

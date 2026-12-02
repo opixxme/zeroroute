@@ -95,25 +95,36 @@ func (h *ChatHandler) forwardRequest(
 	// traffic to it, and one busy account must not throttle the others. Both
 	// are consulted here, at the single point every OpenAI-compatible lane
 	// goes through, so no lane can quietly bypass them.
-	release, allowed := h.resilienceAdmit(ctx, provider, cfg)
+	release, allowed := h.resilienceAdmit(ctx, provider, cfg, apiKey)
 	if !allowed {
 		return &upstreamError{
 			StatusCode: http.StatusServiceUnavailable,
 			Body:       []byte(`{"error":{"message":"provider temporarily unavailable","type":"server_error"}}`),
 		}
 	}
+	// Responses endpoints require request and response adaptation for Chat clients.
+	responsesUpstream := !upstreamClaude && !translator.IsResponsesClient(ctx) &&
+		strings.HasSuffix(strings.TrimRight(cfg.BaseURL, "/"), "/responses")
+	if responsesUpstream {
+		converted, err := translator.ChatToResponsesRequest(body)
+		if err != nil {
+			release()
+			return fmt.Errorf("convert Chat request to Responses: %w", err)
+		}
+		body = converted
+	}
 	resp, err := internalproxy.ForwardOpenAI(ctx, httpClient, cfg, apiKey, body, isStream)
 	if err != nil {
 		// A transport failure never produced a status, which counts for the
 		// breaker exactly as a 503 does: the provider did not answer.
 		release()
-		h.resilienceReport(provider, cfg, 0)
+		h.resilienceReport(provider, cfg, 0, apiKey)
 		return fmt.Errorf("forward to upstream: %w", err)
 	}
 	// The status is the provider's verdict, so report it before the error is
 	// translated — only provider-level failures may charge the breaker, and a
 	// 401 or 429 says something about the account rather than the provider.
-	h.resilienceReport(provider, cfg, resp.StatusCode)
+	h.resilienceReport(provider, cfg, resp.StatusCode, apiKey)
 	release()
 
 	var bodyCloser io.Closer = resp.Body
@@ -134,6 +145,14 @@ func (h *ChatHandler) forwardRequest(
 	start := time.Now()
 	if metrics == nil {
 		metrics = &streamMetrics{}
+	}
+	if responsesUpstream {
+		stallReader := internalproxy.NewStallReaderWithContext(ctx, resp.Body, cfg.ResolveStallTimeout(internalproxy.ResolveDefaultStallTimeout()), "responses")
+		bodyCloser = stallReader
+		return executor.WriteResponsesAsChat(w, &executor.Request{
+			Ctx: ctx, IsStream: isStream, TranslateResp: translateResponse,
+			StartTime: start, TTFT: &metrics.TTFT, ResponseBuf: &metrics.ResponseBuf,
+		}, stallReader)
 	}
 	if isStream {
 		contentType := resp.Header.Get("Content-Type")

@@ -14,7 +14,8 @@
     type ProviderNode,
     type ModelCaps,
     type ProxyPool,
-    type Settings
+    type Settings,
+    type SyncedModelSnapshot
   } from '../../api/client'
   import { PROVIDER_CATALOG, PROVIDER_CATALOG_MAP, type ProviderCatalogItem } from '../../lib/providers'
   import {
@@ -57,6 +58,13 @@
   } from './types'
   import { proxyBadgeInfo } from './proxyBadge'
   import { isAbortError, runBoundedSweep, SWEEP_TIMEOUT_MS, USAGE_WORKERS } from './boundedSweep'
+  import { hasExpiredZeroQuota, hasFutureQuotaReset, hasStaleRateLimitError } from './connectionQuota'
+  import { isConnectionAlive, isConnectionDead } from './connectionHealth'
+  import {
+    connectionStatusRank,
+    sortConnectionsByStatus,
+    type ConnectionSortDirection,
+  } from './connectionSort'
   import {
     formatCheckAllSummary,
     finalizeSweepStatuses,
@@ -245,7 +253,20 @@
   // Models state
   let customModels = $state<CustomModelData[]>([])
   let disabledModelIds = $state<string[]>([])
-  let builtInModels = $derived(getModelsByProviderId(providerId).filter(isChatModel))
+  // Stored catalog sync for this provider (POST /api/providers/{id}/sync-models).
+  // When present it replaces the shipped list as the base model list, so the
+  // page, the picker and /v1/models all show what upstream publishes now.
+  let syncedSnapshot = $state<SyncedModelSnapshot | null>(null)
+  let isSyncingCatalog = $state(false)
+  // A synced catalog replaces the shipped list as the base list; custom
+  // models are still appended after it and disabled ids still filtered out,
+  // exactly like the built-in list.
+  let builtInModels = $derived(
+    (syncedSnapshot
+      ? syncedSnapshot.models.map((m) => ({ id: m.id, name: m.name || m.id, kind: m.kind }))
+      : getModelsByProviderId(providerId)
+    ).filter(isChatModel)
+  )
   let providerCustomModels = $derived(
     customModels.filter(
       (m) => (m.providerAlias === storageAlias || m.providerAlias === providerId) && isChatModel(m)
@@ -716,6 +737,16 @@
   let applyProxyAbortController: AbortController | null = null
   let proxyPoolSearch = $state('')
 
+  // Delete accounts with non-resetting quota: confirmation modal + sweep.
+  let showDeleteStaleQuotaModal = $state(false)
+  let isDeletingStaleQuota = $state(false)
+  let deleteStaleQuotaDone = $state(0)
+  let deleteStaleQuotaAbort = $state(false)
+  let deleteStaleQuotaAbortController: AbortController | null = null
+  // Snapshot of the accounts the dialog lists, taken when it opens so the
+  // list cannot shift under the operator while usage is still draining in.
+  let deleteStaleQuotaTargets = $state<ProviderConnection[]>([])
+
   let filteredProxyPools = $derived.by(() => {
     const q = proxyPoolSearch.trim().toLowerCase()
     if (!q) return proxyPools
@@ -908,7 +939,7 @@
   // Load models, settings, proxy pools
   async function loadData() {
     try {
-      const [modelsData, settingsData, poolsData, aliasesData, capsData] = await Promise.all([
+      const [modelsData, settingsData, poolsData, aliasesData, capsData, syncedData] = await Promise.all([
         fetchProviderModelsData(providerId, storageAlias),
         api.getSettings().catch(() => ({})),
         api.getProxyPools().catch(() => []),
@@ -928,6 +959,7 @@
         PROVIDER_CATALOG_MAP.has(providerId) || PROVIDER_CATALOG_MAP.has(storageAlias) || isCompatibleNode
           ? api.getModelCaps(providerId).catch(() => ({ caps: {} as Record<string, ModelCaps> }))
           : Promise.resolve({ caps: {} as Record<string, ModelCaps> }),
+        api.getSyncedModels(providerId).catch(() => ({ synced: {} as Record<string, SyncedModelSnapshot> })),
       ])
       const capsById = capsData?.caps || {}
       // Same guard as the call above: an alias equal to the id would spend a
@@ -948,6 +980,10 @@
       settings = settingsData
       proxyPools = poolsData
       modelCaps = capsMerged
+      // Stored catalog sync, keyed by canonical provider id (the alias
+      // spelling resolves to the same snapshot server-side).
+      syncedSnapshot =
+        syncedData?.synced?.[providerId] || syncedData?.synced?.[storageAlias] || null
 
       // Suggested free models from the provider's public catalog (if configured in upstream registry).
       const fetcher = selectedCatalogItem?.modelsFetcher
@@ -1043,15 +1079,23 @@
       isSavingFreeProxy = false
     }
   }
-  function getCooldownInfo(conn: ProviderConnection): { label: string; title: string; isExhausted: boolean; isLock?: boolean } | null {
-    // 1. Check modelLock_* and rateLimitedUntil across conn, conn.data, and providerSpecificData (matching upstream ⏱ {timeLeft})
+  // The connection's raw fields, merged the way the stored data is read
+  // everywhere below: top-level data blob, providerSpecificData, then the
+  // wire fields themselves. Shared by getCooldownInfo and
+  // isNonResettingQuota so both see the same lock timestamps.
+  function connectionRawProps(conn: ProviderConnection): Record<string, unknown> {
     const dataObj = conn.providerSpecificData as Record<string, unknown> | undefined
     const rawData = (conn as unknown as { data?: Record<string, unknown> }).data
-    const allProps = {
+    return {
       ...(typeof rawData === 'object' && rawData ? rawData : {}),
       ...(typeof dataObj === 'object' && dataObj ? dataObj : {}),
       ...conn
     }
+  }
+
+  function getCooldownInfo(conn: ProviderConnection): { label: string; title: string; isExhausted: boolean; isLock?: boolean } | null {
+    // 1. Check modelLock_* and rateLimitedUntil across conn, conn.data, and providerSpecificData (matching upstream ⏱ {timeLeft})
+    const allProps = connectionRawProps(conn)
     const locks = Object.entries(allProps).filter(
       ([k, v]) => (k.startsWith('modelLock_') || k === 'rateLimitedUntil') && v && new Date(v as string).getTime() > currentTime
     )
@@ -1125,14 +1169,31 @@
         }
       }
     }
-    // 4. Check errorCode 429 or lastError indicating rate limit / quota
+    // 4. Check errorCode 429 or lastError indicating rate limit / quota.
+    //    Like steps 1–2, this only fires while a reset is still ahead of
+    //    us: a bare 429 with no reset timestamp is stale state, not quota
+    //    exhaustion. The 429s on this database are mostly probe artefacts —
+    //    errorCode 429 with lastError "No API key" and every lock long
+    //    expired — so without this gate the label stayed on the account
+    //    forever. A future lock cannot reach this step (step 1 returns
+    //    first), so the pending reset here is a usage quota's resetAt.
     const errCode = (conn as unknown as { errorCode?: number }).errorCode
     const lastErr = normalizeLastError(conn.lastError) || ''
+    const hasFutureReset =
+      locks.length > 0 ||
+      (usage?.quotas
+        ? Object.values(usage.quotas).some((q) => {
+            if (!q.resetAt) return false
+            const t = new Date(q.resetAt).getTime()
+            return t > currentTime
+          })
+        : false)
     if (
-      errCode === 429 ||
-      lastErr.includes('429') ||
-      lastErr.toLowerCase().includes('quota') ||
-      lastErr.toLowerCase().includes('exhausted')
+      hasFutureReset &&
+      (errCode === 429 ||
+        lastErr.includes('429') ||
+        lastErr.toLowerCase().includes('quota') ||
+        lastErr.toLowerCase().includes('exhausted'))
     ) {
       const match = lastErr.match(/Resets in ([^.]+)/i)
       if (match) {
@@ -1151,6 +1212,67 @@
 
     return null
   }
+
+  // An account counts as "quota not resetting" when the stored state claims
+  // quota exhaustion but no reset is coming:
+  // (a) usage reports a pool at 0% whose resetAt has already passed — live
+  //     provider rows; the local fallback no longer reports expired rows,
+  // (b) a 429/quota error with no reset ahead of it: no future lock
+  //     timestamp and no future usage resetAt. The 429 label itself can no
+  //     longer be the signal: since the display fix it only shows while a
+  //     reset IS pending, i.e. the opposite population — an account with a
+  //     reset coming is not a non-resetting account.
+  // An expired lock on its own is NOT a signal: the quota already reset
+  // when its timestamp passed. An account that merely failed with 401
+  // "No API key" carries neither signal and is NOT included — it may work
+  // fine once a key is added.
+  // The count is reactive: it grows as the bounded usage drain fills
+  // connectionQuotas in, and an account whose reset passes flips in live
+  // (currentTime ticks every second). Under-counting while usage is still
+  // draining is the safe direction — an account not yet flagged survives.
+  function isNonResettingQuota(conn: ProviderConnection): boolean {
+    const usage = connectionQuotas[conn.id]
+    if (hasExpiredZeroQuota(usage, currentTime)) return true
+    const futureReset = hasFutureQuotaReset(connectionRawProps(conn), usage, currentTime)
+    return hasStaleRateLimitError(
+      (conn as unknown as { errorCode?: number }).errorCode,
+      normalizeLastError(conn.lastError),
+      futureReset,
+    )
+  }
+
+  let nonResettingQuotaConns = $derived(providerConnections.filter(isNonResettingQuota))
+
+  // Connections-list sort by status. Default: active first, quota-exhausted
+  // last; the control in the list toolbar flips the direction. The rank is
+  // built from raw data, never from label text: the "Quota Exhausted (429)"
+  // label only shows while a reset is pending, so it would rank the wrong
+  // population. A quota signal ranks last even for an otherwise-alive
+  // account — a live lock means it cannot serve traffic right now.
+  let connectionSortDirection = $state<ConnectionSortDirection>('active-first')
+
+  function connectionSortRank(conn: ProviderConnection): number {
+    const cooldown = getCooldownInfo(conn)
+    const quotaExhausted =
+      cooldown?.isExhausted === true || cooldown?.isLock === true || isNonResettingQuota(conn)
+    return connectionStatusRank({
+      alive: isConnectionAlive(conn),
+      dead: isConnectionDead(conn),
+      quotaExhausted,
+    })
+  }
+
+  // Display order for the connections list only — tests, selection and the
+  // priority chevrons keep working on providerConnections (priority order).
+  let sortedProviderConnections = $derived(
+    sortConnectionsByStatus(providerConnections, connectionSortRank, connectionSortDirection)
+  )
+
+  // Priority position per connection id, so the reorder chevrons keep
+  // meaning "move in priority order" even while the list is sorted by
+  // status: isFirst/isLast and swapPriority index into providerConnections,
+  // never into the displayed (status-sorted) order.
+  let priorityIndexById = $derived(new Map(providerConnections.map((c, i) => [c.id, i])))
 
   let lastLoadedProviderId = ''
   $effect(() => {
@@ -1386,9 +1508,10 @@
   // literal no-op — the pair became permanently un-reorderable through the UI.
   // The in-flight flag also stops a second click from firing a swap computed
   // from the same stale list (last-write-wins, so the list appeared frozen).
-  async function swapPriority(idx: number, delta: -1 | 1) {
+  async function swapPriority(connId: string, delta: -1 | 1) {
+    const idx = providerConnections.findIndex((c) => c.id === connId)
+    if (idx < 0 || reorderingConnId) return
     const conn = providerConnections[idx]
-    if (!conn || reorderingConnId) return
     const target = providerConnections[idx + delta]
     if (!target) return
 
@@ -1528,6 +1651,79 @@
       return
     }
     showApplyProxyModal = false
+  }
+
+  function openDeleteStaleQuotaModal() {
+    deleteStaleQuotaTargets = nonResettingQuotaConns
+    showDeleteStaleQuotaModal = true
+  }
+
+  function closeDeleteStaleQuotaModal() {
+    if (isDeletingStaleQuota) return
+    showDeleteStaleQuotaModal = false
+  }
+
+  function cancelDeleteStaleQuota() {
+    if (isDeletingStaleQuota) {
+      deleteStaleQuotaAbort = true
+      // Abort the in-flight DELETEs now: without this, Stop would wait out
+      // the 20s timeout on every busy worker first.
+      deleteStaleQuotaAbortController?.abort()
+      return
+    }
+    showDeleteStaleQuotaModal = false
+  }
+
+  async function confirmDeleteStaleQuota() {
+    const targets = deleteStaleQuotaTargets
+    if (targets.length === 0 || isDeletingStaleQuota) return
+    isDeletingStaleQuota = true
+    deleteStaleQuotaAbort = false
+    deleteStaleQuotaDone = 0
+    deleteStaleQuotaAbortController = new AbortController()
+    const signal = deleteStaleQuotaAbortController.signal
+    try {
+      const result = await runBoundedSweep(
+        targets,
+        async (conn) => {
+          try {
+            // 20s cap, same as the probe and rotate sweeps: a DELETE that
+            // truly hangs settles as a failure instead of holding a worker
+            // forever — without it, hung DELETEs read as a modal stuck at 0.
+            await api.deleteConnection(conn.id, SWEEP_TIMEOUT_MS, signal)
+            return true
+          } catch (err) {
+            // A DELETE aborted by Stop carries no verdict: it is not a
+            // failed delete, and it must not advance the counter.
+            if (isAbortError(err) && deleteStaleQuotaAbort) throw err
+            return false
+          }
+        },
+        {
+          // No per-worker pause: a delete is a local SQLite write
+          // (~25ms), not an upstream call, so there is no provider to
+          // protect from a burst.
+          delayMs: 0,
+          shouldStop: () => deleteStaleQuotaAbort,
+          onProgress: (p) => {
+            deleteStaleQuotaDone = p.completed
+          },
+        },
+      )
+      onRefresh()
+      showDeleteStaleQuotaModal = false
+      if (result.stopped) {
+        notifications.success(`Cancelled after deleting ${result.completed} of ${targets.length} account(s).`)
+      } else if (result.failed > 0) {
+        notifications.error(`Deleted with ${result.failed} failed request(s).`)
+      } else {
+        notifications.success(`Deleted ${result.completed} account(s) with non-resetting quota.`)
+      }
+    } finally {
+      isDeletingStaleQuota = false
+      deleteStaleQuotaAbort = false
+      deleteStaleQuotaAbortController = null
+    }
   }
 
   async function handleApplyProxyPool(poolId: string | null) {
@@ -3450,6 +3646,60 @@
     }
   }
 
+  /**
+   * Syncs this provider's model list from its upstream catalog
+   * (ModelsFetcher) and stores the result server-side. The diff is computed
+   * here against the list the page shows — built-ins (or the previous sync)
+   * plus custom models, minus disabled — because that is the change the
+   * operator actually sees, while the server only knows its own shipped list.
+   */
+  async function handleSyncCatalog() {
+    if (isSyncingCatalog) return
+    const pid = providerId
+    const beforeIds = new Set(visibleModels.map((m) => m.id))
+    isSyncingCatalog = true
+    try {
+      const res = await api.syncProviderCatalog(providerId)
+      if (pid !== providerId) return
+      const snap = await api.getSyncedModels(providerId).catch(() => ({ synced: {} as Record<string, SyncedModelSnapshot> }))
+      if (pid !== providerId) return
+      syncedSnapshot = snap?.synced?.[providerId] || snap?.synced?.[storageAlias] || null
+      const afterIds = new Set<string>()
+      for (const m of syncedSnapshot?.models || []) {
+        if (isChatModel({ id: m.id, kind: m.kind })) afterIds.add(m.id)
+      }
+      for (const cm of providerCustomModels) afterIds.add(cm.id)
+      for (const d of disabledModelIds) afterIds.delete(d)
+      const added = [...afterIds].filter((id) => !beforeIds.has(id))
+      const removed = [...beforeIds].filter((id) => !afterIds.has(id))
+      const kept = [...afterIds].filter((id) => beforeIds.has(id))
+      notifications.success(
+        `Sync complete — ${added.length} new, ${removed.length} removed, ${kept.length} kept (${res.total} total from upstream).`
+      )
+    } catch (err) {
+      notifications.error(`Catalog sync failed: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      if (pid === providerId) isSyncingCatalog = false
+    }
+  }
+
+  /** Drops the stored catalog sync, restoring the provider's shipped list. */
+  async function handleClearCatalogSync() {
+    if (isSyncingCatalog) return
+    const pid = providerId
+    isSyncingCatalog = true
+    try {
+      await api.clearSyncedModels(providerId)
+      if (pid !== providerId) return
+      syncedSnapshot = null
+      notifications.success('Sync cleared — showing the built-in model list again.')
+    } catch (err) {
+      notifications.error(`Clear sync failed: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      if (pid === providerId) isSyncingCatalog = false
+    }
+  }
+
   $effect(() => {
     const unsubscribe = subscribeDeprecations(reloadDeprecations)
     void reloadDeprecations()
@@ -3709,6 +3959,16 @@
             <span class="material-symbols-outlined text-[18px]">lan</span>{t('Apply Proxy')}</button>
         {/if}
 
+        {#if nonResettingQuotaConns.length > 0}
+          <button
+            type="button"
+            onclick={openDeleteStaleQuotaModal}
+            class="inline-flex items-center justify-center gap-2 font-semibold transition-[color,background-color,border-color,transform] duration-150 ease-out cursor-pointer active:scale-[0.97] bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/30 h-7 px-3 text-xs rounded-[8px]"
+          >
+            <span class="material-symbols-outlined text-[18px]">delete</span>
+            {t('Delete accounts with non-resetting quota')} ({nonResettingQuotaConns.length})</button>
+        {/if}
+
         <button
           type="button"
           onclick={runOneByOneTest}
@@ -3802,18 +4062,32 @@
             class="h-3.5 w-3.5 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
           />{t('Select All')}</label>
 
-        <!-- Sensor Email Toggle Button -->
-        <button
-          type="button"
-          onclick={() => emailPrivacy.toggle()}
-          class="flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors cursor-pointer {$emailPrivacy ? 'border-brand-500/40 bg-brand-500/10 text-brand-500 font-medium' : 'border-border-subtle bg-surface text-text-muted hover:text-text-main hover:bg-surface-2'}"
-          title={$emailPrivacy ? 'Show full email' : 'Mask / hide email'}
-        >
-          <span class="material-symbols-outlined text-[15px]">
-            {$emailPrivacy ? 'visibility_off' : 'visibility'}
-          </span>
-          <span>{$emailPrivacy ? 'Email Masked' : 'Mask Email'}</span>
-        </button>
+        <div class="flex items-center gap-2">
+          <!-- Connections sort by status (display only): active first, quota
+               exhausted last — the same order the health cards use, flipped
+               with one control. Ties keep their priority order. -->
+          <select
+            bind:value={connectionSortDirection}
+            class="h-7 cursor-pointer rounded-lg border border-border-subtle bg-surface px-2 text-xs text-text-main outline-none transition-colors hover:bg-surface-2"
+            aria-label={t('Sort accounts by status')}
+          >
+            <option value="active-first">{t('Active first')}</option>
+            <option value="inactive-first">{t('Inactive first')}</option>
+          </select>
+
+          <!-- Sensor Email Toggle Button -->
+          <button
+            type="button"
+            onclick={() => emailPrivacy.toggle()}
+            class="flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition-colors cursor-pointer {$emailPrivacy ? 'border-brand-500/40 bg-brand-500/10 text-brand-500 font-medium' : 'border-border-subtle bg-surface text-text-muted hover:text-text-main hover:bg-surface-2'}"
+            title={$emailPrivacy ? 'Show full email' : 'Mask / hide email'}
+          >
+            <span class="material-symbols-outlined text-[15px]">
+              {$emailPrivacy ? 'visibility_off' : 'visibility'}
+            </span>
+            <span>{$emailPrivacy ? 'Email Masked' : 'Mask Email'}</span>
+          </button>
+        </div>
       </div>
     {/if}
 
@@ -3890,16 +4164,17 @@
            click-away backdrop over the whole viewport, which otherwise swallows
            the first click on any priority chevron. -->
       <div class="relative z-50 flex min-w-0 flex-col divide-y divide-black/[0.03] dark:divide-white/[0.03] max-h-[500px] overflow-y-auto pr-1">
-        {#each providerConnections as conn, idx (conn.id)}
-          {@const isFirst = idx === 0}
-          {@const isLast = idx === providerConnections.length - 1}
+        {#each sortedProviderConnections as conn, idx (conn.id)}
+          {@const priorityIdx = priorityIndexById.get(conn.id) ?? idx}
+          {@const isFirst = priorityIdx === 0}
+          {@const isLast = priorityIdx === providerConnections.length - 1}
           {@const isSelected = selectedConnIds.includes(conn.id)}
           {@const status = oneByOneStatuses[conn.id]}
           {@const specificData = conn.providerSpecificData as Record<string, unknown> | undefined}
           {@const assignedPoolId = (typeof specificData?.proxyPoolId === 'string' ? specificData.proxyPoolId : null)}
           {@const proxyBadge = proxyBadgeFor(conn)}
           {@const lastErr = normalizeLastError(conn.lastError || status?.error) || ''}
-          {@const priorityNum = conn.priority ?? idx + 1}
+          {@const priorityNum = conn.priority ?? priorityIdx + 1}
           {@const isConnActive = conn.isActive === 1}
           {@const cooldownInfo = getCooldownInfo(conn)}
           <!-- badgeFor owns the precedence between the live probe and the
@@ -3932,7 +4207,7 @@
                       type="button"
                       disabled={isFirst || !!reorderingConnId}
                       title={isFirst ? 'Already first' : 'Move up'}
-                      onclick={() => swapPriority(idx, -1)}
+                      onclick={() => swapPriority(conn.id, -1)}
                       class="p-1 rounded disabled:opacity-40 {isFirst || reorderingConnId ? 'text-text-muted/30 cursor-not-allowed' : 'hover:bg-sidebar text-text-muted hover:text-primary cursor-pointer'}"
                     >
                       <span class="material-symbols-outlined text-sm">keyboard_arrow_up</span>
@@ -3941,7 +4216,7 @@
                       type="button"
                       disabled={isLast || !!reorderingConnId}
                       title={isLast ? 'Already last' : 'Move down'}
-                      onclick={() => swapPriority(idx, 1)}
+                      onclick={() => swapPriority(conn.id, 1)}
                       class="p-1 rounded disabled:opacity-40 {isLast || reorderingConnId ? 'text-text-muted/30 cursor-not-allowed' : 'hover:bg-sidebar text-text-muted hover:text-primary cursor-pointer'}"
                     >
                       <span class="material-symbols-outlined text-sm">keyboard_arrow_down</span>
@@ -4905,6 +5180,36 @@
           {isSyncingModels ? 'Syncing...' : 'Sync Models'}
         </button>
       {/if}
+
+      {#if selectedCatalogItem?.modelsFetcher}
+        <button
+          type="button"
+          onclick={handleSyncCatalog}
+          disabled={isSyncingCatalog}
+          class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-2 hover:bg-surface-3 px-3 py-2 text-xs text-text-main transition-colors sm:w-auto cursor-pointer disabled:opacity-50"
+          title={t('Replace this provider\'s model list with the free models its upstream catalog publishes now. New models are added, stale ones are removed.')}
+        >
+          <span class="material-symbols-outlined text-sm {isSyncingCatalog ? 'animate-spin' : ''}">
+            {isSyncingCatalog ? 'progress_activity' : 'cloud_download'}
+          </span>
+          {isSyncingCatalog ? t('Syncing catalog…') : t('Sync Catalog')}
+        </button>
+        {#if syncedSnapshot}
+          <button
+            type="button"
+            onclick={handleClearCatalogSync}
+            disabled={isSyncingCatalog}
+            class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-2 hover:bg-surface-3 px-3 py-2 text-xs text-text-muted transition-colors sm:w-auto cursor-pointer disabled:opacity-50"
+            title={t('Drop the stored catalog sync and show the built-in model list again')}
+          >
+            <span class="material-symbols-outlined text-sm">undo</span>
+            {t('Clear sync')}
+          </button>
+          <span class="self-center text-xs text-text-subtle" title={syncedSnapshot.source}>
+            {t('Synced')} {new Date(syncedSnapshot.syncedAt).toLocaleString()}
+          </span>
+        {/if}
+      {/if}
     </div>
 
     {#if latestModels.length > 0 || latestError}
@@ -5452,6 +5757,80 @@
         >
           {isApplyingProxy ? 'Stop' : 'Cancel'}
         </button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+<!-- 3a. Delete accounts with non-resetting quota -->
+{#if showDeleteStaleQuotaModal}
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div
+      class="absolute inset-0 bg-black/50 backdrop-blur-[2px] fade-in"
+      onclick={closeDeleteStaleQuotaModal}
+      role="presentation"
+    ></div>
+    <div class="relative flex max-h-[85vh] w-full flex-col bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-elev)] fade-in max-w-lg">
+      <div class="flex shrink-0 items-center justify-between px-6 pt-5 pb-3 border-b border-border-subtle">
+        <h2 class="text-lg font-semibold text-text-main">
+          {t('Delete accounts with non-resetting quota')} ({deleteStaleQuotaTargets.length})
+        </h2>
+        <button
+          type="button"
+          onclick={closeDeleteStaleQuotaModal}
+          disabled={isDeletingStaleQuota}
+          aria-label={t('Close')}
+          class="p-1 rounded text-text-muted hover:text-text-main disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+        >
+          <span class="material-symbols-outlined text-lg">close</span>
+        </button>
+      </div>
+
+      <div class="min-h-0 flex-1 space-y-2 overflow-y-auto custom-scrollbar px-6 py-4">
+        {#if isDeletingStaleQuota}
+          <p class="text-xs text-text-muted" aria-live="polite">
+            Deleting {deleteStaleQuotaDone} / {deleteStaleQuotaTargets.length}…
+          </p>
+        {:else}
+          <p class="text-xs text-text-muted">
+            {t('Accounts below show exhausted quota with no reset ahead. Deleting them cannot be undone.')}
+          </p>
+          <ul class="space-y-1">
+            {#each deleteStaleQuotaTargets.slice(0, 8) as conn}
+              <li class="truncate text-xs text-text-main">• {formatEmailLabel(conn.name || conn.id, $emailPrivacy)}</li>
+            {/each}
+            {#if deleteStaleQuotaTargets.length > 8}
+              <li class="text-xs text-text-muted">… +{deleteStaleQuotaTargets.length - 8} {t('more accounts')}</li>
+            {/if}
+          </ul>
+        {/if}
+      </div>
+
+      <div class="flex shrink-0 items-center justify-end gap-3 px-6 py-4 border-t border-border-subtle">
+        {#if isDeletingStaleQuota}
+          <button
+            type="button"
+            onclick={cancelDeleteStaleQuota}
+            class="px-3 py-1.5 text-xs font-semibold rounded-[8px] bg-surface-2 hover:bg-surface-3 text-text-main border border-border cursor-pointer"
+          >
+            {t('Stop')}
+          </button>
+        {:else}
+          <button
+            type="button"
+            onclick={closeDeleteStaleQuotaModal}
+            class="px-3 py-1.5 text-xs font-semibold rounded-[8px] bg-surface-2 hover:bg-surface-3 text-text-main border border-border cursor-pointer"
+          >
+            {t('Cancel')}
+          </button>
+          <button
+            type="button"
+            onclick={confirmDeleteStaleQuota}
+            class="px-3 py-1.5 text-xs font-semibold rounded-[8px] bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/30 cursor-pointer"
+          >
+            {t('Delete')} ({deleteStaleQuotaTargets.length})
+          </button>
+        {/if}
       </div>
     </div>
   </div>

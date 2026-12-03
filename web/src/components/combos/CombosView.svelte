@@ -28,6 +28,7 @@
   import CombosHeader from './CombosHeader.svelte'
   import CreateComboModal from './CreateComboModal.svelte'
   import ModelPickerModal from './ModelPickerModal.svelte'
+  import { removeDeadDraftModels, isStoppedProbeError } from './pickerData'
   import CapacityAdapterSection from './CapacityAdapterSection.svelte'
   import ConfirmModal from '../../lib/ui/ConfirmModal.svelte'
   import { copyToClipboard } from '../../lib/clipboard'
@@ -80,13 +81,22 @@
   let modelPickerTarget = $state<'combo' | 'vision' | 'audio' | 'judge' | 'router'>('combo')
   let policyCombo = $state<Combo | null>(null)
 
-  // Draft model testing lives here (moved from CreateComboModal) so the Test
-  // Models button can sit inside the model picker: the picker probes the
-  // models currently selected in it, and the results are shared back to the
-  // edit modal's rows.
+  // Draft model testing lives here (moved from CreateComboModal) so both
+  // Test Models buttons — the picker's and the restored edit modal header —
+  // write to the same shared state, and the results show back in the edit
+  // modal's rows. The picker probes the models currently visible in it, top
+  // to bottom in display order; the edit modal probes the combo's own list.
   let isTestingDraft = $state(false)
   let draftTestResults = $state<ComboModelTestResults>({})
   let draftActiveModel = $state<string | null>(null)
+  // Stop for the draft test: `draftTestAbort` kills the in-flight probe
+  // fetch the moment Stop is pressed (otherwise Stop would wait out the
+  // backend's 45s probe cap), and `isStoppingDraft` marks the run as
+  // stopping so the aborted probe carries no verdict instead of a red
+  // badge. Shared like the rest of the draft-test state, so Stop in
+  // either modal halts the one running loop.
+  let isStoppingDraft = $state(false)
+  let draftTestAbort: AbortController | null = null
 
   // Confirm Delete Modal state (upstream confirmState parity). Carries the ids
   // to remove.
@@ -576,23 +586,28 @@
     }
   }
 
-  // Probes the models currently selected in the picker (combo target only),
-  // one at a time so the active model can be shown while it runs. The combo
-  // id is the saved row's when editing, 'draft' while creating — the same
-  // call the old header button made.
-  async function handleTestDraftModels() {
-    if (modelPickerTarget !== 'combo' || isTestingDraft) return
-    const targets = addedModelValues
-    if (targets.length === 0) return
+  // Probes the given draft models one at a time so the active model can be
+  // shown while it runs. The combo id is the saved row's when editing,
+  // 'draft' while creating — the same call the old header button made. The
+  // results are shared state: both the picker button and the restored edit
+  // modal header button write here, and both read the same rows/badge.
+  async function runDraftModelTests(targets: string[]) {
+    if (targets.length === 0 || isTestingDraft) return
     isTestingDraft = true
+    isStoppingDraft = false
     draftActiveModel = null
+    draftTestAbort = new AbortController()
+    const signal = draftTestAbort.signal
     // Clear previous results for a fresh run
     draftTestResults = {}
     try {
       for (const model of targets) {
+        // Cooperative stop: no new probe starts after Stop — the loop
+        // ends here and the partial results above stay as they are.
+        if (signal.aborted) break
         draftActiveModel = model
         try {
-          const res = await api.testComboModels(editingCombo?.id || 'draft', { models: [model], kind: 'llm' })
+          const res = await api.testComboModels(editingCombo?.id || 'draft', { models: [model], kind: 'llm' }, signal)
           const r = res.results?.find((x) => x.model === model)
           if (r) {
             draftTestResults[model] = { ok: r.ok, latencyMs: r.latencyMs, error: r.error }
@@ -600,22 +615,71 @@
             draftTestResults[model] = { ok: false, latencyMs: 0, error: 'No result' }
           }
         } catch (e) {
+          if (isStoppedProbeError(e, isStoppingDraft)) {
+            // Stopped mid-probe: the model was never tested, so it keeps
+            // no result instead of a red badge, and the loop ends.
+            break
+          }
           draftTestResults[model] = { ok: false, latencyMs: 0, error: e instanceof Error ? e.message : String(e) }
         }
       }
     } finally {
       isTestingDraft = false
+      isStoppingDraft = false
       draftActiveModel = null
+      draftTestAbort = null
     }
   }
 
-  // "Add active models": after a probe run, narrow the draft to the models
-  // that answered alive. A model added after the run has no live result, so
-  // it is dropped too — only a live result keeps a model in the list. This
-  // only rewrites the local draft; nothing is saved until the combo's Save.
+  // Stops the draft test in flight, from either modal: aborts the
+  // in-flight probe fetch now, so Stop lands within one probe instead of
+  // waiting out the backend's probe cap. Results probed so far are kept;
+  // a fresh Test Models run clears them and starts over.
+  function stopDraftModelTests() {
+    if (!isTestingDraft) return
+    isStoppingDraft = true
+    draftTestAbort?.abort()
+  }
+
+  // Probes the models currently visible in the picker, top to bottom in
+  // display order, skipping the ones already in the combo (shown blue, never
+  // probed). Sequential by design: the order is the point — the operator
+  // watches the active row walk down the list, instead of the active marker
+  // jumping around in combo-member order. The picker passes its visible
+  // values; the combo id is the saved row's when editing, 'draft' while
+  // creating — the same call the old header button made.
+  async function handleTestDraftModels(visibleValues: string[]) {
+    if (modelPickerTarget !== 'combo' || isTestingDraft) return
+    const targets = visibleValues.filter((v) => !modalModels.includes(v))
+    await runDraftModelTests(targets)
+  }
+
+  // Probes the models already in the combo, from the Test Models button
+  // restored to the edit modal header. No picker-target guard: the picker
+  // may not even be open when this runs.
+  async function handleTestComboModels() {
+    await runDraftModelTests(modalModels)
+  }
+
+  // "Add active models": after a probe run, add the models that answered
+  // alive to the draft. Models already in the combo stay — this only adds
+  // the green ones, it never drops the existing members. This only rewrites
+  // the local draft; nothing is saved until the combo's Save.
   function handleAddActiveModels(aliveValues: string[]) {
     if (modelPickerTarget !== 'combo') return
-    modalModels = [...aliveValues]
+    modalModels = [...new Set([...modalModels, ...aliveValues])]
+  }
+
+  // "Remove inactive models": after a probe run, drop the models that
+  // answered dead from the draft. The green ones stay, and so do any
+  // members never probed. This only rewrites the local draft; nothing is
+  // saved until the combo's Save.
+  function handleRemoveInactiveModels() {
+    const { models, results, removed } = removeDeadDraftModels(modalModels, draftTestResults)
+    if (removed === 0) return
+    modalModels = models
+    draftTestResults = results
+    notifications.success(`Removed ${removed} inactive model${removed === 1 ? '' : 's'} from the combo draft.`)
   }
   async function handleDeleteCombos() {
     if (!confirmState) return
@@ -923,9 +987,13 @@
     onClose={closeModal}
     onSave={handleSaveCombo}
     onOpenModelPicker={() => openModelPicker('combo')}
+    onTestModels={handleTestComboModels}
+    onStopTestModels={stopDraftModelTests}
+    onRemoveInactiveModels={handleRemoveInactiveModels}
     onUpdateModels={(newModels) => (modalModels = newModels)}
     draftTestResults={draftTestResults}
     isTestingDraft={isTestingDraft}
+    isStoppingDraft={isStoppingDraft}
     draftActiveModel={draftActiveModel}
   />
 {/key}
@@ -945,8 +1013,10 @@
   onDeselectAll={handleDeselectAllModels}
   testResults={draftTestResults}
   isTesting={isTestingDraft}
+  isStoppingTest={isStoppingDraft}
   activeTestModel={draftActiveModel}
   onTestModels={handleTestDraftModels}
+  onStopTestModels={stopDraftModelTests}
   onAddActiveModels={handleAddActiveModels}
   onClose={() => (showModelPicker = false)}
 />

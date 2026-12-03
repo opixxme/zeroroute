@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/proxy"
 )
 
 func TestOpencodeStealthClient_BunProfileSpec(t *testing.T) {
@@ -67,6 +68,32 @@ func TestOpencodeStealthClient_ProxyPropagation(t *testing.T) {
 	}
 	if got := opencodeProxyFrom(proxiedClient); got != "http://127.0.0.1:8888" {
 		t.Errorf("expected http://127.0.0.1:8888, got %q", got)
+	}
+
+	// 4. FallbackTransport wrapper (the chat handler's no-pool client) must
+	// not drop the ambient proxy: unwrapping it is what keeps the stealth
+	// client on the egress proxy instead of dialing opencode.ai direct,
+	// which the sandbox answers with plaintext and fails the TLS handshake.
+	fallbackClient := &http.Client{
+		Transport: proxy.NewFallbackTransport(proxiedClient.Transport),
+	}
+	if got := opencodeProxyFrom(fallbackClient); got != "http://127.0.0.1:8888" {
+		t.Errorf("expected http://127.0.0.1:8888 through FallbackTransport, got %q", got)
+	}
+
+	// 5. Strict-pool wrapper must keep the pool proxy for the same reason:
+	// dropping it would send a strict connection out over the direct IP.
+	strictClient := proxy.ForbidDirectReplay(proxiedClient)
+	if got := opencodeProxyFrom(strictClient); got != "http://127.0.0.1:8888" {
+		t.Errorf("expected http://127.0.0.1:8888 through ForbidDirectReplay, got %q", got)
+	}
+
+	// 6. FallbackTransport over a plain base still dials direct.
+	plainFallbackClient := &http.Client{
+		Transport: proxy.NewFallbackTransport(&http.Transport{}),
+	}
+	if got := opencodeProxyFrom(plainFallbackClient); got != "" {
+		t.Errorf("expected empty proxy through FallbackTransport over plain base, got %q", got)
 	}
 }
 

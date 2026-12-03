@@ -44,12 +44,20 @@
     onSelectAll?: (modelValues: string[]) => void
     /** Batch-deselect the visible values in one call; falls back to looping onDeselect. */
     onDeselectAll?: (modelValues: string[]) => void
-    /** Dead/alive probe results for the models currently added, keyed by model value. */
+    /** Dead/alive probe results for the models probed in this run, keyed by model value. */
     testResults?: ComboModelTestResults
     isTesting?: boolean
+    /** True between pressing Stop and the running loop actually ending. */
+    isStoppingTest?: boolean
     activeTestModel?: string | null
-    /** Probe the models currently added in the picker (combo target only). */
-    onTestModels?: () => void
+    /** Probe the models currently visible in the picker, top to bottom in
+     * display order (combo target only). The handler skips the ones already
+     * in the combo — those read blue, never probed. */
+    onTestModels?: (visibleValues: string[]) => void
+    /** Stop the draft test in flight — the Stop button next to Test
+     * Models, shown while a run is in progress. Aborts the in-flight
+     * probe and ends the loop, keeping the partial results probed so far. */
+    onStopTestModels?: () => void
     /** Narrow the selection to the models that probed alive. */
     onAddActiveModels?: (aliveValues: string[]) => void
     onClose: () => void
@@ -73,8 +81,10 @@
     onDeselectAll,
     testResults,
     isTesting = false,
+    isStoppingTest = false,
     activeTestModel = null,
     onTestModels,
+    onStopTestModels,
     onAddActiveModels,
     onClose,
   }: Props = $props()
@@ -111,6 +121,7 @@
       customModels: customModels ?? fetchedExtras.customModels,
       disabledModels: disabledModels ?? fetchedExtras.disabledModels,
       deprecations: deprecations ?? fetchedExtras.deprecations,
+      syncedModels: fetchedExtras.syncedModels,
     })
   )
   let filteredCombos = $derived(
@@ -131,10 +142,14 @@
   // adapters save on every toggle, and judge/router pick a single model and
   // close, so there is no draft list to probe there.
   let canTest = $derived(target === 'combo' && !!onTestModels)
-  // The summary counts only results for models still added: a result for a
-  // model removed since the run must not inflate the badge.
-  let testSummary = $derived(resolveTestSummary(testResults ?? {}, addedModelValues))
-  let aliveValues = $derived(resolveAliveValues(testResults ?? {}, addedModelValues))
+  // The summary counts the current run's results: the run covers the visible
+  // models, so a result for a model not (yet) in the combo still counts.
+  let testSummary = $derived(resolveTestSummary(testResults ?? {}))
+  let aliveValues = $derived(resolveAliveValues(testResults ?? {}))
+  // What a run would actually probe: the visible models not already in the
+  // combo. The ones already in read blue and are skipped, so when every
+  // visible model is already in there is nothing to test.
+  let testableValues = $derived(visibleValues.filter((v) => !addedModelValues.includes(v)))
 
   function handleAddActiveModels() {
     if (!onAddActiveModels || aliveValues.length === 0) return
@@ -270,14 +285,16 @@
             {#if canTest}
               <button
                 type="button"
-                disabled={addedModelValues.length === 0 || isTesting}
-                onclick={() => onTestModels?.()}
+                disabled={testableValues.length === 0 || isTesting}
+                onclick={() => onTestModels?.(visibleValues)}
                 class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-text-muted hover:text-text-main hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 whitespace-nowrap"
-                title={addedModelValues.length === 0
+                title={visibleValues.length === 0
                   ? t('No models to test')
-                  : isTesting
-                    ? t('Testing draft models...')
-                    : t('Test draft models (Dead/Alive check)')}
+                  : testableValues.length === 0
+                    ? t('All visible models are already in the combo')
+                    : isTesting
+                      ? t('Testing draft models...')
+                      : t('Test visible models (Dead/Alive check)')}
               >
                 {#if isTesting}
                   <span class="material-symbols-outlined animate-spin text-[13px] text-brand-500 shrink-0">progress_activity</span>
@@ -286,6 +303,21 @@
                 {/if}
                 <span>{isTesting ? t('Testing...') : t('Test Models')}</span>
               </button>
+              {#if isTesting}
+                <!-- Stop: aborts the in-flight probe and ends the run,
+                     keeping the partial results. Disabled once pressed,
+                     until the loop actually ends and Test comes back. -->
+                <button
+                  type="button"
+                  disabled={isStoppingTest}
+                  onclick={() => onStopTestModels?.()}
+                  class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 dark:text-rose-400 dark:hover:text-rose-300 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 whitespace-nowrap"
+                  title={t('Stop')}
+                >
+                  <span class="material-symbols-outlined text-[13px] shrink-0">stop</span>
+                  <span>{isStoppingTest ? 'Stopping...' : t('Stop')}</span>
+                </button>
+              {/if}
               {#if testSummary.total > 0}
                 <span class="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0 whitespace-nowrap">
                   {testSummary.alive}/{testSummary.total} Alive
@@ -336,6 +368,7 @@
                   testActive={isTesting && activeTestModel === combo.name}
                   testLatencyMs={testResults?.[combo.name]?.latencyMs}
                   testError={testResults?.[combo.name]?.error}
+                  testSkipped={target === 'combo' && addedModelValues.includes(combo.name)}
                   onToggle={handleToggle}
                 />
               {/each}
@@ -372,6 +405,7 @@
                   testActive={isTesting && activeTestModel === model.value}
                   testLatencyMs={testResults?.[model.value]?.latencyMs}
                   testError={testResults?.[model.value]?.error}
+                  testSkipped={target === 'combo' && addedModelValues.includes(model.value)}
                   onToggle={handleToggle}
                 />
               {/each}

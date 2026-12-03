@@ -53,8 +53,11 @@ func TestUsageNoCredentialResult(t *testing.T) {
 			name: "tokenharbor without fetcher falls back to locks",
 			provider: "tokenharbor",
 			data: map[string]any{
-				"rateLimitedUntil":    "2026-12-02T00:00:00Z",
-				"modelLock_gpt-6-sol": "2026-12-02T01:00:00Z",
+				// Future resets: the fallback only reports locks that have
+				// not expired yet (expired ones are skipped — see
+				// TestUsageLocalFallbackQuotas_SkipsExpiredResets).
+				"rateLimitedUntil":    "2027-01-02T00:00:00Z",
+				"modelLock_gpt-6-sol": "2027-01-02T01:00:00Z",
 			},
 			wantOK: true, wantPlan: "tokenharbor", wantQuotaKey: "default",
 		},

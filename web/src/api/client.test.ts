@@ -316,3 +316,95 @@ describe('dashboard API authentication and errors', () => {
     })
   })
 })
+
+describe('testComboModels abort signal', () => {
+  const storage: Record<string, string> = {}
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => storage[key] ?? null,
+      setItem: (key: string, value: string) => {
+        storage[key] = value
+      },
+      removeItem: (key: string) => {
+        delete storage[key]
+      },
+    },
+  })
+
+  const okBody = {
+    comboId: 'draft',
+    summary: { total: 1, alive: 0, dead: 1 },
+    results: [],
+  }
+
+  function installFetch(
+    impl: (url: string, options?: RequestInit) => Promise<unknown>,
+  ): () => void {
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = impl as typeof fetch
+    return () => {
+      globalThis.fetch = originalFetch
+    }
+  }
+
+  it('passes a signal through so Stop can abort the in-flight probe', async () => {
+    const seen: RequestInit[] = []
+    const restore = installFetch(async (_url: string, options?: RequestInit) => {
+      seen.push(options ?? {})
+      return { status: 200, ok: true, json: async () => okBody }
+    })
+    try {
+      const controller = new AbortController()
+      await api.testComboModels('draft', { models: ['oc/x'] }, controller.signal)
+      expect(seen.length).toBe(1)
+      expect(seen[0].signal).toBeInstanceOf(AbortSignal)
+      expect(seen[0].signal?.aborted).toBe(false)
+    } finally {
+      restore()
+    }
+  })
+
+  it('aborts the in-flight probe when the caller signal aborts', async () => {
+    const restore = installFetch(
+      (_url: string, options?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          options?.signal?.addEventListener(
+            'abort',
+            () => reject(Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' })),
+            { once: true },
+          )
+        }),
+    )
+    try {
+      const controller = new AbortController()
+      const pending = api.testComboModels('draft', { models: ['oc/x'] }, controller.signal)
+      const assertion = pending.then(
+        () => {
+          throw new Error('expected the probe to reject on abort')
+        },
+        (err: unknown) => err,
+      )
+      controller.abort()
+      const err = await assertion
+      expect((err as { name?: string }).name).toBe('AbortError')
+    } finally {
+      restore()
+    }
+  })
+
+  it('sends no signal when none is passed (unchanged behaviour)', async () => {
+    const seen: RequestInit[] = []
+    const restore = installFetch(async (_url: string, options?: RequestInit) => {
+      seen.push(options ?? {})
+      return { status: 200, ok: true, json: async () => okBody }
+    })
+    try {
+      await api.testComboModels('draft', { models: ['oc/x'] })
+      expect(seen.length).toBe(1)
+      expect(seen[0].signal).toBeUndefined()
+    } finally {
+      restore()
+    }
+  })
+})

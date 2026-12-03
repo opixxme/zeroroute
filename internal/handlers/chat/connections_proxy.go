@@ -55,9 +55,15 @@ func logProxyOnce(poolID, proxyURLStr, proxyType string) {
 }
 
 // GetClientForConnection returns an http.Client configured with ProxyPool transport if set.
-// A connection bound to a pool that cannot serve traffic gets an error instead of a
-// client: silently dropping the pool would send the request out from the real IP,
-// which is the one thing the assignment exists to prevent.
+// A connection bound to a pool that cannot serve traffic gets the direct
+// client when the assignment is lax, and an error when it is strict:
+// silently dropping a strict pool would send the request out from the real
+// IP, which is the one thing the assignment exists to prevent. A lax pool is
+// a preference, not a guarantee — failing closed on it left a provider that
+// can still answer unreachable while the operator's pool is down, and the
+// dashboard already shows the connection as unusable. The binding is cleared
+// on the returned connection data so the attempt is logged and treated as
+// direct downstream (egress, strict marking, relay resolution).
 func (h *ChatHandler) GetClientForConnection(connData *ConnectionData) (*http.Client, error) {
 	return h.getClientForConnection(connData)
 }
@@ -84,42 +90,60 @@ func (h *ChatHandler) getClientForConnection(connData *ConnectionData) (*http.Cl
 	proxyIntended := connData.ProxyPoolID != ""
 
 	// 1. Resolve from ProxyPool. A pool that cannot serve traffic (deleted,
-	// inactive, or carrying no URL) makes the request fail: silently going
-	// direct would publish the operator's egress IP, which is the one thing a
-	// proxy was assigned to prevent, and the dashboard would keep showing the
-	// connection as proxied.
+	// inactive, or carrying no URL) fails the request when the assignment is
+	// strict, and degrades to the direct client otherwise: the pool is a
+	// preference the operator's dashboard already shows as down, not a
+	// guarantee, and the direct attempt is what the probe and transport
+	// retry layers already do when a live proxy refuses. The binding is
+	// cleared on the connection data so the attempt is logged and treated
+	// as direct downstream (egress, strict marking, relay resolution).
 	if connData.ProxyPoolID != "" {
 		pool, err := h.Repo.GetProxyPool(connData.ProxyPoolID)
+		poolID := connData.ProxyPoolID
 		switch {
 		case err != nil || pool == nil:
-			log.Warn("proxy", "assigned pool not found", "pool", connData.ProxyPoolID)
-			return nil, fmt.Errorf("proxy pool %q is assigned but does not exist", connData.ProxyPoolID)
+			if connData.StrictProxy {
+				log.Warn("proxy", "assigned pool not found", "pool", poolID)
+				return nil, fmt.Errorf("proxy pool %q is assigned but does not exist", poolID)
+			}
+			log.Warn("proxy", "assigned pool not found, falling back to direct", "pool", poolID)
+			connData.ProxyPoolID = ""
 		case !pool.IsActive:
-			log.Warn("proxy", "assigned pool is inactive", "pool", connData.ProxyPoolID)
-			return nil, fmt.Errorf("proxy pool %q is assigned but inactive", connData.ProxyPoolID)
-		}
-		proxyURLStr = pool.NextURL()
-		if proxyURLStr == "" {
-			log.Warn("proxy", "assigned pool has no url", "pool", connData.ProxyPoolID)
-			return nil, fmt.Errorf("proxy pool %q is assigned but carries no url", connData.ProxyPoolID)
-		}
-		proxyType = pool.Type
-		strictProxy = pool.StrictProxy
-		// Name the pool for the log line. The lookup already happened, so this
-		// costs nothing, and "Vercel Relay" answers a question a UUID cannot.
-		connData.ResolvedProxyPool = pool.Name
+			if pool.StrictProxy || connData.StrictProxy {
+				log.Warn("proxy", "assigned pool is inactive", "pool", poolID)
+				return nil, fmt.Errorf("proxy pool %q is assigned but inactive", poolID)
+			}
+			log.Warn("proxy", "assigned pool is inactive, falling back to direct", "pool", poolID)
+			connData.ProxyPoolID = ""
+		default:
+			proxyURLStr = pool.NextURL()
+			if proxyURLStr == "" {
+				if pool.StrictProxy || connData.StrictProxy {
+					log.Warn("proxy", "assigned pool has no url", "pool", poolID)
+					return nil, fmt.Errorf("proxy pool %q is assigned but carries no url", poolID)
+				}
+				log.Warn("proxy", "assigned pool has no url, falling back to direct", "pool", poolID)
+				connData.ProxyPoolID = ""
+			} else {
+				proxyType = pool.Type
+				strictProxy = pool.StrictProxy
+				// Name the pool for the log line. The lookup already happened, so this
+				// costs nothing, and "Vercel Relay" answers a question a UUID cannot.
+				connData.ResolvedProxyPool = pool.Name
 
-		if pool.IsEdgeRelay() {
-			// A relay is an HTTPS endpoint that forwards on x-relay-target /
-			// x-relay-path, not a CONNECT proxy: dialing it with http.ProxyURL
-			// answers "malformed HTTP status code" (see db.ProxyPool.IsEdgeRelay).
-			//
-			// The client carries the relay as a RoundTripper, so every provider
-			// — including one added later, and every request an executor builds
-			// itself — leaves through the relay without provider-specific code.
-			// The dial moves; the request keeps the URL it was built for.
-			logProxyOnce(connData.ProxyPoolID, proxyURLStr, proxyType)
-			return h.relayClient(proxyURLStr), nil
+				if pool.IsEdgeRelay() {
+					// A relay is an HTTPS endpoint that forwards on x-relay-target /
+					// x-relay-path, not a CONNECT proxy: dialing it with http.ProxyURL
+					// answers "malformed HTTP status code" (see db.ProxyPool.IsEdgeRelay).
+					//
+					// The client carries the relay as a RoundTripper, so every provider
+					// — including one added later, and every request an executor builds
+					// itself — leaves through the relay without provider-specific code.
+					// The dial moves; the request keeps the URL it was built for.
+					logProxyOnce(connData.ProxyPoolID, proxyURLStr, proxyType)
+					return h.relayClient(proxyURLStr), nil
+				}
+			}
 		}
 	}
 
@@ -174,8 +198,15 @@ func (h *ChatHandler) getClientForConnection(connData *ConnectionData) (*http.Cl
 		// strict connection that is a refusal, not a reason to leave directly.
 		if connData.ProxyPoolID != "" {
 			// The connection is bound to this pool, so a URL the transport
-			// cannot parse is a broken assignment, not a missing one.
-			return nil, fmt.Errorf("proxy pool %q has an unparseable url", connData.ProxyPoolID)
+			// cannot parse is a broken assignment, not a missing one — unless
+			// the assignment is lax, in which case it degrades to direct
+			// like every other unusable pool above.
+			if strictProxy || connData.StrictProxy {
+				return nil, fmt.Errorf("proxy pool %q has an unparseable url", connData.ProxyPoolID)
+			}
+			log.Warn("proxy", "assigned pool url unparseable, falling back to direct", "pool", connData.ProxyPoolID)
+			connData.ProxyPoolID = ""
+			return h.Client, nil
 		}
 		if strictProxy {
 			log.Error("proxy", "strict proxy enabled but proxy url invalid", "url", proxyURLStr)

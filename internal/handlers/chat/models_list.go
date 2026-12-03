@@ -5,6 +5,7 @@ package chat
 import (
 	"context"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 
@@ -444,7 +445,7 @@ func (h *ChatHandler) buildModelsListForMode(
 	}
 
 	if catalogWhenEmpty || mode == modeListCatalog {
-		for alias, models := range providers.ProviderModels {
+		for alias, models := range providers.EffectiveProviderModels() {
 			if canon := providers.ResolveAlias(alias); canon != alias && providers.GetProviderAlias(canon) != alias {
 				continue
 			}
@@ -501,14 +502,31 @@ func (h *ChatHandler) buildModelsListForMode(
 		conn := firstPerProvider[provID]
 		data = h.appendConnectionModels(ctx, data, seen, conn, provID, customs, aliases, nodePrefixes, isDisabled)
 	}
-	// 4. Connected mode additionally publishes the noAuth registry providers
-	// that have no connection row, mirroring the dashboard picker, which keeps
-	// every noAuth provider selectable regardless of connections. A provider
-	// already covered by an active connection is skipped: that connection's
-	// enabledModels / live catalog has decided its model set, and re-adding the
-	// static catalog here would re-publish models the connection pinned out.
-	if filterConnected {
+	// 4. The noAuth registry providers publish even with no connection row,
+	// in connected mode and in the default listing alike, mirroring the
+	// dashboard picker, which keeps every noAuth provider selectable
+	// regardless of connections. Upstream does the same inside buildModelsList
+	// (decolua/9router src/app/api/v1/models/route.js): every noAuth entry
+	// of FREE_PROVIDERS is injected into the connection map, so opencode
+	// and friends are exposed without an account. A provider already
+	// covered by an active connection is skipped: that connection's
+	// enabledModels / live catalog has decided its model set, and re-adding
+	// the static catalog here would re-publish models the connection pinned
+	// out. (Catalog mode ?all=1 dumps the whole registry already, and the
+	// fresh-install / all-inactive dump above covers the no-connection
+	// states, so this pass only runs for the two connection-scoped modes.)
+	if filterConnected || mode == modeListAll {
 		data = appendNoAuthCatalogModels(data, seen, order, isDisabled)
+	}
+	// 5. The default listing also publishes a synced catalog: a provider
+	// whose model list was synced from upstream has no connection row to
+	// publish through, so without this pass a sync would change the
+	// dashboard but leave /v1/models advertising nothing for it. Only
+	// synced noAuth providers publish here — a keyed provider's models are
+	// only callable through an account, and a sync alone must not advertise
+	// them.
+	if mode == modeListAll {
+		data = h.appendSyncedNoAuthModels(data, seen, order, isDisabled, customs)
 	}
 
 	return finalizeModels(data)
@@ -704,11 +722,12 @@ func (h *ChatHandler) appendConnectionModels(
 }
 
 // appendNoAuthCatalogModels publishes the static catalog of every noAuth
-// registry provider that has no active connection row. Connected mode lists
-// connections only, so without this pass a single configured connection would
-// make every noAuth provider (opencode and friends) vanish from the response
-// while the dashboard picker still shows them. Providers in `connected` are
-// skipped because their connection already decided the model set.
+// registry provider that has no active connection row. The connection-scoped
+// modes list connections only, so without this pass a single configured
+// connection would make every noAuth provider (opencode and friends) vanish
+// from the response while the dashboard picker still shows them. Providers in
+// `connected` are skipped because their connection already decided the model
+// set.
 func appendNoAuthCatalogModels(
 	data []ModelInfoObject,
 	seen map[string]bool,
@@ -726,7 +745,18 @@ func appendNoAuthCatalogModels(
 		}
 	}
 
-	for alias, modelIDs := range providers.ProviderModels {
+	// EffectiveProviderModels is a map, so range order is random per call:
+	// sort the aliases first, or two identical /v1/models requests answer
+	// with the same models in a different order (TestHandleModels_StableKeyOrder).
+	effective := providers.EffectiveProviderModels()
+	aliases := make([]string, 0, len(effective))
+	for alias := range effective {
+		aliases = append(aliases, alias)
+	}
+	sort.Strings(aliases)
+
+	for _, alias := range aliases {
+		modelIDs := effective[alias]
 		if covered[alias] {
 			continue
 		}
@@ -754,6 +784,85 @@ func appendNoAuthCatalogModels(
 				continue
 			}
 			data = appendStaticModel(data, seen, alias, modelID)
+		}
+	}
+	return data
+}
+
+// appendSyncedNoAuthModels publishes the synced catalog of every noAuth
+// provider that has one and no active connection row, in the default
+// listing. The synced list replaces the shipped one (GetProviderModels
+// already returns it), and operator-registered custom models for the same
+// provider are merged in, so the listing agrees with the dashboard picker,
+// which shows both.
+func (h *ChatHandler) appendSyncedNoAuthModels(
+	data []ModelInfoObject,
+	seen map[string]bool,
+	connected []string,
+	isDisabled func(provider, modelID string) bool,
+	customs map[string][]*db.CustomModel,
+) []ModelInfoObject {
+	covered := make(map[string]bool, len(connected)*2)
+	for _, provID := range connected {
+		covered[provID] = true
+		if canon := providers.ResolveAlias(provID); canon != "" {
+			covered[canon] = true
+		}
+		if alias := providers.GetProviderAlias(provID); alias != "" {
+			covered[alias] = true
+		}
+	}
+	for _, provider := range providers.SyncedModelProviders() {
+		if covered[provider] || !providers.IsNoAuthProvider(provider) || hiddenProvider(provider) {
+			continue
+		}
+		alias := providers.GetProviderAlias(provider)
+		if alias == "" {
+			alias = provider
+		}
+		if covered[alias] {
+			continue
+		}
+		for _, modelID := range providers.GetProviderModels(provider) {
+			if isDisabled(alias, modelID) || isDisabled(provider, modelID) ||
+				!isLLMModelEntry(alias, alias, provider, modelID, false) {
+				continue
+			}
+			data = appendStaticModel(data, seen, alias, modelID)
+		}
+		for _, key := range []string{alias, provider} {
+			for _, cm := range customs[key] {
+				if !isLLMCustomModel(cm.Type) {
+					continue
+				}
+				if isDisabled(alias, cm.ID) || isDisabled(provider, cm.ID) {
+					continue
+				}
+				h.registerCustomModelCaps(alias, key, cm)
+				fullID := alias + "/" + cm.ID
+				if seen[fullID] {
+					continue
+				}
+				seen[fullID] = true
+				ctxLen, maxOut := declaredTokenLimits(cm)
+				caps := providers.GetCapabilitiesDetailForModel(alias, cm.ID)
+				if caps.ContextWindow > 0 && ctxLen == 0 {
+					ctxLen = caps.ContextWindow
+				}
+				if maxOut == 0 {
+					maxOut = caps.MaxOutput
+				}
+				ctxLen, maxOut = fillTokenLimitGaps(ctxLen, maxOut, fullID, cm.ID)
+				data = append(data, ModelInfoObject{
+					ID:                  fullID,
+					Object:              "model",
+					OwnedBy:             alias,
+					Capabilities:        &caps,
+					ContextLength:       optionalTokenLimit(ctxLen),
+					MaxCompletionTokens: optionalTokenLimit(maxOut),
+					Pricing:             pricing.BuildOpenRouterPricing(alias, cm.ID),
+				})
+			}
 		}
 	}
 	return data

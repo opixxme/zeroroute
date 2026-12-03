@@ -1,6 +1,7 @@
 // 9RouterX — all source code port and modification by https://github.com/yanstd888/ — https://t.me/aiclub_id
 // ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 import type { Combo, ProviderConnection, ProviderNode } from '../../api/client'
+import { isAbortError } from '../connections/boundedSweep'
 import { getModelCaps, getModelKind, getModelsByProviderId, PROVIDER_ID_TO_ALIAS } from '../../lib/models'
 import { PROVIDER_CATALOG, isChatProvider } from '../../lib/providers'
 import { parseSearchQuery, matchesSearch } from '../../lib/modelSearchFilter'
@@ -44,6 +45,8 @@ export interface PickerExtras {
   disabledModels?: Record<string, string[]>
   /** Deprecations keyed "<provider>/<model>", from /api/models/deprecations. */
   deprecations?: Record<string, unknown>
+  /** Stored catalog syncs, keyed by canonical provider id or alias. */
+  syncedModels?: Record<string, Array<{ id: string; name?: string; kind?: string }>>
 }
 
 export function resolveModelPickerGroups(
@@ -79,7 +82,13 @@ export function resolveModelPickerGroups(
       continue
     }
     const alias = catItem.alias || PROVIDER_ID_TO_ALIAS[catItem.id] || catItem.id
-    const rawModels = getModelsByProviderId(catItem.id)
+    // A stored catalog sync replaces the shipped list as the base list for
+    // this provider; custom models are still appended after it and disabled
+    // ids still filtered out, exactly like the provider detail page.
+    const synced = extras.syncedModels?.[catItem.id] || extras.syncedModels?.[alias]
+    const rawModels: Array<{ id: string; name?: string; kind?: string }> = synced
+      ? synced.map((m) => ({ id: m.id, name: m.name || m.id, kind: m.kind }))
+      : getModelsByProviderId(catItem.id)
     const hardcodedIds = new Set((rawModels || []).map((m) => m.id))
     const hasHardcoded = (rawModels || []).length > 0
 
@@ -353,30 +362,64 @@ export function resolveVisiblePickerValues(
   return values
 }
 
-// resolveTestSummary counts dead/alive probe results for the models
-// currently added in the picker: results for models removed since the run
-// don't inflate the badge.
+// resolveTestSummary counts dead/alive probe results of the current run:
+// the results map is cleared at the start of every run, so every entry in
+// it is a model probed in this run — including models not (yet) in the
+// combo, which the picker run now covers (it skips only the ones already
+// in the combo).
 export function resolveTestSummary(
   results: Record<string, { ok: boolean }> = {},
-  addedValues: string[] = []
 ): { alive: number; total: number } {
-  let alive = 0
-  let total = 0
-  for (const value of addedValues) {
-    const result = results[value]
-    if (!result) continue
-    total += 1
-    if (result.ok) alive += 1
+  const values = Object.values(results)
+  return {
+    alive: values.filter((result) => result.ok).length,
+    total: values.length,
   }
-  return { alive, total }
 }
 
-// resolveAliveValues returns the added models whose probe answered alive,
-// in selection order: the "add active models" action narrows the draft to
-// exactly this list.
+// resolveAliveValues returns the models whose probe answered alive, in
+// probe order: the "add active models" action adds exactly this list to
+// the combo.
 export function resolveAliveValues(
   results: Record<string, { ok: boolean }> = {},
-  addedValues: string[] = []
 ): string[] {
-  return addedValues.filter((value) => results[value]?.ok === true)
+  return Object.entries(results)
+    .filter(([, result]) => result.ok)
+    .map(([value]) => value)
+}
+
+// isStoppedProbeError reports whether a probe rejection is the draft-test
+// Stop aborting the in-flight probe: an AbortError raised while stopping
+// carries no verdict, so the model stays untested instead of wearing a
+// failed badge. Any other rejection — including a probe that hit its own
+// timeout — is a dead model, not a stop.
+export function isStoppedProbeError(err: unknown, stopping: boolean): boolean {
+  return stopping && isAbortError(err)
+}
+
+// removeDeadDraftModels drops the draft entries whose probe answered dead
+// and prunes only their results, so the Alive badge keeps counting the
+// draft that is left. Entries never probed — or probed alive — stay, and
+// a dead model listed twice loses both copies. Results for dead models
+// that were never in the draft (e.g. probed in the picker but not added)
+// are left alone.
+export function removeDeadDraftModels<T extends { ok: boolean }>(
+  models: string[] = [],
+  results: Record<string, T> = {},
+): { models: string[]; results: Record<string, T>; removed: number } {
+  const dead = new Set(
+    Object.entries(results)
+      .filter(([, result]) => !result.ok)
+      .map(([value]) => value),
+  )
+  const removedValues = new Set(models.filter((m) => dead.has(m)))
+  if (removedValues.size === 0) return { models, results, removed: 0 }
+  const nextModels = models.filter((m) => !removedValues.has(m))
+  return {
+    models: nextModels,
+    results: Object.fromEntries(
+      Object.entries(results).filter(([k]) => !removedValues.has(k)),
+    ) as Record<string, T>,
+    removed: models.length - nextModels.length,
+  }
 }

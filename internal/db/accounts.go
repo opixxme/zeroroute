@@ -317,7 +317,17 @@ func (r *Repo) IsProviderAvailable(provider, model string) bool {
 }
 
 // ResetProviderHealth clears modelLock_* fields on connections, matching
-// Next.js clearAccountError semantics.
+// Next.js clearAccountError semantics — and, on an explicit operator reset,
+// the account-level health state that would otherwise keep the dashboard
+// showing the account as exhausted forever: rateLimitedUntil, status,
+// lastError and errorCode. Only the cooldown timestamps expire on their own;
+// status='error' + a stale 429 errorCode are only ever overwritten by a new
+// request outcome, and a keyless account never produces one, so without this
+// even a manual reset left the display stuck (quota-tidak-reset.md §C).
+// What is deliberately NOT cleared: testStatus (a fresh probe result, not
+// stale state — the next probe rewrites it), oauthLockedUntil /
+// oauthFailureCount (a different mechanism: an OAuth grant lock, not quota),
+// and any credential material.
 //   - provider="" and model="" → all connections
 //   - model="" → all connections for provider
 //   - both set → specific provider + model on all its connections
@@ -332,8 +342,8 @@ func (r *Repo) ResetProviderHealth(provider, model string) error {
 }
 
 // listConnectionData drains a providerConnections id/data query and closes
-// its rows before returning. The clear*ModelLocks helpers write per row
-// (clearConnectionModelLocks / Exec), and a nested pool checkout while the
+// its rows before returning. The clear* helpers write per row
+// (clearConnectionHealth / Exec), and a nested pool checkout while the
 // SELECT rows are still open can deadlock the pool the same way
 // GetProviderConnections did: the writer waits for a connection the open
 // rows will never release. Collect first, then write.
@@ -363,7 +373,7 @@ func (r *Repo) clearAllModelLocks() error {
 		return err
 	}
 	for _, p := range pairs {
-		if err := r.clearConnectionModelLocks(p.id, p.data); err != nil {
+		if err := r.clearConnectionHealth(p.id, p.data); err != nil {
 			return err
 		}
 	}
@@ -376,7 +386,7 @@ func (r *Repo) clearProviderModelLocks(provider string) error {
 		return err
 	}
 	for _, p := range pairs {
-		if err := r.clearConnectionModelLocks(p.id, p.data); err != nil {
+		if err := r.clearConnectionHealth(p.id, p.data); err != nil {
 			return err
 		}
 	}
@@ -398,7 +408,7 @@ func (r *Repo) clearSpecificModelLock(provider, model string) error {
 			continue
 		}
 		if _, err := r.db.Exec(
-			`UPDATE providerConnections SET data = json_set(data, ?, json('null'), '$.backoffLevel', 0), updatedAt = datetime('now') WHERE id = ?`,
+			`UPDATE providerConnections SET data = json_set(data, ?, json('null'), '$.backoffLevel', 0, `+healthResetAccountFields+`), updatedAt = datetime('now') WHERE id = ?`,
 			key, p.id,
 		); err != nil {
 			return fmt.Errorf("clear lock %s on %s: %w", key, p.id, err)
@@ -407,11 +417,22 @@ func (r *Repo) clearSpecificModelLock(provider, model string) error {
 	return nil
 }
 
-func (r *Repo) clearConnectionModelLocks(id, data string) error {
+// healthResetAccountFields is the account-level half of an explicit health
+// reset, shared by the broad and the model-scoped arms: the account-scoped
+// cooldown, the error status and the last error that produced it. It mirrors
+// ClearConnectionRateLimit's field set plus errorCode (which that function
+// leaves alone because a successful request overwrites it with the new
+// outcome, while a manual reset has no new outcome to write). Only used
+// inside a json_set(...) call, so it must stay a bare field list.
+const healthResetAccountFields = `'$.rateLimitedUntil', NULL, '$.lastError', NULL, '$.errorCode', NULL, '$.status', 'active'`
+
+// clearConnectionHealth drops every per-model lock a connection carries and
+// clears its account-level health state (see healthResetAccountFields). It
+// writes even when the connection holds no lock: a lock-free account can
+// still carry a stale rateLimitedUntil / status='error' / errorCode 429 from
+// an earlier failure, and the broad reset exists to clear exactly that.
+func (r *Repo) clearConnectionHealth(id, data string) error {
 	fields := listModelLockJSONKeys(data)
-	if len(fields) == 0 {
-		return nil
-	}
 	q := "UPDATE providerConnections SET data = json_set(data"
 	args := make([]any, 0, len(fields)*2+2)
 	for _, f := range fields {
@@ -421,7 +442,7 @@ func (r *Repo) clearConnectionModelLocks(id, data string) error {
 		// reads the dot as a child step instead of part of the key name.
 		args = append(args, "$.\""+f+"\"")
 	}
-	q += ", '$.backoffLevel', 0), updatedAt = datetime('now') WHERE id = ?"
+	q += ", '$.backoffLevel', 0, " + healthResetAccountFields + "), updatedAt = datetime('now') WHERE id = ?"
 	args = append(args, id)
 	_, err := r.db.Exec(q, args...)
 	return err

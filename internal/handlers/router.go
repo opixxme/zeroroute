@@ -313,6 +313,11 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	r.Delete("/api/providers/{id}/models", dashH.HandleDeleteProviderModels)
 	r.Get("/api/providers/{id}/overrides", dashH.HandleGetProviderOverrides)
 	r.Put("/api/providers/{id}/overrides", dashH.HandleSaveProviderOverrides)
+	// Catalog sync: replaces a provider's model list with its upstream
+	// catalog (ModelsFetcher). The GET reads the stored snapshots.
+	r.Post("/api/providers/{id}/sync-models", dashH.HandleSyncProviderCatalog)
+	r.Get("/api/providers/synced-models", dashH.HandleGetSyncedModels)
+	r.Delete("/api/providers/{id}/sync-models", dashH.HandleClearSyncedModels)
 
 	r.Get("/api/combos", dashH.HandleGetCombos)
 	r.Post("/api/combos", dashH.HandleCreateCombo)

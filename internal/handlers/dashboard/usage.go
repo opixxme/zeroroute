@@ -173,20 +173,39 @@ func (h *DashboardHandler) HandleGetConnectionUsage(w http.ResponseWriter, r *ht
 // without any live read: a rate-limit reset and per-model locks stored on the
 // row itself. This is the answer HandleGetConnectionUsage gives when no live
 // fetcher answers, and the no-credential fast path returns it directly.
+//
+// Only resets still in the future are reported. A rateLimitedUntil or
+// modelLock_* timestamp that already passed means the quota already came
+// back — routing stopped honouring it the moment it expired — so reporting
+// it as "0% remaining, resets at <past>" made the dashboard show quotas
+// that never reset (677 connections on the 28 Nov 2026 backup). An
+// unparseable timestamp is kept: a malformed value is a data problem the
+// dashboard should still surface, not silently hide.
 func usageLocalFallbackQuotas(data map[string]any, provider string) map[string]any {
+	return usageLocalFallbackQuotasAt(data, provider, time.Now().UTC())
+}
+
+// usageLocalFallbackQuotasAt is usageLocalFallbackQuotas with an injectable
+// clock, so tests can pin "now" instead of racing the wall clock.
+func usageLocalFallbackQuotasAt(data map[string]any, provider string, now time.Time) map[string]any {
 	respQuotas := make(map[string]any)
 	if data != nil {
 		if rateLimitedUntil, ok := data["rateLimitedUntil"].(string); ok && rateLimitedUntil != "" {
-			respQuotas["default"] = map[string]any{
-				"remainingPercentage": 0,
-				"resetAt":             rateLimitedUntil,
-				"displayName":         provider,
+			if !usageResetExpired(rateLimitedUntil, now) {
+				respQuotas["default"] = map[string]any{
+					"remainingPercentage": 0,
+					"resetAt":             rateLimitedUntil,
+					"displayName":         provider,
+				}
 			}
 		}
 		for k, v := range data {
 			if len(k) > 10 && k[:10] == "modelLock_" {
 				model := k[10:]
 				if lockStr, ok := v.(string); ok && lockStr != "" {
+					if usageResetExpired(lockStr, now) {
+						continue
+					}
 					respQuotas[model] = map[string]any{
 						"remainingPercentage": 0,
 						"resetAt":             lockStr,
@@ -197,6 +216,17 @@ func usageLocalFallbackQuotas(data map[string]any, provider string) map[string]a
 		}
 	}
 	return respQuotas
+}
+
+// usageResetExpired reports whether a stored reset timestamp is already in
+// the past. It returns false when the value does not parse, so callers keep
+// rows they cannot judge instead of dropping them.
+func usageResetExpired(resetAt string, now time.Time) bool {
+	t, err := time.Parse(time.RFC3339, resetAt)
+	if err != nil {
+		return false
+	}
+	return !t.After(now)
 }
 
 // HandleGetUsageProviders handles GET /api/usage/providers

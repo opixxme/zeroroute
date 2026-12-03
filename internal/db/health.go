@@ -12,7 +12,9 @@ func IsProviderHealthy(database *sql.DB, provider, model string) bool {
 	return NewRepo(database).IsProviderAvailable(provider, model)
 }
 
-// ResetProviderHealth clears modelLock_* fields on provider connections.
+// ResetProviderHealth clears modelLock_* fields on provider connections,
+// plus the account-level health state (rateLimitedUntil, status, lastError,
+// errorCode) — see Repo.ResetProviderHealth for the full contract.
 //   - provider="" and model="" → all connections
 //   - model="" → all connections for provider
 //   - both set → specific model on all connections for provider

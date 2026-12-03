@@ -1,9 +1,24 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
 // ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 import assert from 'node:assert'
+import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
+import { resolve } from 'node:path'
 import type { Combo, ProviderConnection, ProviderNode } from '../../api/client'
+import { __setProviderCatalogForTest } from '../../lib/providers'
+import { parseProviderRegistry } from '../../lib/providers.registry-test'
+
+// The picker resolves catalog groups from PROVIDER_CATALOG, which starts
+// empty until the app fetches it. Seed the real registry here (same fixture
+// the lib/*.test.ts files use) so this file passes on its own instead of
+// only when another test file happened to seed the catalog first.
+const root = resolve(import.meta.dirname, '../../../..')
+__setProviderCatalogForTest(
+  parseProviderRegistry(readFileSync(resolve(root, 'internal/providers/provider_registry.go'), 'utf8')),
+)
 import {
+  isStoppedProbeError,
+  removeDeadDraftModels,
   resolveAliveValues,
   resolveFilteredCombos,
   resolveFilteredGroups,
@@ -420,35 +435,151 @@ describe('resolveVisiblePickerValues', () => {
 })
 
 describe('resolveTestSummary', () => {
-  it('counts only results for models still added', () => {
+  it('counts results of the current run, added or not', () => {
     const results = {
       'openai/gpt-4': { ok: true },
       'openai/gpt-5': { ok: false },
       'anthropic/claude-opus': { ok: true },
     }
-    assert.deepStrictEqual(resolveTestSummary(results, ['openai/gpt-4', 'openai/gpt-5']), {
-      alive: 1,
-      total: 2,
-    })
-    // A result for a model removed since the run must not inflate the badge.
-    assert.deepStrictEqual(resolveTestSummary(results, ['openai/gpt-4']), { alive: 1, total: 1 })
-    assert.deepStrictEqual(resolveTestSummary(results, []), { alive: 0, total: 0 })
+    // Every entry is a model probed in this run: the picker run now covers
+    // visible models not yet in the combo, not just the added ones.
+    assert.deepStrictEqual(resolveTestSummary(results), { alive: 2, total: 3 })
     assert.deepStrictEqual(resolveTestSummary(), { alive: 0, total: 0 })
   })
 })
 
 describe('resolveAliveValues', () => {
-  it('keeps only added models whose probe answered alive, in order', () => {
+  it('returns alive models in probe order', () => {
     const results = {
       'openai/gpt-4': { ok: true },
       'openai/gpt-5': { ok: false },
       'anthropic/claude-opus': { ok: true },
     }
-    assert.deepStrictEqual(
-      resolveAliveValues(results, ['openai/gpt-5', 'openai/gpt-4', 'unprobed/model']),
-      ['openai/gpt-4']
-    )
-    assert.deepStrictEqual(resolveAliveValues(results, ['openai/gpt-5']), [])
+    assert.deepStrictEqual(resolveAliveValues(results), [
+      'openai/gpt-4',
+      'anthropic/claude-opus',
+    ])
     assert.deepStrictEqual(resolveAliveValues(), [])
+  })
+})
+
+describe('removeDeadDraftModels', () => {
+  it('drops dead draft entries (both copies of a duplicate) and prunes only their results', () => {
+    const models = ['openai/gpt-4', 'openai/gpt-5', 'openai/gpt-5', 'anthropic/claude-opus', 'unprobed/model']
+    const results = {
+      'openai/gpt-4': { ok: true, latencyMs: 120 },
+      'openai/gpt-5': { ok: false, latencyMs: 0, error: 'boom' },
+      'anthropic/claude-opus': { ok: true, latencyMs: 90 },
+      // Probed in the picker but never added to the draft: stays.
+      'picker-only/dead': { ok: false, latencyMs: 0, error: 'boom' },
+    }
+    const out = removeDeadDraftModels(models, results)
+    assert.deepStrictEqual(out.models, ['openai/gpt-4', 'anthropic/claude-opus', 'unprobed/model'])
+    assert.strictEqual(out.removed, 2)
+    assert.deepStrictEqual(Object.keys(out.results).sort(), [
+      'anthropic/claude-opus',
+      'openai/gpt-4',
+      'picker-only/dead',
+    ])
+  })
+
+  it('is a no-op when nothing dead is in the draft', () => {
+    const models = ['openai/gpt-4']
+    const results = { 'openai/gpt-4': { ok: true, latencyMs: 120 } }
+    const out = removeDeadDraftModels(models, results)
+    assert.deepStrictEqual(out, { models, results, removed: 0 })
+    assert.deepStrictEqual(removeDeadDraftModels(), { models: [], results: {}, removed: 0 })
+  })
+})
+
+describe('isStoppedProbeError', () => {
+  const abortError = Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' })
+
+  it('is true only for an AbortError raised while stopping', () => {
+    assert.strictEqual(isStoppedProbeError(abortError, true), true)
+  })
+
+  it('is false for an AbortError when nothing was stopped (e.g. a probe timeout)', () => {
+    assert.strictEqual(isStoppedProbeError(abortError, false), false)
+  })
+
+  it('is false for a genuine probe failure even while stopping', () => {
+    assert.strictEqual(isStoppedProbeError(new Error('upstream 401'), true), false)
+    assert.strictEqual(isStoppedProbeError(new Error('upstream 401'), false), false)
+  })
+
+  it('is false for non-errors', () => {
+    assert.strictEqual(isStoppedProbeError(null, true), false)
+    assert.strictEqual(isStoppedProbeError('AbortError', true), false)
+  })
+})
+
+describe('catalog sync override', () => {
+  const syncedOpencode = {
+    opencode: [
+      { id: 'big-pickle', kind: 'chat' },
+      { id: 'deepseek-v4.1-flash-free', kind: 'chat' },
+      { id: 'mimo-v2.6-flash-free', kind: 'chat' },
+      // A decision model stays in the snapshot but out of chat lists.
+      { id: 'jev-1.13-free', kind: 'decision' },
+    ],
+  }
+
+  it('replaces the shipped list with the synced one for that provider only', () => {
+    const before = resolveModelPickerGroups([], [])
+    const ocBefore = before.find((g) => g.id === 'opencode')
+    assert.ok(ocBefore)
+    assert.ok(ocBefore.models.some((m) => m.value === 'oc/muse-spark-1.2-contributor-free'))
+
+    const after = resolveModelPickerGroups([], [], { syncedModels: syncedOpencode })
+    const ocAfter = after.find((g) => g.id === 'opencode')
+    assert.ok(ocAfter)
+    const ids = ocAfter.models.map((m) => m.value)
+    assert.ok(ids.includes('oc/big-pickle'))
+    assert.ok(ids.includes('oc/deepseek-v4.1-flash-free'))
+    assert.ok(ids.includes('oc/mimo-v2.6-flash-free'))
+    assert.ok(!ids.includes('oc/muse-spark-1.2-contributor-free'))
+    assert.ok(!ids.includes('oc/muse-spark-1.3-contributor-free'))
+    assert.ok(!ids.includes('oc/jev-1.13-free'))
+  })
+
+  it('still appends custom models on top of a synced list', () => {
+    const after = resolveModelPickerGroups([], [], {
+      syncedModels: syncedOpencode,
+      // No display name: the picker only shows a custom model alongside a
+      // shipped list when its name equals its id (the "Add Model" pattern).
+      customModels: [{ providerAlias: 'oc', id: 'hy4-flash-free', type: 'llm' }],
+    })
+    const oc = after.find((g) => g.id === 'opencode')
+    assert.ok(oc)
+    const ids = oc.models.map((m) => m.value)
+    assert.ok(ids.includes('oc/hy4-flash-free'))
+    assert.ok(ids.includes('oc/mimo-v2.6-flash-free'))
+  })
+
+  it('keeps other providers on their shipped lists', () => {
+    // Claude needs a connection to appear (it is not a noAuth provider).
+    const connections: ProviderConnection[] = [
+      {
+        id: 'c-claude',
+        provider: 'claude',
+        authType: 'oauth',
+        name: 'My Claude',
+        email: null,
+        priority: 1,
+        isActive: 1,
+        data: '{}',
+        createdAt: '',
+        updatedAt: '',
+      },
+    ]
+    const after = resolveModelPickerGroups(connections, [], { syncedModels: syncedOpencode })
+    const claude = after.find((g) => g.id === 'claude')
+    assert.ok(claude)
+    assert.ok(claude.models.length > 0)
+    // And the synced provider itself is the only one whose list changed.
+    const oc = after.find((g) => g.id === 'opencode')
+    assert.ok(oc)
+    assert.ok(!oc.models.some((m) => m.value === 'oc/muse-spark-1.2-contributor-free'))
   })
 })

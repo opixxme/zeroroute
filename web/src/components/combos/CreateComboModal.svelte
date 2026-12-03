@@ -63,11 +63,27 @@
       budgetPeriod: string
     ) => Promise<void> | void
     onOpenModelPicker: () => void
+    /** Runs the dead/alive probe over the models already in this combo —
+     * the Test Models button restored to this modal's header. Owned by
+     * CombosView; the picker button calls the same shared state. */
+    onTestModels?: () => void
+    /** Stops the draft test in flight — the Stop button next to Test
+     * Models, shown while a run is in progress. Owned by CombosView;
+     * aborts the in-flight probe and ends the loop, keeping the partial
+     * results probed so far. */
+    onStopTestModels?: () => void
+    /** Drops the models whose probe answered dead from this draft — the
+     * "Remove inactive models" button in this modal's header. Owned by
+     * CombosView; only rewrites the local draft, nothing is saved until
+     * the combo's Save. */
+    onRemoveInactiveModels?: () => void
     onUpdateModels: (models: string[]) => void
     /** Dead/alive probe results for the draft models, owned by CombosView
      * (the Test Models button lives in the model picker now). */
     draftTestResults?: ComboModelTestResults
     isTestingDraft?: boolean
+    /** True between pressing Stop and the running loop actually ending. */
+    isStoppingDraft?: boolean
     draftActiveModel?: string | null
   }
 
@@ -84,9 +100,13 @@
     onClose,
     onSave,
     onOpenModelPicker,
+    onTestModels,
+    onStopTestModels,
+    onRemoveInactiveModels,
     onUpdateModels,
     draftTestResults = {},
     isTestingDraft = false,
+    isStoppingDraft = false,
     draftActiveModel = null,
   }: Props = $props()
 
@@ -682,6 +702,61 @@
             <Plus class="w-3 h-3 shrink-0" />
             <span>{t('Add Models Manually')}</span>
           </button>
+          <!-- Test Models: dead/alive check for the models already in this
+               combo. Restored to the edit modal header; the model picker has
+               its own button writing to the same shared results. -->
+          <button
+            type="button"
+            disabled={models.length === 0 || isTestingDraft}
+            onclick={() => onTestModels?.()}
+            class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-text-muted hover:text-text-main hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 whitespace-nowrap"
+            title={models.length === 0 ? t('No models to test') : isTestingDraft ? t('Testing draft models...') : t('Test draft models (Dead/Alive check)')}
+          >
+            {#if isTestingDraft}
+              <span class="material-symbols-outlined animate-spin text-[12px] text-brand-500 shrink-0">progress_activity</span>
+            {:else}
+              <span class="material-symbols-outlined text-[13px] shrink-0">play_circle</span>
+            {/if}
+            <span class="hidden sm:inline">{isTestingDraft ? t('Testing...') : t('Test Models')}</span>
+          </button>
+          {#if isTestingDraft}
+            <!-- Stop: aborts the in-flight probe and ends the run, keeping
+                 the partial results. Disabled once pressed, until the loop
+                 actually ends and the Test button comes back. -->
+            <button
+              type="button"
+              disabled={isStoppingDraft}
+              onclick={() => onStopTestModels?.()}
+              class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 dark:text-rose-400 dark:hover:text-rose-300 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 whitespace-nowrap"
+              title={t('Stop')}
+            >
+              <span class="material-symbols-outlined text-[13px] shrink-0">stop</span>
+              <span class="hidden sm:inline">{isStoppingDraft ? 'Stopping...' : t('Stop')}</span>
+            </button>
+          {/if}
+          {#if Object.keys(draftTestResults).length > 0}
+            {@const alive = Object.values(draftTestResults).filter((r) => r.ok).length}
+            {@const total = Object.keys(draftTestResults).length}
+            {@const deadCount = models.filter((m) => { const r = draftTestResults[m]; return !!r && !r.ok }).length}
+            <span class="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0 whitespace-nowrap">
+              {alive}/{total} Alive
+            </span>
+            {#if deadCount > 0}
+              <!-- Remove inactive models: drops the red (dead) rows from
+                   this draft. Only shows once a probe run found dead
+                   models; disabled while a run is still in flight. -->
+              <button
+                type="button"
+                disabled={isTestingDraft}
+                onclick={() => onRemoveInactiveModels?.()}
+                class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 dark:text-rose-400 dark:hover:text-rose-300 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 whitespace-nowrap"
+                title={t('Remove inactive models')}
+              >
+                <span class="material-symbols-outlined text-[13px] shrink-0">delete</span>
+                <span class="hidden sm:inline">{t('Remove inactive models')} ({deadCount})</span>
+              </button>
+            {/if}
+          {/if}
         </div>
       </div>
 

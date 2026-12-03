@@ -10,6 +10,16 @@ function source(overrides: Partial<PickerExtrasSource> = {}): PickerExtrasSource
     getCustomModels: async () => ({ models: [{ id: 'my-model', providerAlias: 'openai' }] }),
     getDisabledModels: async () => ({ disabled: { openai: ['gpt-4-32k'] } }),
     getModelDeprecations: async () => ({ deprecations: { 'openai/old-model': { status: 'gone' } } }),
+    getSyncedModels: async () => ({
+      synced: {
+        opencode: {
+          provider: 'opencode',
+          models: [{ id: 'big-pickle', kind: 'chat', name: 'Big Pickle' }],
+          syncedAt: '2026-12-03T00:00:00Z',
+          source: 'https://opencode.ai/zen/v1/models',
+        },
+      },
+    }),
     ...overrides,
   }
 }
@@ -25,6 +35,9 @@ describe('loadPickerExtras', () => {
     )
     assert.deepEqual(extras.disabledModels, { openai: ['gpt-4-32k'] })
     assert.deepEqual(extras.deprecations, { 'openai/old-model': { status: 'gone' } })
+    assert.deepEqual(extras.syncedModels, {
+      opencode: [{ id: 'big-pickle', kind: 'chat', name: 'Big Pickle' }],
+    })
   })
 
   it('keeps the endpoints that answered when one of them fails', async () => {
@@ -52,6 +65,7 @@ describe('loadPickerExtras', () => {
         getCustomModels: fail,
         getDisabledModels: fail,
         getModelDeprecations: fail,
+        getSyncedModels: fail,
       })
     )
 
@@ -60,6 +74,7 @@ describe('loadPickerExtras', () => {
       customModels: [],
       disabledModels: {},
       deprecations: {},
+      syncedModels: {},
     })
   })
 

@@ -122,6 +122,11 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		r.Delete("/providers/{id}/models", h.HandleDeleteProviderModels)
 		r.Get("/providers/{id}/overrides", h.HandleGetProviderOverrides)
 		r.Put("/providers/{id}/overrides", h.HandleSaveProviderOverrides)
+		// Catalog sync: replaces a provider's model list with its upstream
+		// catalog (ModelsFetcher). The GET reads the stored snapshots.
+		r.Post("/providers/{id}/sync-models", h.HandleSyncProviderCatalog)
+		r.Get("/providers/synced-models", h.HandleGetSyncedModels)
+		r.Delete("/providers/{id}/sync-models", h.HandleClearSyncedModels)
 		r.Post("/providers/validate", h.HandleValidateProvider)
 		// The provider registry is the single source of truth for the dashboard's
 		// catalog (category, icon, colour, auth type, service kinds), so the SPA

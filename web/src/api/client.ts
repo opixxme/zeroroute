@@ -137,6 +137,23 @@ export interface ModelDeprecation {
 /** Deprecations keyed "<provider>/<model>" — the same key a combo entry uses. */
 export type ModelDeprecationMap = Record<string, ModelDeprecation>
 
+/** One model in a stored catalog sync snapshot. */
+export interface SyncedModelEntry {
+  id: string
+  /** Upstream catalog type verbatim ("chat", "decision", …). */
+  kind?: string
+  name?: string
+}
+
+/** A stored catalog sync snapshot for one provider. */
+export interface SyncedModelSnapshot {
+  provider: string
+  models: SyncedModelEntry[]
+  syncedAt: string
+  source: string
+  fetcherType?: string
+}
+
 export interface APIKey {
   id: string
   /**
@@ -1756,10 +1773,33 @@ export const api = {
         body: JSON.stringify({ direction }),
       }
     ),
-  deleteConnection: (id: string) =>
-    request<{ success: boolean }>(`/api/connections/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    }),
+  deleteConnection: (id: string, timeoutMs?: number, signal?: AbortSignal) => {
+    // Same hand-combined timeout + signal as updateConnection: the
+    // bulk-delete sweep runs one DELETE per account through a worker pool,
+    // and a DELETE that truly hangs must settle as a failure instead of
+    // holding a worker forever. Callers that do not pass either keep the
+    // old no-timeout behaviour. `signal` lets the sweep's Stop abort the
+    // in-flight DELETEs the moment the operator presses it.
+    if (!timeoutMs && !signal) {
+      return request<{ success: boolean }>(`/api/connections/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      })
+    }
+    const controller = new AbortController()
+    const onAbort = () => controller.abort(signal?.reason)
+    if (signal) {
+      if (signal.aborted) controller.abort(signal.reason)
+      else signal.addEventListener('abort', onAbort, { once: true })
+    }
+    const timer = timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : undefined
+    return request<{ success: boolean }>(
+      `/api/connections/${encodeURIComponent(id)}`,
+      { method: 'DELETE', signal: controller.signal },
+    ).finally(() => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', onAbort)
+    })
+  },
   testConnection: (id: string, timeoutMs?: number, signal?: AbortSignal) => {
     // No client-side timeout by default: the backend probe owns its 15s cap
     // (connectionProbeTimeout). Callers that run a probe inside a sweep pass
@@ -2258,6 +2298,28 @@ export const api = {
     request<{ success: boolean; provider: string; synced: number; failed: number; revived: number; lastError?: string }>(
       `/api/models/sync${provider ? `?provider=${encodeURIComponent(provider)}` : ''}`,
       { method: 'POST' },
+    ),
+  /**
+   * Syncs one provider's model list from its upstream catalog (the
+   * ModelsFetcher the registry declares for it). The server stores the
+   * snapshot and serves it as that provider's model list until the sync is
+   * cleared. Needs no connection: a keyless provider's catalog is public.
+   */
+  syncProviderCatalog: (provider: string) =>
+    request<{ success: boolean; provider: string; models: string[]; total: number; syncedAt: string; source: string }>(
+      `/api/providers/${encodeURIComponent(provider)}/sync-models`,
+      { method: 'POST' },
+    ),
+  /** Reads stored catalog syncs; with a provider, only that provider's snapshot. */
+  getSyncedModels: (provider?: string) =>
+    request<{ synced: Record<string, SyncedModelSnapshot> }>(
+      `/api/providers/synced-models${provider ? `?provider=${encodeURIComponent(provider)}` : ''}`,
+    ),
+  /** Clears a stored catalog sync, restoring the provider's built-in model list. */
+  clearSyncedModels: (provider: string) =>
+    request<{ success: boolean; provider: string }>(
+      `/api/providers/${encodeURIComponent(provider)}/sync-models`,
+      { method: 'DELETE' },
     ),
   /**
    * Pings one model the way the page lists it. `kind` picks the endpoint the
@@ -3102,15 +3164,38 @@ export const api = {
     request<{ connections: Array<{ id: string; name: string; authType: string; key: string }> }>(
       `/api/providers/${encodeURIComponent(providerId)}/export-keys`,
     ),
-  testComboModels: (id: string, opts?: { models?: string[]; kind?: string }) =>
-    request<{
+  testComboModels: (id: string, opts?: { models?: string[]; kind?: string }, signal?: AbortSignal) => {
+    // No client-side timeout: the backend probe owns its 45s cap
+    // (testModelTimeout). `signal` lets the draft-test Stop abort the
+    // in-flight probe the moment the operator presses it instead of
+    // waiting out the cap; combined by hand (no AbortSignal.any, so no
+    // newer-browser requirement), same as testConnection.
+    if (!signal) {
+      return request<{
+        comboId: string
+        summary: { total: number; alive: number; dead: number }
+        results: Array<{ model: string; ok: boolean; latencyMs: number; error?: string; status?: number }>
+      }>(`/api/combos/${encodeURIComponent(id)}/test-models`, {
+        method: 'POST',
+        body: JSON.stringify(opts || {}),
+      })
+    }
+    const controller = new AbortController()
+    const onAbort = () => controller.abort(signal.reason)
+    if (signal.aborted) controller.abort(signal.reason)
+    else signal.addEventListener('abort', onAbort, { once: true })
+    return request<{
       comboId: string
       summary: { total: number; alive: number; dead: number }
       results: Array<{ model: string; ok: boolean; latencyMs: number; error?: string; status?: number }>
     }>(`/api/combos/${encodeURIComponent(id)}/test-models`, {
       method: 'POST',
       body: JSON.stringify(opts || {}),
-    }),
+      signal: controller.signal,
+    }).finally(() => {
+      signal.removeEventListener('abort', onAbort)
+    })
+  },
 
   // Notifications (Bell feed)
   getNotifications: (limit?: number) =>

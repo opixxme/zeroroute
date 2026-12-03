@@ -9,7 +9,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/http"
-	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -179,24 +178,14 @@ func newOpencodeStealthClient(reference *http.Client) (*opencodeStealthClient, e
 	return &opencodeStealthClient{client: client}, nil
 }
 
-// opencodeProxyFrom recovers the proxy configured in reference.Transport.
+// opencodeProxyFrom recovers the proxy configured in reference.Transport,
+// unwrapping the FallbackTransport / strict-pool wrappers the chat handler
+// installs so the stealth client keeps the proxy instead of dialing direct.
 func opencodeProxyFrom(reference *http.Client) string {
 	if reference == nil {
 		return ""
 	}
-	transport, ok := reference.Transport.(*http.Transport)
-	if !ok || transport.Proxy == nil {
-		return ""
-	}
-	target, err := url.Parse("https://opencode.ai")
-	if err != nil {
-		return ""
-	}
-	proxyURL, err := transport.Proxy(&http.Request{URL: target})
-	if err != nil || proxyURL == nil {
-		return ""
-	}
-	return strings.TrimRight(proxyURL.String(), "/")
+	return proxy.ProxyURLForTransport(reference.Transport)
 }
 
 func getOpencodeStealthClient(reference *http.Client) (*opencodeStealthClient, error) {

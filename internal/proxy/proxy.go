@@ -206,18 +206,46 @@ func proxyURLFor(client *http.Client) string {
 	if client == nil {
 		return ""
 	}
-	tr, ok := client.Transport.(*http.Transport)
-	if !ok || tr.Proxy == nil {
-		return ""
+	return ProxyURLForTransport(client.Transport)
+}
+
+// ProxyURLForTransport reports the proxy a RoundTripper dials, or "" when it
+// dials directly.
+//
+// The chat handler wraps its transports — FallbackTransport over the ambient
+// proxy, ForbidDirectReplay over an assigned pool — so a bare
+// *http.Transport assertion drops the proxy on the floor and the caller
+// (notably the OpenCode stealth client) dials direct instead. Unwrapping
+// here keeps the proxy visible through every wrapper the handler produces.
+func ProxyURLForTransport(rt http.RoundTripper) string {
+	for i := 0; rt != nil && i < 8; i++ {
+		switch t := rt.(type) {
+		case *http.Transport:
+			if t.Proxy == nil {
+				return ""
+			}
+			// A fixed Proxy func is an *url.URL under the hood, so asking
+			// it about a throwaway URL reveals the destination without
+			// touching the network.
+			req := &http.Request{URL: &url.URL{Scheme: "https", Host: "proxy-target.invalid"}}
+			u, err := t.Proxy(req)
+			if err != nil || u == nil {
+				return ""
+			}
+			return u.String()
+		case *FallbackTransport:
+			rt = t.Base
+			if rt == nil {
+				// RoundTrip treats a nil Base as http.DefaultTransport.
+				rt = http.DefaultTransport
+			}
+		case forbidDirectReplayTransport:
+			rt = t.base
+		default:
+			return ""
+		}
 	}
-	// A fixed Proxy func is an *url.URL under the hood, so asking it about a
-	// throwaway URL reveals the destination without touching the network.
-	req := &http.Request{URL: &url.URL{Scheme: "https", Host: "proxy-target.invalid"}}
-	u, err := tr.Proxy(req)
-	if err != nil || u == nil {
-		return ""
-	}
-	return u.String()
+	return ""
 }
 
 // isCertificateFailure reports whether err is a TLS chain verification

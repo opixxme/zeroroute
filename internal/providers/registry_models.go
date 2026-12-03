@@ -1019,7 +1019,18 @@ func IsFreeTierModel(modelID string) bool {
 }
 
 // GetProviderModels returns the list of models for a provider or alias.
+// A catalog sync replaces the shipped list: when the provider has a synced
+// snapshot, its ids are returned instead, so routing, capabilities,
+// validation and the model listings all see the same list the operator
+// synced — not a stale copy of the shipped one.
 func GetProviderModels(aliasOrID string) []string {
+	if synced := GetSyncedModels(aliasOrID); len(synced) > 0 {
+		ids := make([]string, len(synced))
+		for i, m := range synced {
+			ids[i] = m.ID
+		}
+		return ids
+	}
 	if models, ok := ProviderModels[aliasOrID]; ok {
 		return models
 	}
@@ -1029,4 +1040,32 @@ func GetProviderModels(aliasOrID string) []string {
 		}
 	}
 	return nil
+}
+
+// EffectiveProviderModels returns the shipped catalog with every synced
+// provider's list replaced by its snapshot, keyed the same way
+// ProviderModels is (both spellings of a provider carry the synced list).
+// Callers that range over the catalog map directly must use this instead of
+// ProviderModels, or a sync would change the accessor but leave the dump
+// publishing the stale list.
+func EffectiveProviderModels() map[string][]string {
+	out := make(map[string][]string, len(ProviderModels))
+	for alias, models := range ProviderModels {
+		out[alias] = models
+	}
+	for _, provider := range SyncedModelProviders() {
+		ids := SyncedModelIDs(provider)
+		if len(ids) == 0 {
+			continue
+		}
+		for alias := range ProviderModels {
+			if ResolveAlias(alias) == provider {
+				out[alias] = ids
+			}
+		}
+		if _, ok := out[provider]; !ok {
+			out[provider] = ids
+		}
+	}
+	return out
 }

@@ -137,6 +137,17 @@ func ProvideServer(p ServerParams) *http.Server {
 
 			catalogPath := filepath.Join(filepath.Dir(p.Config.DatabasePath), "model-catalog.json")
 			providers.StartBackgroundCatalogSync(shutdown.Context(), nil, catalogPath)
+			// Catalog syncs survive restarts in kv: install the stored
+			// snapshots as the providers' effective model lists before the
+			// first request, or a restart would silently revert every sync
+			// to the shipped list until the operator re-synced.
+			if p.Repo != nil {
+				if snap, err := p.Repo.GetKVScope(providers.SyncedModelsKVScope); err == nil {
+					if loaded := providers.LoadSyncedSnapshots(snap); loaded > 0 {
+						log.Printf("[config] loaded %d synced provider catalogs", loaded)
+					}
+				}
+			}
 			oauth.StartBackgroundRefresh(shutdown.Context(), p.Repo)
 			db.StartRetentionLoop(shutdown.Context(), p.Repo, db.DefaultRequestDetailRetention)
 			// FASE 10.6: the compliance audit log's retention job. Daily ticker,

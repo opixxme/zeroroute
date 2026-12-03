@@ -6,6 +6,7 @@ import (
 	json "encoding/json/v2"
 	"strings"
 	"testing"
+	"time"
 )
 
 func setupHealthConnTestDB(t *testing.T) (*Repo, func()) {
@@ -201,6 +202,126 @@ func TestResetProviderHealth_ClearsAllDottedLocks(t *testing.T) {
 	if !repo.IsProviderAvailable("openai", "gemini-2.5-pro") {
 		t.Error("expected the dotted model lock to be cleared by the provider-wide reset")
 	}
+}
+
+// TestResetProviderHealth_ClearsAccountHealthState: the provider-wide reset
+// must clear not only model locks but the account-level health state that
+// keeps the dashboard showing the account as exhausted: rateLimitedUntil,
+// status, lastError, errorCode and backoffLevel. A lock-free connection
+// carrying only stale account state is cleared too, and another provider is
+// left untouched.
+func TestResetProviderHealth_ClearsAccountHealthState(t *testing.T) {
+	repo, cleanup := setupHealthConnTestDB(t)
+	defer cleanup()
+
+	insertTestConns(t, repo, "conn-1", "conn-2", "conn-3")
+	// conn-1 (openai): lock + account-scoped cooldown + 429 error state.
+	if err := repo.LockConnectionModel("conn-1", "gpt-4", 3600, 3); err != nil {
+		t.Fatalf("LockConnectionModel: %v", err)
+	}
+	if err := repo.LockConnectionRateLimit("conn-1", time.Now().Add(-time.Hour), 5, 429, "No API key"); err != nil {
+		t.Fatalf("LockConnectionRateLimit: %v", err)
+	}
+	if _, err := repo.RawDB().Exec(`UPDATE providerConnections SET data = json_set(data, '$.errorCode', 429) WHERE id = 'conn-1'`); err != nil {
+		t.Fatalf("set errorCode: %v", err)
+	}
+	// conn-2 (openai): stale account state but no model lock at all.
+	if err := repo.LockConnectionRateLimit("conn-2", time.Now().Add(-time.Hour), 2, 429, "No API key"); err != nil {
+		t.Fatalf("LockConnectionRateLimit: %v", err)
+	}
+	if _, err := repo.RawDB().Exec(`UPDATE providerConnections SET data = json_set(data, '$.errorCode', 429) WHERE id = 'conn-2'`); err != nil {
+		t.Fatalf("set errorCode: %v", err)
+	}
+	// conn-3 belongs to another provider and must be untouched.
+	if _, err := repo.RawDB().Exec(`UPDATE providerConnections SET provider = 'gemini', data = json_set(data, '$.errorCode', 429, '$.status', 'error') WHERE id = 'conn-3'`); err != nil {
+		t.Fatalf("seed conn-3: %v", err)
+	}
+
+	if err := repo.ResetProviderHealth("openai", ""); err != nil {
+		t.Fatalf("ResetProviderHealth: %v", err)
+	}
+
+	for _, id := range []string{"conn-1", "conn-2"} {
+		data := readHealthConnData(t, repo, id)
+		if got := data["rateLimitedUntil"]; got != nil {
+			t.Errorf("%s: rateLimitedUntil = %v, want null", id, got)
+		}
+		if got := data["status"]; got != "active" {
+			t.Errorf("%s: status = %v, want active", id, got)
+		}
+		if got := data["lastError"]; got != nil {
+			t.Errorf("%s: lastError = %v, want null", id, got)
+		}
+		if got := data["errorCode"]; got != nil {
+			t.Errorf("%s: errorCode = %v, want null", id, got)
+		}
+		if got := data["backoffLevel"]; got != float64(0) {
+			t.Errorf("%s: backoffLevel = %v, want 0", id, got)
+		}
+	}
+	if locked, err := repo.IsConnectionModelLocked("conn-1", "gpt-4"); err != nil || locked {
+		t.Errorf("conn-1: model lock still held after reset (locked=%v, err=%v)", locked, err)
+	}
+
+	other := readHealthConnData(t, repo, "conn-3")
+	if got := other["errorCode"]; got != float64(429) {
+		t.Errorf("conn-3 (other provider): errorCode = %v, want 429 untouched", got)
+	}
+	if got := other["status"]; got != "error" {
+		t.Errorf("conn-3 (other provider): status = %v, want error untouched", got)
+	}
+}
+
+// TestResetProviderHealth_ModelScopedClearsAccountState: the model-scoped arm
+// clears the account-level state on connections that actually hold that
+// model's lock, and leaves connections without the lock alone.
+func TestResetProviderHealth_ModelScopedClearsAccountState(t *testing.T) {
+	repo, cleanup := setupHealthConnTestDB(t)
+	defer cleanup()
+
+	insertTestConns(t, repo, "conn-1", "conn-2")
+	if err := repo.LockConnectionModel("conn-1", "gpt-4", 3600, 1); err != nil {
+		t.Fatalf("LockConnectionModel: %v", err)
+	}
+	if _, err := repo.RawDB().Exec(`UPDATE providerConnections SET data = json_set(data, '$.errorCode', 429, '$.status', 'error', '$.lastError', json('{"message":"No API key"}')) WHERE id IN ('conn-1', 'conn-2')`); err != nil {
+		t.Fatalf("seed error state: %v", err)
+	}
+
+	if err := repo.ResetProviderHealth("openai", "gpt-4"); err != nil {
+		t.Fatalf("ResetProviderHealth: %v", err)
+	}
+
+	locked := readHealthConnData(t, repo, "conn-1")
+	if got := locked["errorCode"]; got != nil {
+		t.Errorf("conn-1: errorCode = %v, want null", got)
+	}
+	if got := locked["status"]; got != "active" {
+		t.Errorf("conn-1: status = %v, want active", got)
+	}
+	if got := locked["lastError"]; got != nil {
+		t.Errorf("conn-1: lastError = %v, want null", got)
+	}
+	if held, err := repo.IsConnectionModelLocked("conn-1", "gpt-4"); err != nil || held {
+		t.Errorf("conn-1: model lock still held after reset (held=%v, err=%v)", held, err)
+	}
+
+	unlocked := readHealthConnData(t, repo, "conn-2")
+	if got := unlocked["errorCode"]; got != float64(429) {
+		t.Errorf("conn-2 (no lock for model): errorCode = %v, want 429 untouched", got)
+	}
+}
+
+func readHealthConnData(t *testing.T, repo *Repo, id string) map[string]any {
+	t.Helper()
+	var data string
+	if err := repo.RawDB().QueryRow(`SELECT data FROM providerConnections WHERE id = ?`, id).Scan(&data); err != nil {
+		t.Fatalf("read connection data %s: %v", id, err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal([]byte(data), &decoded); err != nil {
+		t.Fatalf("decode connection data %s: %v", id, err)
+	}
+	return decoded
 }
 
 func TestIsProviderAvailable_Repo(t *testing.T) {

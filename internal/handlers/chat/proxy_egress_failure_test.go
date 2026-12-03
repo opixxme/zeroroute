@@ -14,13 +14,17 @@ import (
 	"zrouterx/proxy/internal/db"
 )
 
-// A pool that is assigned but cannot serve traffic fails the request before a
-// byte leaves the process. That refusal is invisible on the Usage & Analytics
-// dashboard unless it is recorded, and upstream records it: the same condition
-// throws out of proxyFetch ("Proxy required but failed") from inside
-// executor.execute, so chatCore catches it and writes both the requestDetails
-// error row and the isError pending-tracking update. Without a row the client
-// sees a 502 nobody can diagnose from the dashboard.
+// A STRICT pool that is assigned but cannot serve traffic fails the request
+// before a byte leaves the process. That refusal is invisible on the Usage &
+// Analytics dashboard unless it is recorded, and upstream records it: the
+// same condition throws out of proxyFetch ("Proxy required but failed") from
+// inside executor.execute, so chatCore catches it and writes both the
+// requestDetails error row and the isError pending-tracking update. Without a
+// row the client sees a 502 nobody can diagnose from the dashboard.
+//
+// A LAX pool degrades to the direct client instead of failing — see
+// TestGetClientForConnection_UnusablePoolFallsBackToDirect — so the pools
+// here are strict: this test pins the fail-closed half only.
 //
 // The pool id is user-supplied and lands inside the error body, so the body must
 // be marshalled: a quote in it used to produce a payload that no longer parsed,
@@ -35,16 +39,16 @@ func TestProxyFailClosed_RecordsDiagnosticWithoutUsage(t *testing.T) {
 		wantMsg  string
 	}{
 		{
-			name:     "inactive pool",
+			name:     "inactive strict pool",
 			poolID:   "pool-inactive",
-			poolJSON: `{"name":"inactive pool","proxyUrl":"http://p1:8080"}`,
+			poolJSON: `{"name":"inactive pool","proxyUrl":"http://p1:8080","strictProxy":true}`,
 			isActive: 0,
 			wantMsg:  "pool-inactive",
 		},
 		{
 			name:     "quote in the pool id still yields a readable reason",
 			poolID:   `pool-"quoted"`,
-			poolJSON: `{"name":"weird pool","proxyUrl":"http://p1:8080"}`,
+			poolJSON: `{"name":"weird pool","proxyUrl":"http://p1:8080","strictProxy":true}`,
 			isActive: 0,
 			wantMsg:  "quoted",
 		},

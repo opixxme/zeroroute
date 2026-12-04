@@ -4,11 +4,13 @@ package dashboard
 
 import (
 	"bytes"
+	"context"
 	json "encoding/json/v2"
 	"fmt"
 	"net/http"
 	"strings"
 
+	"zrouterx/proxy/internal/db"
 	"zrouterx/proxy/internal/handlerutil"
 	"zrouterx/proxy/internal/log"
 	"zrouterx/proxy/internal/models"
@@ -41,7 +43,7 @@ func (h *DashboardHandler) HandleSyncProviderModels(w http.ResponseWriter, r *ht
 		return
 	}
 
-	synced, failed, skipped, revived := 0, 0, 0, 0
+	synced, failed, skipped, revived, added := 0, 0, 0, 0, 0
 	var lastErr error
 	for _, conn := range conns {
 		if conn == nil {
@@ -73,7 +75,22 @@ func (h *DashboardHandler) HandleSyncProviderModels(w http.ResponseWriter, r *ht
 		}
 		synced++
 		revived += cleared
-		log.Info("models-sync", "catalogue refreshed", "provider", conn.Provider, "models", len(live), "revived", cleared)
+		// A provider with no built-in list (PassthroughModels, e.g. WorkBuddy)
+		// has nothing for RetainLiveModels to retain rows FOR: the live roster
+		// is the whole catalog. Upsert it as custom-model rows in the exact
+		// shape the dashboard writes, so the Available Models panel fills on
+		// every successful sync instead of staying empty (W-5). Providers WITH
+		// a curated catalog keep RetainLiveModels only — a sync must never
+		// widen a curated catalog.
+		created, upsertErr := h.upsertPassthroughRows(conn, live)
+		added += created
+		if upsertErr != nil {
+			failed++
+			lastErr = upsertErr
+			log.Warn("models-sync", "passthrough row upsert failed", "provider", conn.Provider, "conn", conn.ID, "error", upsertErr)
+			continue
+		}
+		log.Info("models-sync", "catalogue refreshed", "provider", conn.Provider, "models", len(live), "revived", cleared, "added", added)
 	}
 
 	if synced == 0 && skipped == 0 && failed > 0 {
@@ -87,6 +104,7 @@ func (h *DashboardHandler) HandleSyncProviderModels(w http.ResponseWriter, r *ht
 		"failed":       failed,
 		"skipped":      skipped,
 		"revived":      revived,
+		"added":        added,
 		"lastError":    errText(lastErr),
 		"catalogState": providers.GetCatalogState(),
 	})
@@ -98,6 +116,62 @@ func errText(err error) string {
 		return ""
 	}
 	return err.Error()
+}
+
+// upsertPassthroughRows writes the live roster as custom-model rows, in the
+// exact shape the dashboard's own bulk save writes them, so the Available
+// Models panel fills after a sync. It applies only to providers with no
+// built-in list (PassthroughModels, e.g. WorkBuddy): there the fetched roster
+// IS the catalog, so without this a successful sync left the panel empty.
+//
+// Providers WITH a curated catalog never reach here — RetainLiveModels alone
+// handles them, because a sync must never widen a curated catalog.
+//
+// A model that drops off the live roster is deprecated rather than deleted, so
+// a combo referencing it keeps a visible reason instead of a dangling id.
+func (h *DashboardHandler) upsertPassthroughRows(conn *models.ProviderConnection, live map[string]bool) (int, error) {
+	if !providers.ProviderRegistry[conn.Provider].PassthroughModels {
+		return 0, nil
+	}
+	existing, err := h.Repo.GetKVScope("customModels")
+	if err != nil {
+		return 0, err
+	}
+	alias := conn.Provider
+	writes := make([]db.KVEntry, 0, len(live))
+	added := 0
+	for depKey := range live {
+		_, modelID, ok := providers.SplitDeprecationKey(depKey)
+		if !ok || modelID == "" || !live[depKey] {
+			continue
+		}
+		modelType := "llm"
+		key := customModelKey(alias, modelID, modelType)
+		if _, exists := existing[key]; exists {
+			continue
+		}
+		value, err := json.Marshal(map[string]any{
+			"providerAlias": alias,
+			"id":            modelID,
+			"type":          modelType,
+			"name":          modelID,
+			"caps":          map[string]any{"vision": false, "reasoning": false},
+			"contextWindow": 0,
+			"maxOutput":     0,
+		})
+		if err != nil {
+			return added, err
+		}
+		writes = append(writes, db.KVEntry{Key: key, Value: string(value)})
+		added++
+	}
+	if len(writes) == 0 {
+		return 0, nil
+	}
+	if err := h.Repo.SetKVMany(context.Background(), "customModels", writes); err != nil {
+		return added, err
+	}
+	return added, nil
 }
 
 // fetchLiveModelIDs returns the set of model ids a connection's upstream

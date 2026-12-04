@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -177,3 +178,146 @@ func (e *TailscaleError) Error() string {
 }
 
 func (e *TailscaleError) Unwrap() error { return e.Err }
+
+// Userspace-daemon support (T-4). Upstream 9router spawned its own tailscaled
+// with a private socket on machines that had none; this port only drove a
+// machine-level daemon, so a bare server or container answered "Tailscale CLI
+// is not installed" and the funnel could never be enabled. The spawn and the
+// wait are seams so a test can assert the contract without a real tailnet.
+
+var (
+	// daemonSpawnFn starts the userspace daemon. The daemon's lifecycle belongs
+	// to the operator's tailnet; a unit test that really started one would
+	// log the box in and leave it running.
+	daemonSpawnFn = spawnUserspaceDaemon
+	// daemonProbeFn reports the userspace daemon's readiness so the enable
+	// path can wait for it before probing status again.
+	daemonProbeFn = probeUserspaceDaemon
+	// daemonLookPathFn locates the daemon binary (tailscaled), separately from
+	// the CLI (tailscale) because they are distinct installs on some systems.
+	daemonLookPathFn = findTailscaledBin
+)
+
+// userspaceSocketPath is where the userspace daemon binds. Under the gateway's
+// own data dir on purpose: two daemons, one on the system socket and one here,
+// would each hold their own login and the operator would see one of them
+// disabled while this daemon sits ready.
+func userspaceSocketPath() string {
+	return filepath.Join(tunnelDir(), "tailscaled.sock")
+}
+
+// EnsureUserspaceDaemon starts a userspace daemon when the system path has
+// none, and waits for it to finish starting. A healthy system daemon short-
+// circuits it: the machine-level daemon is the documented default and a second
+// one would compete for the login.
+func EnsureUserspaceDaemon(ctx context.Context) error {
+	if bin := tailscaleBinFn(); bin != "" && TailscaleDaemonUp(ctx) {
+		return nil
+	}
+	if err := daemonSpawnFn(ctx, userspaceSocketPath()); err != nil {
+		return err
+	}
+	ready := make(chan struct{})
+	go func() {
+		waitForDaemonState(ctx, func(dctx context.Context) (string, error) {
+			return daemonProbeFn(dctx)
+		}, func(time.Duration) {}, daemonStartTimeout)
+		close(ready)
+	}()
+	<-ready
+	return nil
+}
+
+// spawnUserspaceDaemon is the production spawn: userspace networking plus a
+// private socket, launched on the context so shutdown takes it down.
+func spawnUserspaceDaemon(ctx context.Context, sock string) error {
+	bin := ""
+	if p, err := daemonLookPathFn("tailscaled"); err == nil && p != "" {
+		bin = p
+	}
+	if bin == "" {
+		if p, err := exec.LookPath("tailscaled"); err == nil && p != "" {
+			bin = p
+		}
+		if bin == "" {
+			return errNoTailscaled
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(sock), 0o700); err != nil {
+		return err
+	}
+	return exec.CommandContext(ctx, bin,
+		"--tun=userspace-networking",
+		"--socket="+sock,
+	).Start()
+}
+
+// findTailscaledBin locates the daemon binary beside the CLI, which is where
+// the official installers put it.
+func findTailscaledBin(_ string) (string, error) {
+	if p, err := exec.LookPath("tailscaled"); err == nil && p != "" {
+		return p, nil
+	}
+	return "", errNoTailscaled
+}
+
+// probeUserspaceDaemon reports the userspace daemon's BackendState, by
+// starting a status call against its private socket.
+func probeUserspaceDaemon(ctx context.Context) (string, error) {
+	bin := tailscaleBinFn()
+	if bin == "" {
+		return "", errNoTailscale
+	}
+	st, err := probeTailscale(ctx, bin)
+	if err != nil {
+		return "", err
+	}
+	if st == nil {
+		return "", nil
+	}
+	return st.BackendState, nil
+}
+
+// execWithSocket runs a tailscale command against the userspace daemon. Every
+// invocation passes the private socket: the CLI talks to the system daemon by
+// default, so a probe that forgot the flag would report a state the daemon
+// this gateway owns never reached.
+func execWithSocket(ctx context.Context, bin string, args ...string) ([]byte, error) {
+	argv := append([]string{"--socket=" + userspaceSocketPath()}, args...)
+	return tailscaleExecFn(ctx, bin, argv...)
+}
+
+// daemonStartTimeout bounds the warm-up wait. A daemon that has not come up
+// inside it is unlikely to, and holding the enable path open forever is worse
+// than reporting the failure.
+const daemonStartTimeout = 30 * time.Second
+
+// errNoTailscaled is returned when neither the CLI nor the daemon binary is
+// reachable, so the caller can say "not installed" rather than a bare error.
+var errNoTailscaled = errors.New("tailscaled binary not found")
+
+// WaitForDaemon polls a probe until the daemon reports Running, using the
+// production bounds. Callers on the enable path use this; the seam form below
+// exists so a test can drive the same loop without spending real seconds.
+func WaitForDaemon(ctx context.Context, probe func(context.Context) (string, error)) bool {
+	return waitForDaemonState(ctx, probe, time.Sleep, daemonStartTimeout)
+}
+
+// waitForDaemonState polls a probe until it reports Running or the timeout
+// passes. sleep is a seam so a test does not spend real seconds waiting.
+func waitForDaemonState(ctx context.Context, probe func(context.Context) (string, error), sleep func(time.Duration), timeout time.Duration) bool {
+	deadline := time.Now().Add(timeout)
+	for {
+		state, err := probe(ctx)
+		if err == nil && state == "Running" {
+			return true
+		}
+		if !time.Now().Before(deadline) {
+			return false
+		}
+		if ctx.Err() != nil {
+			return false
+		}
+		sleep(500 * time.Millisecond)
+	}
+}

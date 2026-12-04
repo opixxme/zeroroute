@@ -408,6 +408,107 @@ type tailscaleEnableRequest struct {
 	AuthKey string `json:"authKey"`
 }
 
+// tailscaleInstallPlan is what a platform's install comes down to: the command
+// that performs it and the label the UI shows while it runs.
+type tailscaleInstallPlan struct {
+	Platform string `json:"platform"`
+	Method   string `json:"method"`
+	Command  string `json:"command"`
+	// Supported is false for a platform with no supported install path; the
+	// route answers with the manual command so the operator still has the
+	// exact line to paste.
+	Supported bool `json:"supported"`
+}
+
+// tailscaleInstallPlanFor picks the platform install, mirroring upstream's
+// installTailscale route: brew on macOS, install.sh on Linux, the MSI on
+// Windows.
+func tailscaleInstallPlanFor() tailscaleInstallPlan {
+	switch runtime.GOOS {
+	case "darwin":
+		return tailscaleInstallPlan{
+			Platform: "darwin", Method: "brew", Supported: true,
+			Command: "brew install tailscale",
+		}
+	case "windows":
+		return tailscaleInstallPlan{
+			Platform: "windows", Method: "msi", Supported: true,
+			Command: "https://tailscale.com/download/windows",
+		}
+	default:
+		return tailscaleInstallPlan{
+			Platform: runtime.GOOS, Method: "install.sh", Supported: true,
+			Command: "curl -fsSL https://tailscale.com/install.sh | sh",
+		}
+	}
+}
+
+// HandleTailscaleInstall handles POST /api/tunnel/tailscale-install.
+//
+// The dashboard used to show a raw `curl | sh` line the operator had to run by
+// hand; on a bare server or container that is the difference between Funnel
+// being usable and being abandoned. This route runs the platform install and
+// streams its progress. The install itself is a seam so tests never touch the
+// operator's machine.
+func (h *DashboardHandler) HandleTailscaleInstall(w http.ResponseWriter, r *http.Request) {
+	raw, err := h.Repo.GetSettingsRaw()
+	if err != nil || raw == nil {
+		raw = map[string]any{}
+	}
+	// Installing system software is a mutation like the enable paths.
+	if gateErr := tunnelSafetyGate(raw); gateErr != nil {
+		writePlainError(w, http.StatusBadRequest, gateErr.Error())
+		return
+	}
+	plan := tailscaleInstallPlanFor()
+	w.Header().Set("Content-Type", "application/x-ndjson; charset=utf-8")
+	flusher, _ := w.(http.Flusher)
+	send := func(line string) {
+		_, _ = io.WriteString(w, line)
+		if flusher != nil {
+			flusher.Flush()
+		}
+	}
+	send(`{"step":"start","platform":"` + plan.Platform + `","command":"` + plan.Command + `"}`)
+	out, err := tailscaleInstallFn(r.Context(), plan)
+	if err != nil {
+		send(`{"step":"error","message":"` + jsonEscape(strings.TrimSpace(err.Error())) + `"}`)
+		return
+	}
+	send(`{"step":"done","output":"` + jsonEscape(string(out)) + `"}`)
+	// A freshly installed CLI is on the system path; the userspace daemon it
+	// brings with it needs a moment before the next probe answers, which is
+	// what the enable path's wait now covers.
+	send(`{"step":"ready"}`)
+}
+
+// jsonEscape keeps a progress payload valid JSON when a command's output
+// contains quotes or newlines.
+func jsonEscape(s string) string {
+	b, err := json.Marshal(s)
+	if err != nil {
+		return "install output could not be encoded"
+	}
+	return string(b)
+}
+
+// tailscaleInstallFn is the seam the install route runs through. The default
+// runs the platform command; a test records the plan instead.
+var tailscaleInstallFn = func(ctx context.Context, plan tailscaleInstallPlan) ([]byte, error) {
+	switch plan.Method {
+	case "brew":
+		return exec.CommandContext(ctx, "brew", "install", "tailscale").CombinedOutput()
+	case "msi":
+		return []byte("open https://tailscale.com/download/windows to run the installer"), nil
+	default:
+		sh := "sh"
+		if runtime.GOOS == "windows" {
+			sh = "powershell"
+		}
+		return exec.CommandContext(ctx, sh, "-c", plan.Command).CombinedOutput()
+	}
+}
+
 // HandleTailscaleEnable handles POST /api/tunnel/tailscale-enable.
 // Mirrors upstream enableTailscale: verifies login, triggers login flow if needed, and starts background Funnel.
 //
@@ -416,6 +517,17 @@ type tailscaleEnableRequest struct {
 // directly and the enable continues straight to the funnel. That is what makes
 // a headless gateway reachable at all.
 func (h *DashboardHandler) HandleTailscaleEnable(w http.ResponseWriter, r *http.Request) {
+	// The funnel publishes this gateway to the operator's tailnet, so it is
+	// gated exactly like the Cloudflare enable: publishing from an open
+	// dashboard is the local-only rule upstream enforces.
+	raw, err := h.Repo.GetSettingsRaw()
+	if err != nil || raw == nil {
+		raw = map[string]any{}
+	}
+	if gateErr := tunnelSafetyGate(raw); gateErr != nil {
+		writePlainError(w, http.StatusBadRequest, gateErr.Error())
+		return
+	}
 	var req tailscaleEnableRequest
 	if r.Body != nil {
 		body, _ := io.ReadAll(io.LimitReader(r.Body, 16<<10))
@@ -441,8 +553,44 @@ func (h *DashboardHandler) HandleTailscaleEnable(w http.ResponseWriter, r *http.
 
 	bin := tailscaleBinFn()
 	if bin == "" {
-		writePlainError(w, http.StatusBadRequest, "Tailscale CLI is not installed or detected on your system path")
+		// No CLI on the machine path does not mean no funnel is possible: the
+		// install route can put one there, and on a bare machine that is the
+		// operator's next step. Say so instead of the bare refusal.
+		writePlainError(w, http.StatusBadRequest,
+			"Tailscale CLI is not installed or detected on your system path. Use Install Tailscale, then enable again.")
 		return
+	}
+	// A CLI that is present but whose daemon was just started reports no
+	// BackendState yet; probing it once and failing the enable is what made
+	// the flow spurious on a fresh machine. Only wait for a state that says
+	// the daemon is coming up — a logged-out daemon (NoState / NeedsLogin)
+	// is not slow, it is unauthenticated, and the interactive login below is
+	// the answer for it. Blocking there would turn a legitimate login prompt
+	// into a 30-second dead end.
+	// A CLI that is present but whose daemon was just started reports no
+	// BackendState yet; probing it once and failing the enable is what made
+	// the flow spurious on a fresh machine. Only wait for a state that says
+	// the daemon is coming up — a logged-out daemon (NoState / NeedsLogin)
+	// is not slow, it is unauthenticated, and the interactive login below is
+	// the answer for it. Blocking there would turn a legitimate login prompt
+	// into a 30-second dead end.
+	probeSt, _ := probeTailscaleStatus(r.Context(), bin)
+	state := ""
+	if probeSt != nil {
+		state = probeSt.BackendState
+	}
+	if state == "" || state == "Starting" {
+		if !tunnel.WaitForDaemon(r.Context(), func(ctx context.Context) (string, error) {
+			s, err := probeTailscaleStatus(ctx, bin)
+			if err != nil || s == nil {
+				return "", err
+			}
+			return s.BackendState, nil
+		}) {
+			writePlainError(w, http.StatusBadRequest, "Tailscale daemon is not running or logged in. Run 'tailscale up' to log in.")
+			return
+		}
+		probeSt, _ = probeTailscaleStatus(r.Context(), bin)
 	}
 
 	if authKey != "" {
@@ -546,7 +694,13 @@ func (h *DashboardHandler) HandleTunnelRepairOrigin(w http.ResponseWriter, r *ht
 	if err != nil || raw == nil {
 		raw = map[string]any{}
 	}
-
+	// Publishing the gateway's ingress rule is a mutation like the enable
+	// paths, so it carries the same gate: an operator who opens the dashboard
+	// to the network must not find this endpoint handy as a re-publish.
+	if gateErr := tunnelSafetyGate(raw); gateErr != nil {
+		writePlainError(w, http.StatusBadRequest, gateErr.Error())
+		return
+	}
 	token, _ := raw["tunnelCfApiToken"].(string)
 	if strings.TrimSpace(token) == "" {
 		writePlainError(w, http.StatusBadRequest,

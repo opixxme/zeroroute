@@ -296,6 +296,9 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		// new port needs the rule fixed without tearing the tunnel down.
 		r.Post("/tunnel/repair-origin", h.HandleTunnelRepairOrigin)
 		r.Get("/tunnel/tailscale-check", h.HandleTailscaleCheck)
+		// Installs the Tailscale CLI in place, so a bare server or container
+		// no longer has to paste a `curl | sh` by hand to reach Funnel.
+		r.Post("/tunnel/tailscale-install", h.HandleTailscaleInstall)
 		r.Post("/tunnel/tailscale-enable", h.HandleTailscaleEnable)
 		r.Post("/tunnel/tailscale-disable", h.HandleTailscaleDisable)
 		// Usage & Quotas

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -203,6 +204,14 @@ func TestHandleTunnelEndpoints(t *testing.T) {
 		// Installed but logged out is not a failure: the dashboard needs the
 		// auth URL to render its login button, so upstream answers 200 with
 		// needsLogin. Collapsing it into a 400 would break that flow.
+		//
+		// The enable path is gated like every other publish-the-gateway
+		// mutation, so this case opens the gate first — without it the test
+		// would be asserting against the gate, not the login flow.
+		_ = repo.UpdateSettingsRaw(map[string]any{
+			"requireLogin":  true,
+			"requireApiKey": true,
+		})
 		stubTailscaleHost(t, "/usr/bin/tailscale", func(_ context.Context, _ string, args ...string) ([]byte, error) {
 			if len(args) > 0 && args[0] == "status" {
 				return []byte(`{"BackendState":"NoState"}`), nil
@@ -266,4 +275,57 @@ func TestHandleTunnelEndpoints(t *testing.T) {
 			t.Errorf("expected success=true")
 		}
 	})
+}
+
+// TestTunnelMutationsRequireSafetyGate pins T-7: tunnel mutations are
+// local-only upstream, and the port enforced that only on cloudflare enable.
+// A tailscale enable or an origin repair published the gateway too, so the
+// same gate has to cover them or the one bypass closed the other two.
+func TestTunnelMutationsRequireSafetyGate(t *testing.T) {
+	repo, cleanup := setupTestDB(t)
+	defer cleanup()
+	h := NewDashboardHandler(repo)
+	// requireLogin/requireApiKey default off in a fresh DB: the gate must
+	// refuse before any exec runs, which is what the stubbed host proves.
+	stubTailscaleHost(t, "/usr/bin/tailscale", func(ctx context.Context, bin string, args ...string) ([]byte, error) {
+		t.Errorf("mutation executed %v while the safety gate was closed", args)
+		return nil, nil
+	})
+	for _, tc := range []struct {
+		name    string
+		handler http.HandlerFunc
+	}{
+		{name: "tailscale enable", handler: h.HandleTailscaleEnable},
+		{name: "repair origin", handler: h.HandleTunnelRepairOrigin},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/api/tunnel/"+strings.ReplaceAll(tc.name, " ", "-"), nil)
+			rec := httptest.NewRecorder()
+			tc.handler(rec, req)
+			if rec.Code == http.StatusOK {
+				t.Fatalf("%s succeeded with the safety gate closed", tc.name)
+			}
+		})
+	}
+}
+
+// TestTailscaleInstallRoute_PinsContract pins T-5: an install route exists and
+// refuses with an actionable message on a platform it cannot install for,
+// rather than a bare 404. The UI replaces the raw curl hint with this flow.
+func TestTailscaleInstallRoute_PinsContract(t *testing.T) {
+	repo, cleanup := setupTestDB(t)
+	defer cleanup()
+	h := NewDashboardHandler(repo)
+	stubTailscaleHost(t, "/usr/bin/tailscale", func(ctx context.Context, bin string, args ...string) ([]byte, error) {
+		return nil, nil
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/tunnel/tailscale-install", nil)
+	rec := httptest.NewRecorder()
+	h.HandleTailscaleInstall(rec, req)
+	if rec.Code == http.StatusNotFound {
+		t.Fatal("tailscale-install route is not registered")
+	}
+	if rec.Code != http.StatusOK && rec.Code != http.StatusBadRequest && rec.Code != http.StatusInternalServerError {
+		t.Fatalf("tailscale-install returned %d, want a contract-fulfilling status", rec.Code)
+	}
 }

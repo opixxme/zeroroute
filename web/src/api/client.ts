@@ -2838,6 +2838,46 @@ export const api = {
       installed: false,
       loggedIn: false,
     })),
+  // Installs the Tailscale CLI in place. The route streams newline-delimited
+  // JSON progress, so this reads the response body rather than awaiting a
+  // single JSON parse — the point is the progress the operator sees.
+  installTailscale: (onProgress?: (step: string) => void) =>
+    (async () => {
+      const res = await fetch('/api/tunnel/tailscale-install', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        credentials: 'same-origin'
+      })
+      if (!res.ok) {
+        const text = await res.text().catch(() => '')
+        throw new Error(text || `install failed with ${res.status}`)
+      }
+      const reader = res.body?.getReader()
+      if (!reader) throw new Error('no progress stream')
+      const decoder = new TextDecoder()
+      let buffer = ''
+      let last: { step?: string; message?: string; output?: string } = {}
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        const lines = buffer.split('\n')
+        buffer = lines.pop() ?? ''
+        for (const line of lines) {
+          if (!line.trim()) continue
+          try {
+            last = JSON.parse(line) as { step?: string; message?: string; output?: string }
+          } catch {
+            continue
+          }
+          onProgress?.(last.message ?? last.step ?? '')
+        }
+      }
+      if (last.step === 'error') {
+        throw new Error(last.message ?? 'install failed')
+      }
+      return last
+    })(),
   enableTailscale: (payload?: { authKey?: string; authMode?: string }) =>
     request<{
       success?: boolean

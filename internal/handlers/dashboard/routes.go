@@ -115,6 +115,7 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		r.Delete("/providers/{id}", h.HandleDeleteConnection)
 		r.Post("/connections/{id}/test", h.HandleTestConnection)
 		r.Post("/providers/{id}/test", h.HandleTestConnection)
+		r.Post("/providers/{id}/test-accounts", h.HandleTestAccounts)
 		r.Get("/providers/{id}/models", h.HandleGetConnectionModels)
 		r.Get("/providers/{id}/export-keys", h.HandleExportProviderKeys)
 		// Bulk removal for the rows the import path writes; the single-row form

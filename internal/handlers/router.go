@@ -199,6 +199,10 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	r.Post("/api/connections/{id}/reorder", dashH.HandleReorderConnection)
 	r.Post("/api/providers/{id}/reorder", dashH.HandleReorderConnection)
 	r.Post("/api/providers/{id}/test", dashH.HandleTestConnection)
+	// Test Accounts: registered here as well as in dashboard.RegisterRoutes
+	// (a tests-only table) for the same reason the catalog pair is — a route
+	// registered there alone 404s on the real server.
+	r.Post("/api/providers/{id}/test-accounts", dashH.HandleTestAccounts)
 	r.Get("/api/providers/suggested-models", HandleSuggestedModels)
 	// Free-tier resilience suite: per-provider health for the dashboard's
 	// "Free Provider Health" panel, plus the operator cooldown reset. Mounted

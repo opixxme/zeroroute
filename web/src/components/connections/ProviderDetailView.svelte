@@ -106,6 +106,7 @@
   import EditCompatibleNodeModal from './EditCompatibleNodeModal.svelte'
   import ExportKeysModal from './ExportKeysModal.svelte'
   import ShareProviderModal from './ShareProviderModal.svelte'
+  import TestAccountsModal from './TestAccountsModal.svelte'
   import FreebuffSessionBanner from './FreebuffSessionBanner.svelte'
   import ProviderIcon from './ProviderIcon.svelte'
 
@@ -279,6 +280,27 @@
   // verbatim (providers/[id]/page.js:158) with custom models appended after the
   // catalog, so the rows read in the same sequence on both dashboards.
   let visibleModels = $derived(allAvailableModels.filter((m) => !disabledModelIds.includes(m.id)))
+  // Model ids the Test Accounts modal offers: registry/synced + custom
+  // models, plus the compatible node's imported rows (a custom node like
+  // Gonka has no registry catalog, so its models only exist there). An
+  // empty list means the modal falls back to a free-text model input.
+  let testAccountsModels = $derived.by(() => {
+    const seen = new Set<string>()
+    const out: string[] = []
+    for (const m of allAvailableModels) {
+      if (m.id && !seen.has(m.id)) {
+        seen.add(m.id)
+        out.push(m.id)
+      }
+    }
+    for (const r of compatibleRows) {
+      if (r.id && !seen.has(r.id)) {
+        seen.add(r.id)
+        out.push(r.id)
+      }
+    }
+    return out
+  })
   // ── Model list toolbar state (search / filter / batch selection) ──
   // One filter object drives both lists below: the registered-provider grid
   // and the compatible-node list. Selection is id-based so it survives a
@@ -727,6 +749,7 @@
   let specialBaseUrl = $state('')
 
   let showApplyProxyModal = $state(false)
+  let showTestAccountsModal = $state(false)
   let isApplyingProxy = $state(false)
   // Non-null while a reorder request is in flight; the chevrons disable on it
   // so a second click cannot fire a swap computed from a stale list.
@@ -3995,6 +4018,16 @@
           {isTestingOneByOne ? 'Testing Connection One-by-One...' : 'Test Connection One-by-One'}
         </button>
 
+        <button
+          type="button"
+          onclick={() => (showTestAccountsModal = true)}
+          disabled={providerConnections.length === 0}
+          class="inline-flex items-center justify-center gap-2 font-semibold transition-[color,background-color,border-color,transform] duration-150 ease-out cursor-pointer active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed bg-surface-2 hover:bg-surface-3 text-text-main border border-border h-7 px-3 text-xs rounded-[8px]"
+        >
+          <span class="material-symbols-outlined text-[18px]">fact_check</span>
+          {t('Test Accounts')}
+        </button>
+
         {#if isTestingOneByOne}
           <button
             type="button"
@@ -5925,4 +5958,14 @@
   connections={providerConnections}
   availableProviders={shareableProviders}
   onClose={() => (showShareProviderModal = false)}
+/>
+
+<TestAccountsModal
+  isOpen={showTestAccountsModal}
+  {providerId}
+  providerName={providerName}
+  models={testAccountsModels}
+  connections={providerConnections}
+  onClose={() => (showTestAccountsModal = false)}
+  {onRefresh}
 />

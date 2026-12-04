@@ -154,6 +154,84 @@ export interface SyncedModelSnapshot {
   fetcherType?: string
 }
 
+/** Verdict of one Test Accounts dial. `empty` means the upstream answered
+ * 403 with a zero-balance signal; `skipped`/`no_credential` are honest
+ * non-results (cookie/OAuth auth, or no stored credential at all). */
+export type AccountTestStatus =
+  | 'ok'
+  | 'empty'
+  | 'key_invalid'
+  | 'rate_limited'
+  | 'timeout'
+  | 'error'
+  | 'no_credential'
+  | 'skipped'
+
+/** One row of a Test Accounts sweep. */
+export interface AccountTestResult {
+  id: string
+  name: string
+  status: AccountTestStatus
+  message?: string
+  latencyMs?: number
+}
+
+/** Counts folded from a Test Accounts sweep. */
+export interface AccountTestSummary {
+  ok: number
+  empty: number
+  invalid: number
+  rateLimited: number
+  timeout: number
+  error: number
+  noCredential: number
+  skipped: number
+}
+
+/** Folds a summary from streamed rows when the sweep ends without the
+ * server's done line (the operator pressed Stop mid-sweep). */
+export function summarizeAccountTests(results: AccountTestResult[]): AccountTestSummary {
+  const summary: AccountTestSummary = {
+    ok: 0,
+    empty: 0,
+    invalid: 0,
+    rateLimited: 0,
+    timeout: 0,
+    error: 0,
+    noCredential: 0,
+    skipped: 0,
+  }
+  for (const r of results) {
+    switch (r.status) {
+      case 'ok':
+        summary.ok++
+        break
+      case 'empty':
+        summary.empty++
+        break
+      case 'key_invalid':
+        summary.invalid++
+        break
+      case 'rate_limited':
+        summary.rateLimited++
+        break
+      case 'timeout':
+        summary.timeout++
+        break
+      case 'error':
+        summary.error++
+        break
+      case 'no_credential':
+        summary.noCredential++
+        break
+      case 'skipped':
+        summary.skipped++
+        break
+    }
+  }
+  return summary
+}
+
 export interface APIKey {
   id: string
   /**
@@ -1830,6 +1908,68 @@ export const api = {
       signal?.removeEventListener('abort', onAbort)
     })
   },
+
+  // Test Accounts: dials every active connection of a provider with one
+  // 1-token completion and streams the verdicts back as NDJSON, one
+  // {"result": {...}} line per account plus a final {"done": true,
+  // "results": [...], "summary": {...}} line — the same progress-stream
+  // shape installTailscale reads, so rows can render as they land instead
+  // of waiting out the whole sweep. A stream that ends without the done
+  // line (the operator pressed Stop) still returns the rows collected so
+  // far with a summary folded from them.
+  testAccounts: (
+    providerId: string,
+    model: string,
+    onResult?: (result: AccountTestResult) => void,
+    signal?: AbortSignal,
+  ) =>
+    (async () => {
+      const res = await fetch(`/api/providers/${encodeURIComponent(providerId)}/test-accounts`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        credentials: 'same-origin',
+        body: JSON.stringify({ model, maxTokens: 1 }),
+        signal,
+      })
+      if (!res.ok) {
+        const text = await res.text().catch(() => '')
+        throw new Error(text || `test accounts failed with ${res.status}`)
+      }
+      const reader = res.body?.getReader()
+      if (!reader) throw new Error('no result stream')
+      const decoder = new TextDecoder()
+      let buffer = ''
+      const results: AccountTestResult[] = []
+      let summary: AccountTestSummary | null = null
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        const lines = buffer.split('\n')
+        buffer = lines.pop() ?? ''
+        for (const line of lines) {
+          if (!line.trim()) continue
+          let parsed: { result?: AccountTestResult; done?: boolean; results?: AccountTestResult[]; summary?: AccountTestSummary }
+          try {
+            parsed = JSON.parse(line) as typeof parsed
+          } catch {
+            continue
+          }
+          if (parsed.result) {
+            results.push(parsed.result)
+            onResult?.(parsed.result)
+          }
+          if (parsed.done) {
+            summary = parsed.summary ?? null
+            if (parsed.results) {
+              results.length = 0
+              results.push(...parsed.results)
+            }
+          }
+        }
+      }
+      return { results, summary: summary ?? summarizeAccountTests(results) }
+    })(),
 
   // Provider Nodes (Custom Endpoints)
   getProviderNodes: async () => {

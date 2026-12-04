@@ -384,16 +384,6 @@ func poolMax(latency map[string]float64, models []string) float64 {
 	return max
 }
 
-// modelLockoutSkipped reports whether the in-memory per-model lockout
-// (internal/resilience modellockout) currently holds the tuple. It rides
-// BESIDE the persisted db lock, not instead of it: the db lock survives
-// restarts, this one carries the Retry-After precision and the escalation
-// streak, and either refusing skips the candidate for this pass.
-func modelLockoutSkipped(provider, connectionID, model string) bool {
-	locked, _ := resilience.ModelLocked(provider, connectionID, model)
-	return locked
-}
-
 // modelLockoutRecordFailure feeds one upstream failure to the in-memory
 // per-model lockout at the same site the persisted lock is written, so the
 // two stay consistent. retryAfter is the cooldown the strike classifier

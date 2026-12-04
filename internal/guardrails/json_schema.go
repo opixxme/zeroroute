@@ -20,12 +20,6 @@ import (
 // streaming tap skips schema validation for that reason (commented at the
 // call site); PII masking still runs frame-by-frame.
 
-// validateJSONSchema validates one decoded JSON value against the node,
-// returning the mismatch paths. Delegates to schemaValidate.
-func validateJSONSchema(node *jsonSchemaNode, value any) []string {
-	return schemaValidate(node, value, "")
-}
-
 // jsonSchemaNode models the schema subset.
 type jsonSchemaNode struct {
 	Type       string                     `json:"type"`

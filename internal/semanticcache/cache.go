@@ -7,9 +7,12 @@ import (
 	json "encoding/json/v2"
 	"fmt"
 	"sort"
+	"strconv"
+
 	"strings"
 	"sync/atomic"
 	"time"
+	"zrouterx/proxy/internal/envcompat"
 
 	"zrouterx/proxy/internal/handlerutil"
 	"zrouterx/proxy/internal/translator"
@@ -26,6 +29,22 @@ type Cache struct {
 }
 
 // New creates a Cache instance with default config and optional enabled predicate.
+// applyByteBudgetEnv honours optional env overrides for the semantic cache
+// byte budget. Unset keeps the conservative defaults.
+func applyByteBudgetEnv(cfg *Config) {
+	for _, pair := range []struct {
+		env string
+		dst *int64
+	}{
+		{"ZROUTERX_SEMANTIC_CACHE_MAX_BYTES", &cfg.MaxBytes},
+		{"ZROUTERX_SEMANTIC_CACHE_MAX_ENTRY_BYTES", &cfg.MaxEntryBytes},
+	} {
+		if v, err := strconv.ParseInt(envcompat.Getenv(pair.env), 10, 64); err == nil && v > 0 {
+			*pair.dst = v
+		}
+	}
+}
+
 func New(cfg Config, store Store, enabledFn ...func() bool) *Cache {
 	applyByteBudgetEnv(&cfg)
 	if cfg.MaxEntries <= 0 {

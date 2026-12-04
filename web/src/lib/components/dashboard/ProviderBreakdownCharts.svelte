@@ -96,22 +96,31 @@
 
   const totalTokens = $derived(rows.reduce((s, r) => s + r.tokens, 0))
   const hasData = $derived(rows.length > 0)
+
+  // One label row sits in the band gap above its bar, so the chart grows
+  // with the row count: ~46px per provider keeps the label gap wide enough
+  // for an 11px name while the bar stays chunky. A fixed height would
+  // either crush the labels with 6 rows or leave a tall empty card with 1.
+  const barChartHeight = $derived(50 + rows.length * 46)
 </script>
 
 {#if hasData}
   <div class="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2" data-slot="provider-breakdown">
-    <!-- Requests per provider. A horizontal band reads long provider names
-         without rotating labels; the bar color follows each provider's slot. -->
+    <!-- Requests per provider. The provider name sits in the band gap above
+         its own bar, inside the plot — the y-axis labels are gone. The old
+         labels were SVG text outside the plot, and Chart.Container sets
+         overflow-visible, so a long node id spilled past the card edge. -->
     <div class="glyph-surface flex min-w-0 flex-col p-4 sm:p-5">
       <div class="mb-3 flex min-w-0 flex-col">
         <h3 class="font-headline text-sm font-bold text-text-main">{t('Requests by provider')}</h3>
         <p class="font-body text-xs text-text-muted">{t('Selected window, live totals')}</p>
       </div>
-      <Chart.Container config={barConfig} class="h-[280px] w-full">
+      <Chart.Container config={barConfig} class="w-full" style="height: {barChartHeight}px">
         <BarChart
           data={rows}
           orientation="horizontal"
-          bandPadding={0.25}
+          bandPadding={0.45}
+          axis="x"
           x="requests"
           y="name"
           series={[{ key: 'requests', label: 'Requests', color: 'var(--chart-1)' }]}
@@ -120,9 +129,25 @@
                as nonsense. Tick values are computed as whole numbers from the
                data max, and the format rounds as a belt-and-braces net. */
             xAxis: { ticks: barXTicks, format: (v: number) => Math.round(v).toLocaleString() },
-            yAxis: { format: (v: string) => (v.length > 14 ? v.slice(0, 13) + '…' : v) },
           }}
         >
+          {#snippet aboveMarks({ context })}
+            <!-- In-plot provider labels: one per bar, anchored 2px above the
+                 bar's top edge, truncated with an ellipsis to the plot
+                 width. aboveMarks renders inside ChartClipPath, so a label
+                 is clipped to the plot by construction and can never leave
+                 the card; the full name stays in the tooltip below. -->
+            {#each rows as row (row.name)}
+              <Text
+                value={row.name}
+                x={4}
+                y={context.yScale(row.name) - 2}
+                verticalAnchor="end"
+                truncate={{ maxWidth: context.width - 8 }}
+                class="fill-foreground text-[11px] font-medium"
+              />
+            {/each}
+          {/snippet}
           {#snippet tooltip()}
             <Chart.Tooltip indicator="line" hideLabel={false} />
           {/snippet}

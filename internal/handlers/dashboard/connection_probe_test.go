@@ -720,7 +720,7 @@ func TestTestConnection_NousOAuthUsesMintedAPIKey(t *testing.T) {
 	if gotHeaders["Authorization"] != "Bearer sk-nous-agent-minted" {
 		t.Errorf("Authorization header = %q, want Bearer sk-nous-agent-minted", gotHeaders["Authorization"])
 	}
-	if !strings.Contains(gotBody, `"model":"poolside/laguna-xs-2.1:free"`) {
+	if !strings.Contains(gotBody, `"model":"upstage/solar-mini4:free"`) {
 		t.Errorf("body missing probe model: %s", gotBody)
 	}
 }

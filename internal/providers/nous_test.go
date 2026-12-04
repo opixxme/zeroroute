@@ -86,20 +86,16 @@ func TestNousCapabilities(t *testing.T) {
 		maxOutput     int
 		vision, video bool
 	}{
-		"meituan/longcat-2.0:free":         {1048756, 262144, false, false},
-		"meituan/longcat-2.5-preview:free": {1048576, 131072, true, false},
-		"stepfun/step-5-preview:free":      {1000000, 64000, true, true},
-		"upstage/solar-mini4:free":         {524288, 131072, false, false},
-		"stepfun/step-3.7-flash:free":      {262144, 256000, true, true},
-		"poolside/laguna-s-2.1:free":       {262144, 131072, false, false},
-		"poolside/laguna-xs-2.1:free":      {262144, 32768, false, false},
-		"stealth/missingno":                {262144, 131072, false, false},
+		"upstage/solar-mini4:free":    {524288, 131072, false, false},
+		"stepfun/step-3.7-flash:free": {262144, 256000, true, true},
+		"tencent/hy4-flash:free":      {1048576, 65536, true, false},
+		"upstage/solar-mini-4-5":      {524288, 131072, false, false},
 	}
 
 	// A model added to the registry without a row here would pass no assertion
 	// at all, which is the same vacuous-pass failure §5.D.6 names.
 	if len(nousModels) != len(want) {
-		t.Fatalf("registry has %d nous models, spec §3.1 declares %d", len(nousModels), len(want))
+		t.Fatalf("registry has %d nous models, live 2026-11-30 roster declares %d", len(nousModels), len(want))
 	}
 
 	for _, id := range nousModels {
@@ -119,10 +115,10 @@ func TestNousCapabilities(t *testing.T) {
 				t.Errorf("%s: expected thinkingFormat=nous, got %q", id, caps.ThinkingFormat)
 			}
 			if caps.ContextWindow != w.contextWindow {
-				t.Errorf("%s: expected contextWindow=%d (spec §3.1), got %d", id, w.contextWindow, caps.ContextWindow)
+				t.Errorf("%s: expected contextWindow=%d (live 2026-11-30), got %d", id, w.contextWindow, caps.ContextWindow)
 			}
 			if caps.MaxOutput != w.maxOutput {
-				t.Errorf("%s: expected maxOutput=%d (spec §3.1), got %d", id, w.maxOutput, caps.MaxOutput)
+				t.Errorf("%s: expected maxOutput=%d (live 2026-11-30), got %d", id, w.maxOutput, caps.MaxOutput)
 			}
 			if caps.Vision != w.vision {
 				t.Errorf("%s: expected vision=%v, got %v", id, w.vision, caps.Vision)

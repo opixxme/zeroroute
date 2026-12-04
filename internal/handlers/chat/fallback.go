@@ -1678,8 +1678,13 @@ func (h *ChatHandler) applyTokenSavers(ctx context.Context, body []byte, claudeN
 			}
 		}
 	}
-	// Headroom runs after the in-process savers and before the global prompt, so
-	// it never sees the prompt this process is about to add.
+	// Headroom runs after the in-process savers and before the GLOBAL prompt.
+	// It therefore DOES receive the style prompts injected above (caveman,
+	// ponytail, adhd, antislop) as part of the messages it forwards, and it
+	// also sees RTK-compressed tool output — the double-compress path is
+	// deliberate: every guard still runs, so the only cost is compounding
+	// lossiness. What it never sees is the global prefix/suffix prompt added
+	// below, which is appended after headroom returns.
 	//
 	// The client is built per call rather than cached on the handler: the proxy
 	// URL is an operator setting that can change while requests are in flight,

@@ -132,8 +132,25 @@ func (c *HeadroomClient) Compress(ctx context.Context, body []byte, model string
 	// Byte-gain guard: a result that is not meaningfully smaller is not worth the
 	// risk of a lossy round trip. The proxy reports its own token counts, but
 	// this compares the bytes actually about to be sent, so a proxy that reports
-	// phantom savings cannot talk the gateway into committing them.
-	if len(newBody) >= len(body)*95/100 {
+	// phantom savings cannot talk the gateway into committing them (A-1).
+	//
+	// It commits when EITHER the messages or the whole body shrank meaningfully:
+	// a tool-heavy request whose body is mostly unchanged tool schemas can
+	// compress its messages 50% while the body only shrinks 5%, and a body-only
+	// guard would discard that real saving. It must still never GROW the body —
+	// the JSON map round-trip can inflate escapes or float formatting — so a
+	// non-shrinking body is always rejected regardless of the message delta.
+	if len(newBody) >= len(body) {
+		return body, false, nil
+	}
+	bodyShrunk := len(newBody) < len(body)*95/100
+	// A message delta only counts when it is also meaningful in absolute bytes:
+	// 10% off a 100-byte message is noise, and committing on it would trade a
+	// lossy round trip for nothing. 5% of the ORIGINAL messages AND at least
+	// 256 bytes is the floor.
+	msgSaved := diag.Before.MessageBytes - diag.After.MessageBytes
+	msgShrunk := diag.After.MessageBytes < diag.Before.MessageBytes*95/100 && msgSaved >= 256
+	if !bodyShrunk && !msgShrunk {
 		return body, false, nil
 	}
 

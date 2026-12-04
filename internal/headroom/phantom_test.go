@@ -276,3 +276,69 @@ func TestHeadroomPhantomWarning_Text(t *testing.T) {
 		t.Errorf("warning still contains obsolete text: %q", warning)
 	}
 }
+
+// TestCompress_CommitsToolHeavyMessageSaving pins A-1: a request dominated by
+// unchanged tool schemas can compress its MESSAGES heavily while the whole
+// body only shrinks a few percent. The old body-only guard discarded that real
+// saving; the guard now commits when either dimension shrank meaningfully, and
+// still refuses a body that grows.
+func TestCompress_CommitsToolHeavyMessageSaving(t *testing.T) {
+	// 90 KB of tool schema that the proxy leaves untouched, plus a 20 KB
+	// message list the proxy halves.
+	tools := strings.Repeat("t", 90_000)
+	msg := strings.Repeat("m", 20_000)
+	compMsg := strings.Repeat("m", 10_000)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		data, _ := json.Marshal(map[string]any{
+			"messages":     []any{map[string]any{"role": "user", "content": compMsg}},
+			"tokens_saved": 4000,
+		})
+		_, _ = w.Write(data)
+	}))
+	defer ts.Close()
+
+	body := []byte(`{"model":"gpt-4o","tools":[{"type":"function","function":{"name":"x","parameters":{"pad":"` + tools + `"}}}],"messages":[{"role":"user","content":"` + msg + `"}]}`)
+	client := NewClient(ts.URL, "", nil)
+	resBody, compressed, err := client.Compress(context.Background(), body, "gpt-4o", 1000)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !compressed {
+		t.Fatalf("tool-heavy request with halved messages was rejected (body %d → %d): the body-only guard discarded a real saving (A-1)", len(body), len(resBody))
+	}
+	if len(resBody) >= len(body) {
+		t.Errorf("guard committed a body that grew: %d → %d", len(body), len(resBody))
+	}
+}
+
+// TestCompress_RefusesGrowingBodyEvenWhenMessagesShrink pins the other half of
+// A-1: the JSON map round-trip can inflate escapes, so a body that grows must
+// never be committed even if the messages shrank.
+func TestCompress_RefusesGrowingBodyEvenWhenMessagesShrink(t *testing.T) {
+	// Float formatting inflates on round-trip; messages shrink by 500 bytes.
+	var nums []string
+	for i := 0; i < 400; i++ {
+		nums = append(nums, "1e21")
+	}
+	msg := strings.Repeat("m", 2000)
+	compMsg := strings.Repeat("m", 1500)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		data, _ := json.Marshal(map[string]any{
+			"messages":     []any{map[string]any{"role": "user", "content": compMsg}},
+			"tokens_saved": 100,
+		})
+		_, _ = w.Write(data)
+	}))
+	defer ts.Close()
+	body := []byte(`{"model":"gpt-4o","messages":[{"role":"user","content":"` + msg + `"}],"nums":[` + strings.Join(nums, ",") + `]}`)
+	client := NewClient(ts.URL, "", nil)
+	resBody, compressed, err := client.Compress(context.Background(), body, "gpt-4o", 1000)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if compressed && len(resBody) >= len(body) {
+		t.Errorf("guard committed a growing body (%d → %d)", len(body), len(resBody))
+	}
+}

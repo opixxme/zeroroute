@@ -14,6 +14,33 @@ Release history up to the fork point is archived in the upstream repo's
   the pending-fragment splice now lands under this Unreleased heading instead
   of above the file title.
 
+## [v1.5.81] - 2026-12-05
+
+Light mode + accent color choice. Dark stays the default; the dashboard can
+now go bright, and the accent can be picked — without touching the dark theme
+an untouched install already has.
+
+### Added
+- **Light mode** — the glyph light palette (`#f6f6f3` paper) that already
+  lived in the token system is now one toggle away: the sun/moon item in the
+  TopBar account menu, and a Dark/Light segmented control in Settings >
+  Display. Stored per browser (`zrouterx-theme`), applied before first paint
+  so a stored light preference never flashes dark, and never follows the OS
+  preference — dark is the default until the operator changes it.
+- **Accent color choice (Settings > Display)** — five bright presets (blue,
+  green, violet, orange, pink) plus a free color picker (`<input
+  type="color">`) and a Default reset. The accent rebinds the primary tokens
+  (`--9x-accent`, `--app-primary`, `--app-info`) in BOTH themes, so primary
+  buttons, links, active states and highlights follow it in dark and in
+  light; the hover tone is mixed toward white in dark mode and toward black
+  in light mode, and the text ink on accent fills is derived from the
+  accent's own luminance (near-black above the 0.18 split, white below).
+- **`web/src/lib/themePrefs.ts`** — the mode + accent preference module the
+  TopBar toggle, `main.ts` boot and the Settings picker all share, with unit
+  tests for color normalization, ink derivation, hover mixing and
+  persistence. The index.html pre-paint script applies the stored mode +
+  accent with the same values.
+
 ## [v1.5.80] - 2026-12-05
 
 Test Accounts: find dead provider accounts from the dashboard instead of

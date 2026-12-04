@@ -22,8 +22,6 @@
     type ActiveRequestItem,
     type RecentRequestItem
   } from './types'
-  import CacheAnalyticsView from '../CacheAnalyticsView.svelte'
-  import CompressionAnalyticsView from '../CompressionAnalyticsView.svelte'
   import PeriodSelect from './PeriodSelect.svelte'
   import SectionMenu from './SectionMenu.svelte'
   import SummaryKpiCards from './SummaryKpiCards.svelte'
@@ -796,17 +794,25 @@
       {/if}
     {/each}
   {:else if section === 'cache'}
-    <CacheAnalyticsView>
-      {#snippet headerLeft()}
-        {@render sectionMenu?.()}
-      {/snippet}
-    </CacheAnalyticsView>
+    {#await import('../CacheAnalyticsView.svelte')}
+      <div class="p-8 text-text-muted">{t('Loading...')}</div>
+    {:then mod}
+      <mod.default>
+        {#snippet headerLeft()}
+          {@render sectionMenu?.()}
+        {/snippet}
+      </mod.default>
+    {/await}
   {:else if section === 'compression'}
-    <CompressionAnalyticsView>
-      {#snippet headerLeft()}
-        {@render sectionMenu?.()}
-      {/snippet}
-    </CompressionAnalyticsView>
+    {#await import('../CompressionAnalyticsView.svelte')}
+      <div class="p-8 text-text-muted">{t('Loading...')}</div>
+    {:then mod}
+      <mod.default>
+        {#snippet headerLeft()}
+          {@render sectionMenu?.()}
+        {/snippet}
+      </mod.default>
+    {/await}
   {:else}
     <RequestDetailsTab
       {details}

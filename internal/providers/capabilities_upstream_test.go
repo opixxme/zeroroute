@@ -223,8 +223,6 @@ func TestGetGPTTokenWindows_GatewayOverrides(t *testing.T) {
 		model    string
 		wantCW   int
 	}{
-		{provider: "devin-cli", model: "gpt-5.4-high", wantCW: 200000},
-		{provider: "devin-cli", model: "gpt-5.5-xhigh", wantCW: 200000},
 		{provider: "codex", model: "gpt-6-astra", wantCW: 272000},
 		{provider: "codex", model: "gpt-6-sol[1m]", wantCW: 872000},
 	}

@@ -400,13 +400,6 @@ func codexGpt56Caps(contextWindow int) Capabilities {
 	}
 }
 
-// devinCLIGPTCaps is Devin CLI's own GPT declaration (upstream
-// DEVIN_CLI_GPT_CAPS): a 200k window even though the models are GPT-5.4/5.5.
-var devinCLIGPTCaps = Capabilities{
-	Vision: true, Reasoning: true, Search: true, Tools: true,
-	ThinkingFormat: "openai", ContextWindow: 200000, MaxOutput: 128000,
-}
-
 // qoderCapabilities is the Qoder model capability table. The model ids are
 // opaque (dmodel, kmodel, qmodel_38max), so the name heuristics in the
 // pattern table match none of them — without this every Qoder model is
@@ -778,15 +771,6 @@ var providerCapabilities = map[string]map[string]Capabilities{
 	// Devin CLI's registry declares 200k for these GPT variants; the generic
 	// gpt-5.4/5.5 rows now publish the 1.05M API window, so the gateway's own
 	// number has to be recorded here (upstream decolua/9router 89ffac5a).
-	"devin-cli": {
-		"gpt-5.4-high":   devinCLIGPTCaps,
-		"gpt-5.4-medium": devinCLIGPTCaps,
-		"gpt-5.4-low":    devinCLIGPTCaps,
-		"gpt-5.5-xhigh":  devinCLIGPTCaps,
-		"gpt-5.5-high":   devinCLIGPTCaps,
-		"gpt-5.5-medium": devinCLIGPTCaps,
-		"gpt-5.5-low":    devinCLIGPTCaps,
-	},
 	// MiniMax Code (mcode) credits lane — Anthropic messages on the mavis
 	// gateway, thinking as adaptive effort via output_config.effort
 	// (claude-adaptive). Limits are the static catalog magpie's minimax plugin

@@ -18,7 +18,7 @@
  * guarantee; the footer says so and the curation date bounds the claim.
  */
 
-export type FreeTierRegime = 'recurring-daily' | 'recurring-monthly' | 'recurring-credit' | 'keyless'
+export type FreeTierRegime = 'recurring-daily' | 'recurring-monthly' | 'recurring-credit' | 'recurring-uncapped' | 'keyless'
 
 export type FreeTierTos = 'ok' | 'caution' | 'avoid'
 
@@ -288,6 +288,325 @@ export const FREE_TIER_CATALOG: FreeTierRow[] = [
     notes: 'Official Meta Llama API OpenAI-compatible endpoint. No published free-token cap in the source contract.',
     // evidence: public-page — omniroute/open-sse/config/providers/registry/meta-llama/index.ts
   },
+  {
+    provider: 'FreePI',
+    poolKey: 'freepi',
+    providerId: 'freepi',
+    models: ['particle', 'deepseek-v4.1-flash', 'glm-5.3-flash', 'deepseek-v4-flash'],
+    monthlyTokens: 0,
+    freeType: 'recurring-credit',
+    tos: 'caution',
+    notes: 'Ad-supported credits, not a fixed monthly token cap; one stream at a time per account. Verified live 2026-11-30: 3 models flagged free plus the default model.',
+    // evidence: public-page — freepi.ai
+  },
+  {
+    provider: 'agnes',
+    poolKey: 'agnes',
+    providerId: 'agnes',
+    models: ['agnes-2.0-flash', 'agnes-2.5-flash', 'agnes-3.0-flash'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'antigravity',
+    poolKey: 'antigravity',
+    providerId: 'antigravity',
+    models: ['claude-opus-4-6-thinking', 'claude-sonnet-4-6', 'gemini-3.1-flash-lite', 'gemini-3.1-pro-low', 'gemini-3.7-flash-high', 'gemini-3.7-flash-low', 'gemini-3.7-flash-medium', 'gemini-pro-agent', 'gpt-oss-120b-medium'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'api-airforce',
+    poolKey: 'api-airforce',
+    providerId: 'api-airforce',
+    models: ['anthropic/claude-3.7-sonnet', 'deepseek/deepseek-v3', 'google/gemini-2.5-flash', 'moonshot/kimi-k2.6', 'qwen/qwen3-32b', 'x-ai/grok-2-1212', 'x-ai/grok-3'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'baidu',
+    poolKey: 'baidu',
+    providerId: 'baidu',
+    models: ['ernie-4.0-8k'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'bazaarlink',
+    poolKey: 'bazaarlink',
+    providerId: 'bazaarlink',
+    models: ['auto:free', 'claude-haiku-4.5', 'claude-opus-4.7', 'claude-sonnet-4.6', 'deepseek-v3.2', 'gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview', 'gemini-3.1-pro-preview', 'gemma-4-26b-a4b-it', 'gemma-4-31b-it', 'glm-5', 'glm-5.1', 'gpt-5.4', 'gpt-5.4-mini', 'gpt-5.4-nano', 'gpt-5.5', 'grok-4.20', 'grok-4.3', 'kimi-k2.5', 'kimi-k2.6', 'llama-3.3-70b-instruct', 'llama-4-maverick', 'llama-4-scout', 'mimo-v2.5', 'mimo-v2.5-pro', 'minimax-m2.5', 'minimax-m2.7', 'mistral-large-2512', 'mistral-medium-3.1', 'mistral-small-2603', 'nemotron-3-super-120b-a12b', 'qwen3.6-plus'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'blackbox',
+    poolKey: 'blackbox',
+    providerId: 'blackbox',
+    models: ['blackboxai', 'blackboxai-pro', 'claude-sonnet-4', 'deepseek-v3', 'gemini-2.5-flash', 'gpt-4o'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'bluesminds',
+    poolKey: 'bluesminds',
+    providerId: 'bluesminds',
+    models: ['claude-haiku-4-5', 'claude-opus-4-5', 'claude-sonnet-4-5', 'deepseek-chat', 'deepseek-reasoner', 'gemini-2.0-flash', 'gemini-2.0-flash-exp', 'gemini-2.5-pro', 'glm-4-flash', 'glm-4.7', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4.1-nano', 'gpt-4o', 'gpt-4o-mini', 'grok-3', 'kimi-k2', 'kimi-k2-thinking', 'minimax-m2.5', 'qwen-max', 'qwen-plus', 'qwen-turbo'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'cohere',
+    poolKey: 'cohere',
+    providerId: 'cohere',
+    models: ['command-a-03-2025', 'command-a-reasoning-08-2025', 'command-a-vision-07-2025', 'command-r-08-2024', 'command-r-plus-08-2024', 'command-r7b-12-2024'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'deepseek',
+    poolKey: 'deepseek',
+    providerId: 'deepseek',
+    models: ['deepseek-v4-flash', 'deepseek-v4-pro'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'fireworks',
+    poolKey: 'fireworks',
+    providerId: 'fireworks',
+    models: ['deepseek-v4-flash', 'deepseek-v4-pro', 'glm-5p1', 'gpt-oss-120b', 'gpt-oss-20b', 'kimi-k2p5', 'kimi-k2p6', 'minimax-m2p5', 'minimax-m2p7', 'qwen3p6-plus'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'fish-audio',
+    poolKey: 'fish-audio',
+    providerId: 'fish-audio',
+    models: ['s2.1-pro-free'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'glm-cn',
+    poolKey: 'glm-cn',
+    providerId: 'glm-cn',
+    models: ['glm-4-flash', 'glm-4.5-flash', 'glm-4.7-flash', 'glm-signup-bonus'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'hyperbolic',
+    poolKey: 'hyperbolic',
+    providerId: 'hyperbolic',
+    models: ['NousResearch/Hermes-3-Llama-3.1-70B', 'Qwen/QwQ-32B', 'Qwen/Qwen2.5-72B-Instruct', 'Qwen/Qwen2.5-Coder-32B-Instruct', 'deepseek-ai/DeepSeek-R1', 'deepseek-ai/DeepSeek-V3', 'meta-llama/Llama-3.2-3B-Instruct', 'meta-llama/Llama-3.3-70B-Instruct'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'kilo-gateway',
+    poolKey: 'kilo-gateway',
+    providerId: 'kilo-gateway',
+    models: ['cohere/north-mini-code:free', 'kilo-auto/free', 'kwaipilot/kat-coder-pro-v2.5:free', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 'nvidia/nemotron-3-super-120b-a12b:free', 'nvidia/nemotron-3-ultra-550b-a55b:free', 'nvidia/nemotron-3.5-content-safety:free', 'openrouter/free', 'poolside/laguna-m.1:free', 'poolside/laguna-xs-2.1:free', 'stepfun/step-3.7-flash:free', 'tencent/hy3:free'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'kiro',
+    poolKey: 'kiro',
+    providerId: 'kiro',
+    models: ['claude-haiku-4.5', 'claude-sonnet-4.5', 'deepseek-3.2', 'glm-5', 'minimax-m2.1', 'minimax-m2.5', 'qwen3-coder-next'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'llm7',
+    poolKey: 'llm7',
+    providerId: 'llm7',
+    models: ['deepseek-r1-0528', 'gpt-4.1-nano-2025-04-14', 'gpt-4o-mini-2024-07-18', 'qwen2.5-coder-32b-instruct'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'morph',
+    poolKey: 'morph',
+    providerId: 'morph',
+    models: ['morph-v3-fast', 'morph-v3-large'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'nebius',
+    poolKey: 'nebius',
+    providerId: 'nebius',
+    models: ['meta-llama/Llama-3.3-70B-Instruct'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'nous',
+    poolKey: 'nous',
+    providerId: 'nous',
+    models: ['meituan/longcat-2.0:free', 'meituan/longcat-2.5-preview:free', 'poolside/laguna-s-2.1:free', 'poolside/laguna-xs-2.1:free', 'stepfun/step-3.7-flash:free', 'stepfun/step-5-preview:free', 'upstage/solar-mini4:free'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'ollama',
+    poolKey: 'ollama',
+    providerId: 'ollama',
+    models: ['deepseek-v4-flash', 'deepseek-v4-pro', 'gemma4:31b', 'glm-5.1', 'kimi-k2.6', 'minimax-m2.7', 'nemotron-3-super', 'qwen3.5:397b'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'opencode',
+    poolKey: 'opencode',
+    providerId: 'opencode',
+    models: ['big-pickle', 'exo-free', 'fledge-alpha-free', 'flint-40b-free', 'hy4-flash-free', 'iceman-free', 'inkling-2-small-free', 'ling-3.0-flash-fin-free', 'longcat-2.5-free', 'mimo-v2.5-free', 'mimo-v2.6-flash-free', 'muse-spark-1.2-contributor-free', 'muse-spark-1.3-contributor-free', 'nemotron-3-ultra-free', 'nemotron-3.5-lightning-free', 'space-bunny-free', 'tidepool-alpha-free'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'opencode-zen',
+    poolKey: 'opencode-zen',
+    providerId: 'opencode-zen',
+    models: ['beam-free', 'big-pickle', 'deepseek-v4-flash-free', 'deepseek-v4.1-flash-free', 'glm-5.3-flash-free', 'jev-1.13-free', 'ling-3.0-flash-fin-free', 'longcat-2.5-preview-free', 'mimo-v2.5-free', 'mimo-v2.6-flash-free', 'minimax-m3.1-flash-free', 'muse-spark-1.2-contributor-free', 'muse-spark-1.3-contributor-free', 'nemotron-3-ultra-free', 'nemotron-3.5-lightning-free', 'nemotron-3.5-super-vl-free'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'qoder',
+    poolKey: 'qoder',
+    providerId: 'qoder',
+    models: ['deepseek-v4-flash', 'deepseek-v4-pro', 'glm-5.2', 'kimi-k2.7-code', 'kimi-k3', 'minimax-m3', 'qwen3.7-max', 'qwen3.7-plus', 'qwen3.8-max-preview'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'sambanova',
+    poolKey: 'sambanova',
+    providerId: 'sambanova',
+    models: ['DeepSeek-V3.1', 'DeepSeek-V3.2', 'Meta-Llama-3.3-70B-Instruct', 'gemma-4-31B-it', 'gpt-oss-120b'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'sensenova',
+    poolKey: 'sensenova',
+    providerId: 'sensenova',
+    models: ['sensechat'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'tencent',
+    poolKey: 'tencent',
+    providerId: 'tencent',
+    models: ['hunyuan-pro'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'tokenharbor',
+    poolKey: 'tokenharbor',
+    providerId: 'tokenharbor',
+    models: ['deepseek-v4.1-flash:free', 'mimo-v2.6-flash:free'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
+  {
+    provider: 'tokenrouter',
+    poolKey: 'tokenrouter',
+    providerId: 'tokenrouter',
+    models: ['moonshotai/kimi-k3-free', 'z-ai/glm-5.3-free'],
+    monthlyTokens: 0,
+    freeType: 'recurring-uncapped',
+    tos: 'caution',
+    notes: 'Source-backed free model rows; quota unpublished.',
+    // evidence: source-catalog — internal/providers/freemodels.go
+  },
 ]
 
 /**
@@ -319,6 +638,7 @@ export const REGIME_LABELS: Record<FreeTierRegime, string> = {
   'recurring-daily': 'daily reset',
   'recurring-monthly': 'monthly reset',
   'recurring-credit': 'one-off credit',
+  'recurring-uncapped': 'uncapped rate-limited',
   keyless: 'no key',
 }
 

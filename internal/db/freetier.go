@@ -40,21 +40,49 @@ type FreeTierBudget struct {
 // rows tracking needs to exist, and never clobbers an operator override
 // written through SetFreeTierBudget.
 var freeTierCatalogSeed = []FreeTierBudget{
-	{Provider: "gemini", MonthlyQuota: 30_000_000, ResetDay: 1},             // Google AI Studio: 250 req/day
-	{Provider: "groq", MonthlyQuota: 120_000_000, ResetDay: 1},              // Groq: ~1,000 req/day on 70B
-	{Provider: "cerebras", MonthlyQuota: 30_000_000, ResetDay: 1},           // Cerebras: 1M tokens/day
-	{Provider: "mistral", MonthlyQuota: 1_000_000_000, ResetDay: 1},         // Mistral Experiment: 1B tokens/month
+	{Provider: "agnes", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "antigravity", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "api-airforce", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "baidu", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "bazaarlink", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "blackbox", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "bluesminds", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "cerebras", MonthlyQuota: 30_000_000, ResetDay: 1},     // Cerebras: 1M tokens/day
+	{Provider: "cheapllm", MonthlyQuota: 600_000_000, ResetDay: 1},    // 5,000 input+1,000 output/rolling hour
+	{Provider: "cloudflare-ai", MonthlyQuota: 2_400_000, ResetDay: 1}, // Workers AI: 10k neurons/day
+	{Provider: "cohere", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "deepseek", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "fireworks", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "fish-audio", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "gemini", MonthlyQuota: 30_000_000, ResetDay: 1}, // Google AI Studio: 250 req/day
+	{Provider: "glm", MonthlyQuota: 50_000_000, ResetDay: 1},    // Z.AI GLM-4-Flash, concurrency-limited
+	{Provider: "glm-cn", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "groq", MonthlyQuota: 120_000_000, ResetDay: 1},    // Groq: ~1,000 req/day on 70B
+	{Provider: "huggingface", MonthlyQuota: 500_000, ResetDay: 0}, // HF inference: one-off credit
+	{Provider: "hyperbolic", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "iteracompute", MonthlyQuota: 30_000_000, ResetDay: 1}, // 30M tokens/month
+	{Provider: "kilo-gateway", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "kiosapi", MonthlyQuota: 6_000_000, ResetDay: 1}, // 50 shared free req/day
+	{Provider: "kiro", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "llm7", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "mistral", MonthlyQuota: 1_000_000_000, ResetDay: 1}, // Mistral Experiment: 1B tokens/month
+	{Provider: "morph", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "nebius", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "nous", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "nvidia", MonthlyQuota: 4_000_000, ResetDay: 0}, // NVIDIA NIM: 1,000 one-off credits
+	{Provider: "ollama", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "opencode", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "opencode-zen", MonthlyQuota: 0, ResetDay: 0},
 	{Provider: "openrouter", MonthlyQuota: 6_000_000, ResetDay: 1},          // OpenRouter :free: 50 req/day
-	{Provider: "cloudflare-ai", MonthlyQuota: 2_400_000, ResetDay: 1},       // Workers AI: 10k neurons/day
-	{Provider: "nvidia", MonthlyQuota: 4_000_000, ResetDay: 0},              // NVIDIA NIM: 1,000 one-off credits
-	{Provider: "huggingface", MonthlyQuota: 500_000, ResetDay: 0},           // HF inference: one-off credit
-	{Provider: "together", MonthlyQuota: 2_000_000, ResetDay: 0},            // Together free lineup credit
-	{Provider: "glm", MonthlyQuota: 50_000_000, ResetDay: 1},                // Z.AI GLM-4-Flash, concurrency-limited
-	{Provider: "cheapllm", MonthlyQuota: 600_000_000, ResetDay: 1},          // 5,000 input+1,000 output/rolling hour
-	{Provider: "pollinations-direct", MonthlyQuota: 2_880_000, ResetDay: 1}, // one pollen/IP/hour
-	{Provider: "kiosapi", MonthlyQuota: 6_000_000, ResetDay: 1},             // 50 shared free req/day
-	{Provider: "iteracompute", MonthlyQuota: 30_000_000, ResetDay: 1},       // 30M tokens/month
 	{Provider: "outcrawl", MonthlyQuota: 4_000_000, ResetDay: 1},            // 1,000 credits/month at 4K tokens/request
+	{Provider: "pollinations-direct", MonthlyQuota: 2_880_000, ResetDay: 1}, // one pollen/IP/hour
+	{Provider: "qoder", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "sambanova", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "sensenova", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "tencent", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "together", MonthlyQuota: 2_000_000, ResetDay: 0}, // Together free lineup credit
+	{Provider: "tokenharbor", MonthlyQuota: 0, ResetDay: 0},
+	{Provider: "tokenrouter", MonthlyQuota: 0, ResetDay: 0},
 }
 
 // SeedFreeTierCatalogBudgets creates the catalog rows the tracking needs,

@@ -69,6 +69,30 @@ type freeBudget struct {
 	DisplayID string // friendly label, when it differs from ModelID
 }
 
+// FreeCatalogEntry exposes one active model row for generated catalogs.
+type FreeCatalogEntry struct {
+	Provider string
+	ModelID  string
+	Regime   string
+}
+
+// FreeCatalogEntries returns active source rows in stable provider/model order.
+func FreeCatalogEntries() []FreeCatalogEntry {
+	entries := make([]FreeCatalogEntry, 0, len(freeModelCatalog))
+	for _, entry := range freeModelCatalog {
+		if freeBudgetGrantsAccess(entry.FreeType) {
+			entries = append(entries, FreeCatalogEntry{Provider: entry.Provider, ModelID: entry.ModelID, Regime: string(entry.FreeType)})
+		}
+	}
+	sort.Slice(entries, func(i, j int) bool {
+		if entries[i].Provider != entries[j].Provider {
+			return entries[i].Provider < entries[j].Provider
+		}
+		return entries[i].ModelID < entries[j].ModelID
+	})
+	return entries
+}
+
 // freeModelCatalog is the shipped baseline, transcribed from OmniRoute's
 // `freeModelCatalog.data.ts` for the providers this gateway routes. Entries
 // whose regime is `discontinued` are kept in the source list (so the
@@ -394,8 +418,16 @@ var freeModelCatalog = []freeBudget{
 	// (see the opencode block above — seeding dead ids is worse than seeding
 	// fewer models).
 	{"opencode-zen", "big-pickle", regimeRecurringUncapped, ""},
+	{"opencode-zen", "deepseek-v4-flash-free", regimeRecurringUncapped, ""},
 	{"opencode-zen", "beam-free", regimeRecurringUncapped, ""},
+	// OpenCode Zen free IDs verified by the pinned upstream registry.
+	{"opencode-zen", "mimo-v2.5-free", regimeRecurringUncapped, ""},
 	{"opencode-zen", "mimo-v2.6-flash-free", regimeRecurringUncapped, ""},
+	{"opencode-zen", "ling-3.0-flash-fin-free", regimeRecurringUncapped, ""},
+	{"opencode-zen", "nemotron-3-ultra-free", regimeRecurringUncapped, ""},
+	{"opencode-zen", "muse-spark-1.2-contributor-free", regimeRecurringUncapped, ""},
+	{"opencode-zen", "muse-spark-1.3-contributor-free", regimeRecurringUncapped, ""},
+	{"opencode-zen", "jev-1.13-free", regimeRecurringUncapped, ""},
 	{"opencode-zen", "nemotron-3.5-super-vl-free", regimeRecurringUncapped, ""},
 	{"opencode-zen", "nemotron-3.5-lightning-free", regimeRecurringUncapped, ""},
 	{"opencode-zen", "longcat-2.5-preview-free", regimeRecurringUncapped, ""},
@@ -410,6 +442,16 @@ var freeModelCatalog = []freeBudget{
 	{"opencode-zen", "muse-spark-1.2-contributor-free", regimeRecurringUncapped, ""},
 	{"opencode-zen", "muse-spark-1.3-contributor-free", regimeRecurringUncapped, ""},
 
+	// OpenCode Free capability rows from decolua/9router capabilities.js:225-241.
+	{"opencode", "exo-free", regimeRecurringUncapped, ""},
+	{"opencode", "fledge-alpha-free", regimeRecurringUncapped, ""},
+	{"opencode", "flint-40b-free", regimeRecurringUncapped, ""},
+	{"opencode", "hy4-flash-free", regimeRecurringUncapped, ""},
+	{"opencode", "iceman-free", regimeRecurringUncapped, ""},
+	{"opencode", "inkling-2-small-free", regimeRecurringUncapped, ""},
+	{"opencode", "longcat-2.5-free", regimeRecurringUncapped, ""},
+	{"opencode", "tidepool-alpha-free", regimeRecurringUncapped, ""},
+
 	// SambaNova (free tier, 200K tokens/day per model; omni evidence
 	// docs.sambanova.ai 2026-10-10).
 	{"sambanova", "DeepSeek-V3.2", regimeRecurringDaily, ""},
@@ -423,6 +465,13 @@ var freeModelCatalog = []freeBudget{
 
 	// Tencent Cloud (Hunyuan free tier, concurrency-limited).
 	{"tencent", "hunyuan-pro", regimeRecurringUncapped, ""},
+
+	// TokenRouter explicitly lists these free model variants in its registry.
+	{"tokenrouter", "moonshotai/kimi-k3-free", regimeRecurringUncapped, ""},
+	{"tokenrouter", "z-ai/glm-5.3-free", regimeRecurringUncapped, ""},
+
+	// Fish Audio's S2.1 Pro free model is distinct from paid S2.1 Pro.
+	{"fish-audio", "s2.1-pro-free", regimeRecurringUncapped, ""},
 
 	// TokenHarbor (free routes on a shared rolling 7-day allowance;
 	// tokenharbor.ai/models 2026-10-29).

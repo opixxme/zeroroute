@@ -16,6 +16,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -202,10 +203,18 @@ func (s *MCPServer) RunStdio(ctx context.Context) {
 	}
 	log.Info("mcp", "stdio server started")
 	go func() {
-		if err := s.ServeStdio(ctx); err != nil && err != context.Canceled {
+		if err := s.ServeStdio(ctx); !isStdioCleanStop(err) {
 			log.Warn("mcp", "stdio server stopped", "error", err)
 		}
 	}()
+}
+
+// isStdioCleanStop reports whether err is an expected shutdown rather than a
+// real failure. errors.Is (not ==): ServeStdio may return a wrapped
+// context.Canceled, which a bare comparison would miss and log a spurious
+// warning; a nil error (clean EOF) also counts as a clean stop.
+func isStdioCleanStop(err error) bool {
+	return err == nil || errors.Is(err, context.Canceled)
 }
 
 // toolParam describes one tool argument for the tools/list schema.

@@ -694,6 +694,28 @@ type forwardRequestParams struct {
 	Endpoint          string
 }
 
+// chatTraceStatus picks the status recorded on the request trace for a failed
+// forward. errors.As (not a type assertion) is load-bearing: fwdErr may wrap an
+// *upstreamError, and a bare assertion would miss the wrapped case and record
+// the generic "error" instead of the provider's HTTP status.
+func chatTraceStatus(ctx context.Context, fwdErr error, completed bool) string {
+	if completed {
+		return strconv.Itoa(http.StatusOK)
+	}
+	if isClientCanceled(ctx, fwdErr) {
+		return strconv.Itoa(StatusClientClosedRequest)
+	}
+	var zc *internalproxy.ZeroContentError
+	if errors.As(fwdErr, &zc) {
+		return strconv.Itoa(http.StatusOK)
+	}
+	var ue *upstreamError
+	if errors.As(fwdErr, &ue) && ue.StatusCode > 0 {
+		return strconv.Itoa(ue.StatusCode)
+	}
+	return "error"
+}
+
 func (h *ChatHandler) tryForwardWithConnection(f forwardRequestParams) error {
 	ctx, w := f.Ctx, f.W
 	provider, model := f.Provider, f.Model
@@ -1393,17 +1415,8 @@ func (h *ChatHandler) tryForwardWithConnection(f forwardRequestParams) error {
 		clearRouteHeaders(w)
 	}
 
-	status := "error"
 	var zc *internalproxy.ZeroContentError
-	if completed {
-		status = strconv.Itoa(http.StatusOK)
-	} else if isClientCanceled(ctx, fwdErr) {
-		status = strconv.Itoa(StatusClientClosedRequest)
-	} else if errors.As(fwdErr, &zc) {
-		status = strconv.Itoa(http.StatusOK)
-	} else if ue, ok := fwdErr.(*upstreamError); ok && ue.StatusCode > 0 {
-		status = strconv.Itoa(ue.StatusCode)
-	}
+	status := chatTraceStatus(ctx, fwdErr, completed)
 	tracing.Record(tracing.Span{
 		Provider:   provider,
 		Model:      model,

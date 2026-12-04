@@ -259,8 +259,8 @@
     <!-- Pills live top-right on every viewport (owner request: on mobile they
          belong in the header corner, not below the panel) -->
     <nav class="flex items-center gap-2" aria-label={t('Resources')}>
-      <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" class="gl-pill">docs</a>
-      <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" class="gl-pill">github</a>
+      <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" class="gl-pill gl-uiverse">docs</a>
+      <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" class="gl-pill gl-uiverse">github</a>
     </nav>
   </header>
 
@@ -431,7 +431,7 @@
 
                     <p class="gl-kbd-hint hidden md:block" aria-hidden="true">&#8629; sign in</p>
 
-                    <p class="text-xs text-center text-[var(--9x-ink)]/50 font-code">{t('default password is')}<code class="bg-[var(--9x-btn)] border border-[var(--9x-line)] px-1.5 py-0.5 rounded text-[var(--9x-ink)]">123456</code>
+                    <p class="text-xs text-center text-[var(--9x-ink)]/50 font-code">{t('default password is')} <code class="bg-[var(--9x-btn)] border border-[var(--9x-line)] px-1.5 py-0.5 rounded text-[var(--9x-ink)]">123456</code>
                     </p>
                     {#if hasPassword === false}
                       <p class="text-xs text-center text-[var(--9x-wait)] font-code">{t('Security risk: no password set. You will be asked to set one when logging in remotely.')}</p>
@@ -443,6 +443,20 @@
               </div>
             {/if}
 
+            <!-- Telegram community link. Outside the form so it stays visible
+                 in password, TOTP, set-password and error states alike. -->
+            <a
+              href="https://t.me/aiclub_id"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="gl-uiverse mt-4 w-full"
+            >
+              <span class="gl-uiverse-shine" aria-hidden="true"></span>
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="#26A5E4" aria-hidden="true">
+                <path d="M21.8 3.2 18.1 20.3c-.3 1.1-1 1.4-2 .9l-5.4-4-2.6 2.5c-.3.3-.6.5-1.2.5l.4-5.7 9.8-8.9c.4-.4-.1-.6-.6-.3L6.6 12.6 1.5 11c-1.1-.3-1.1-1.1.2-1.6l18.6-7.2c.9-.3 1.6.2 1.5 1Z"/>
+              </svg>
+              <span>{t('Telegram — AICLUB')}</span>
+            </a>
             <!-- Mobile: pills move under the panel; neutral line instead of the keyboard hint -->
             <p class="md:hidden font-code text-[10px] text-[var(--9x-ink)]/40 text-center mt-4 tracking-[0.14em]">
               ZRouterX &middot; Native Go Gateway
@@ -469,6 +483,57 @@
   defined once in web/src/index.css and rebind per theme (:root / .dark).
 -->
 <style>
+  /*
+   * Button treatment ported from uiverse.io/elijahgummer/bright-chicken-11
+   * (MIT license, attribution to elijahgummer). Colours are rebound to
+   * --9x-* tokens so the same treatment follows light and dark themes.
+   * Hover-only effects are gated behind (hover: hover) and disabled under
+   * prefers-reduced-motion so touch devices never stick in a hover state.
+   */
+  .gl-uiverse {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 2.25rem;
+    padding: 0 1rem;
+    max-width: 100%;
+    overflow: hidden;
+    border-radius: 0.375rem;
+    background: var(--9x-btn);
+    color: var(--9x-btn-ink);
+    font-family: var(--font-code);
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color 0.3s var(--9x-ease);
+  }
+  .gl-uiverse-shine {
+    position: absolute;
+    right: 0;
+    margin-top: -3rem;
+    height: 8rem;
+    width: 2rem;
+    transform: translateX(3rem) rotate(12deg);
+    background: white;
+    opacity: 0.1;
+    transition: transform 1s var(--9x-ease);
+    pointer-events: none;
+  }
+  @media (hover: hover) {
+    .gl-uiverse:hover {
+      background: var(--9x-btn-hover);
+      box-shadow: 0 0 0 2px var(--9x-btn), 0 0 0 4px var(--9x-ink);
+    }
+    .gl-uiverse:hover .gl-uiverse-shine {
+      transform: translateX(-10rem) rotate(12deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .gl-uiverse, .gl-uiverse-shine { transition: none; }
+    .gl-uiverse-shine { display: none; }
+  }
   /* Frosted glass panel over the ASCII background */
   .gl-panel {
     background: var(--9x-glass);

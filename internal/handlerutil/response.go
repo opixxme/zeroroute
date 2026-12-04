@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"zrouterx/proxy/internal/constants"
+	"zrouterx/proxy/internal/log"
 )
 
 // deterministicJSON makes Go maps serialize with their keys in sorted order, so
@@ -115,6 +116,11 @@ func WriteJSONIndented(w http.ResponseWriter, status int, data any) {
 	w.Header().Set(constants.HeaderContentType, constants.ContentTypeJSON)
 	w.WriteHeader(status)
 	if err := json.MarshalWrite(w, data, deterministicJSON, jsontext.WithIndent("  ")); err != nil {
+		// The status is already sent, so the client gets a truncated body
+		// plus this error envelope. Log it: a marshal failure here is the
+		// only other way a backup download can fail after the export itself
+		// succeeded, and without this line it is invisible.
+		log.Error("handlerutil", "failed to encode indented JSON response", "error", err)
 		w.Write([]byte(`{"error":{"message":"internal error","type":"invalid_request_error","code":500}}`))
 	}
 }

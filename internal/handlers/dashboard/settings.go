@@ -25,6 +25,7 @@ import (
 	"zrouterx/proxy/internal/db"
 	"zrouterx/proxy/internal/handlers/chat"
 	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/log"
 	"zrouterx/proxy/internal/piivault"
 	"zrouterx/proxy/internal/proxy"
 	"zrouterx/proxy/internal/proxy/executor"
@@ -215,6 +216,11 @@ func (h *DashboardHandler) HandleExportDatabase(w http.ResponseWriter, r *http.R
 
 	payload, err := h.exportDatabase(r.Context())
 	if err != nil {
+		// The UI keeps the generic message: the step-named error is for the
+		// gateway log, where the operator can see which table failed instead
+		// of guessing from a bare 500 (a live instance failed here with no
+		// clue which read broke).
+		log.Error("settings", "database export failed", "error", err)
 		writePlainError(w, http.StatusInternalServerError, "Failed to export database")
 		return
 	}
@@ -620,7 +626,7 @@ func (h *DashboardHandler) exportDatabase(ctx context.Context) (*databaseExport,
 	rawDB := h.Repo.RawDB()
 	tx, err := rawDB.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("export begin transaction: %w", err)
 	}
 	defer tx.Rollback() //nolint:errcheck // read-only; nothing to salvage
 
@@ -638,7 +644,7 @@ func (h *DashboardHandler) exportDatabase(ctx context.Context) (*databaseExport,
 
 	settings, err := getSettingsRawTx(ctx, tx)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("export settings: %w", err)
 	}
 	if len(settings) > 0 {
 		out.Settings = stripSecretSettings(settings)
@@ -646,7 +652,7 @@ func (h *DashboardHandler) exportDatabase(ctx context.Context) (*databaseExport,
 
 	if out.ProviderConnections, err = selectRows(tx,
 		`SELECT id, provider, authType, name, email, priority, isActive, data, createdAt, updatedAt FROM providerConnections`); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("export providerConnections: %w", err)
 	}
 	for _, row := range out.ProviderConnections {
 		mergeDataColumn(row, "id", "provider", "authType", "name", "email", "priority", "isActive", "createdAt", "updatedAt")
@@ -658,7 +664,7 @@ func (h *DashboardHandler) exportDatabase(ctx context.Context) (*databaseExport,
 		        rpmLimit, tpmLimit, concurrencyLimit, tokenQuota, queueTimeoutMs, quotaResetId,
 		        COALESCE(contractExpiresAt, '') AS contractExpiresAt
 		   FROM providerNodes`); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("export providerNodes: %w", err)
 	}
 	for _, row := range out.ProviderNodes {
 		// The limit columns are real columns, so mergeDataColumn needs them named
@@ -672,7 +678,7 @@ func (h *DashboardHandler) exportDatabase(ctx context.Context) (*databaseExport,
 
 	if out.ProxyPools, err = selectRows(tx,
 		`SELECT id, isActive, testStatus, data, createdAt, updatedAt FROM proxyPools`); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("export proxyPools: %w", err)
 	}
 	for _, row := range out.ProxyPools {
 		mergeDataColumn(row, "id", "isActive", "testStatus", "createdAt", "updatedAt")
@@ -684,7 +690,7 @@ func (h *DashboardHandler) exportDatabase(ctx context.Context) (*databaseExport,
 		        rateLimitRPM, rateLimitTPM, rateLimitConcurrency, tokenQuota, queueTimeoutMs,
 		        limitMicros, limitTokens, budgetPeriod, alertPct, hardCutoff
 		   FROM apiKeys`); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("export apiKeys: %w", err)
 	}
 	// The per-key model allowlist is a separate table, so selecting apiKeys
 	// alone drops it. A restored key would then silently allow every model
@@ -692,7 +698,7 @@ func (h *DashboardHandler) exportDatabase(ctx context.Context) (*databaseExport,
 	access, err := selectRows(tx,
 		`SELECT api_key_id, model FROM api_key_model_access ORDER BY api_key_id, model`)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("export api_key_model_access: %w", err)
 	}
 	allowlists := make(map[string][]string)
 	for _, row := range access {
@@ -717,20 +723,20 @@ func (h *DashboardHandler) exportDatabase(ctx context.Context) (*databaseExport,
 
 	if out.Combos, err = selectRows(tx,
 		`SELECT id, name, kind, models, matchRules, createdAt, updatedAt FROM combos`); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("export combos: %w", err)
 	}
 	for _, row := range out.Combos {
 		row["models"] = parseJSONValue(row["models"], []any{})
 	}
 
 	if err := loadKVScopes(tx, out); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("export kv: %w", err)
 	}
 	// Nothing was written, so the commit only releases the snapshot. It is
 	// still required: the deferred Rollback would undo nothing but would end
 	// the transaction all the same.
 	if err := tx.Commit(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("export commit: %w", err)
 	}
 	return out, nil
 }

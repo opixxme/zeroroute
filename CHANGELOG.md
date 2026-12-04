@@ -14,6 +14,11 @@ Release history up to the fork point is archived in the upstream repo's
   the pending-fragment splice now lands under this Unreleased heading instead
   of above the file title.
 
+## [v1.5.75] - 2026-12-04
+
+### Fixed
+- **Database backup download failures are now diagnosable** — a live instance failed the download with HTTP 500 "Failed to export database" while the same version exported fine on the VM copy, and the handler swallowed the underlying error so neither the log nor the UI named the failing read. Every step of `exportDatabase` now wraps its error with its name (begin transaction, settings, providerConnections, providerNodes, proxyPools, apiKeys, api_key_model_access, combos, kv, commit) and `HandleExportDatabase` logs the full error to the gateway log; the UI message stays the generic "Failed to export database". A marshal failure in `WriteJSONIndented` — the only other failure point on the download path — is now logged too. Schema audit: every table and column the export reads is covered by `coreSchema()` plus the `goOnlyColumns` backfill applied at boot, so no schema gap was found and none was changed.
+
 ## [v1.5.74] - 2026-12-04
 
 ### Fixed

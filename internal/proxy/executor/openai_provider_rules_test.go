@@ -45,18 +45,39 @@ func TestAIHordeRequestContract(t *testing.T) {
 
 func TestOVHModelPacingAndOptionalAuth(t *testing.T) {
 	resetOVHPacingForTest()
-	start := time.Now()
+	// Fake clock + no-op sleep: assert the pacing arithmetic without paying the
+	// two real 30s intervals the old version slept through.
+	origNow, origWait := ovhNow, ovhWait
+	t.Cleanup(func() { ovhNow, ovhWait = origNow, origWait })
+	clock := time.Now()
+	var waits []time.Duration
+	ovhNow = func() time.Time { return clock }
+	ovhWait = func(_ context.Context, d time.Duration) error {
+		waits = append(waits, d)
+		clock = clock.Add(d) // advancing past the wait satisfies the next call
+		return nil
+	}
+
+	// First send to a model is immediate.
 	if err := waitOVHModel(context.Background(), "same-model"); err != nil {
 		t.Fatal(err)
 	}
+	if len(waits) != 0 {
+		t.Fatalf("first send waited %v, want immediate", waits)
+	}
+	// Second send to the same model is paced by one interval.
 	if err := waitOVHModel(context.Background(), "same-model"); err != nil {
 		t.Fatal(err)
 	}
-	if elapsed := time.Since(start); elapsed < ovhModelInterval {
-		t.Fatalf("same-model pacing elapsed %v", elapsed)
+	if len(waits) != 1 || waits[0] != ovhModelInterval {
+		t.Fatalf("same-model pacing waits = %v, want one %v", waits, ovhModelInterval)
 	}
+	// A different model has its own lane and is immediate.
 	if err := waitOVHModel(context.Background(), "other-model"); err != nil {
 		t.Fatal(err)
+	}
+	if len(waits) != 1 {
+		t.Fatalf("other-model waited: waits = %v, want still 1", waits)
 	}
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

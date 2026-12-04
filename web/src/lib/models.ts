@@ -31,6 +31,45 @@ export const PROVIDER_ID_TO_ALIAS: Record<string, string> = {
   "sumopod": "sp",
   "aimlapi": "aimlapi",
   "martllm": "martllm",
+  "cheapllm": "cheapllm",
+  "radeon": "radeon",
+  "moondream": "moondream",
+  "blockrun": "blockrun",
+  "inferbase": "inferbase",
+  "kenari": "kenari",
+  "kiosapi": "kiosapi",
+  "llmtr": "llmtr",
+  "lucidity": "lucidity",
+  "meldport": "meldport",
+  "novai": "novai",
+  "silvr": "silvr",
+  "waterfall": "waterfall",
+  "iteracompute": "iteracompute",
+  "dreamprompting": "dreamprompting",
+  "simplellm": "simplellm",
+  "zro": "zro",
+  "clod": "clod",
+  "gizmo": "gizmo",
+  "nabh": "nabh",
+  "nutrient": "nutrient",
+  "experiential": "experiential",
+  "septor": "septor",
+  "apinex": "apinex",
+  "blaze": "blaze",
+  "plugsky": "plugsky",
+  "serpsearch": "serpsearch",
+  "outcrawl": "outcrawl",
+  "jamai": "jamai",
+  "deeprelay": "deeprelay",
+  "opendesign-go": "opendesign-go",
+  "qwencloud": "qwencloud",
+  "x5lab": "x5lab",
+  "maxai": "maxai",
+  "chat-oripe": "chat-oripe",
+  "meta-llama": "meta-llama",
+  "inner-ai": "inner-ai",
+  "twinmind": "twinmind",
+  "promptql": "promptql",
   "tokenharbor": "tokenharbor",
   "alicode": "alicode",
   "alicode-intl": "alicode-intl",
@@ -2444,6 +2483,44 @@ export const BUILTIN_MODELS_BY_PROVIDER: Record<string, ProviderModel[]> = {
       "id": "alibaba/qwen3.8-flash",
       "name": "Qwen3.8 Flash"
     }
+  ],
+"cheapllm": [
+    {
+      "id": "deepseek-v4.1-flash-1017",
+      "name": "DeepSeek V4.1 Flash"
+    },
+  ],
+"powertokens": [
+    {
+      "id": "glm-4.7-flash",
+      "name": "GLM 4.7 Flash"
+    },
+  ],
+"radeon": [
+    {
+      "id": "Qwen3.8-Flash-Next",
+      "name": "Qwen 3.8 Flash Next"
+    },
+    {
+      "id": "DeepSeek-V4-Flash",
+      "name": "DeepSeek V4 Flash"
+    },
+  ],
+"pollinations-direct": [
+    {
+      "id": "openai/gpt-oss-120b",
+      "name": "GPT-OSS 120B"
+    },
+    {
+      "id": "deepseek-v4.1-flash",
+      "name": "DeepSeek V4.1 Flash"
+    },
+  ],
+"moondream": [
+    {
+      "id": "moondream-2.5",
+      "name": "Moondream 2.5"
+    },
   ],
 "martllm": [
     {

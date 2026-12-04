@@ -199,9 +199,17 @@ func TestModelTestFailingProbeDoesNotMutateCooldownState(t *testing.T) {
 	}
 }
 
-// TestModelTestPassingProbeDoesNotEraseProductionCooldownState ensures that
-// a successful probe does not reset production backoffLevel or clear rateLimitedUntil.
-func TestModelTestPassingProbeDoesNotEraseProductionCooldownState(t *testing.T) {
+// TestModelTestPassingProbeClearsProductionCooldownState pins L-1a.
+//
+// REVISION (owner task 2026-12-02): this test previously asserted the OPPOSITE
+// — that a passing probe does NOT clear rateLimitedUntil or reset backoffLevel.
+// That pinned the exact bug L-1 fixes: the probe reached the provider for real
+// and proved the lock stale, but the dashboard still showed the account parked,
+// so a green "Test model" badge coexisted with user traffic being rejected on
+// the same lock. The success path now clears the lock (clearLocksOnSuccess),
+// which is what the operator asked for. Probe writes stay gated: no usage row
+// is recorded (TestModelTestProbeRecordsNoUsage covers that).
+func TestModelTestPassingProbeClearsProductionCooldownState(t *testing.T) {
 	env, _ := newProviderEnv(t)
 
 	// Pre-cool connection with specific backoffLevel
@@ -223,17 +231,16 @@ func TestModelTestPassingProbeDoesNotEraseProductionCooldownState(t *testing.T) 
 		t.Fatal("expected probe to pass")
 	}
 
-	// Verify cooldown and backoff were NOT cleared by probe success
+	// Verify cooldown and backoff WERE cleared by probe success (L-1a)
 	conn, err := env.Repo.GetProviderConnectionByID("conn-deepseek")
 	if err != nil {
 		t.Fatalf("get connection: %v", err)
 	}
-	gotUntil, ok := db.ConnectionCooldownUntil(conn.Data)
-	if !ok || gotUntil.Before(time.Now()) {
-		t.Error("probe success should not clear production rateLimitedUntil")
+	if _, ok := db.ConnectionCooldownUntil(conn.Data); ok {
+		t.Error("a passing probe should clear production rateLimitedUntil; a green badge with a parked account is the L-1 bug")
 	}
-	if level := env.Repo.GetConnectionBackoffLevel("conn-deepseek"); level != 3 {
-		t.Errorf("backoffLevel = %d, want 3 (probe should not reset backoffLevel)", level)
+	if level := env.Repo.GetConnectionBackoffLevel("conn-deepseek"); level != 0 {
+		t.Errorf("backoffLevel = %d, want 0 (probe proved the account usable)", level)
 	}
 }
 

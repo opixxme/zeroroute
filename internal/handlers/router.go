@@ -794,6 +794,7 @@ func SetupServerRouter(r chi.Router, repo *db.Repo, ts *TokenSaverConfig) *chat.
 		// like the other integrity/debug surfaces; a normal dashboard session
 		// is not enough to read the whole chain.
 		r.Get("/api/audit/verify", dashH.HandleVerifyAuditChain)
+		r.Delete("/api/audit", dashH.HandleClearAuditLogs)
 
 		// Profiling endpoints (pprof) — disabled by default in production for security;
 		// enable explicitly via PPROF_ENABLED=true. Gated behind RequireAdminAuth

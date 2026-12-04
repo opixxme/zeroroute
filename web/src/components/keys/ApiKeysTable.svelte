@@ -867,32 +867,28 @@
             {/if}
           </button>
         {:else}
+          <!-- A hashed key has no revealable secret. Showing a disabled eye and
+               a disabled copy read as broken controls; the permanent hint says
+               why, and Regenerate is one click away in the row menu. -->
+          <span class="shrink-0 ml-auto text-[10px] text-text-muted" title={t(NOT_REVEALABLE)}>
+            {t('stored hashed - rotate to copy')}
+          </span>
+        {/if}
+        {#if isRevealable(k)}
           <button
             type="button"
-            disabled
-            class="shrink-0 ml-auto p-1 rounded-md text-text-subtle opacity-50 cursor-not-allowed"
-            aria-label={`Key ${keyLabel(k)} cannot be revealed`}
-            title={t(NOT_REVEALABLE)}
+            onclick={() => handleCopy(k)}
+            class="shrink-0 p-1 rounded-md text-text-muted hover:text-brand-500 hover:bg-surface-2 transition-colors cursor-pointer"
+            aria-label={`Copy key ${keyLabel(k)}`}
+            title="Copy key"
           >
-            <Eye class="w-3.5 h-3.5" />
+            {#if copiedId === k.id}
+              <Check class="w-3.5 h-3.5 text-success" />
+            {:else}
+              <Copy class="w-3.5 h-3.5" />
+            {/if}
           </button>
         {/if}
-        <button
-          type="button"
-          onclick={() => handleCopy(k)}
-          disabled={!isRevealable(k)}
-          class={isRevealable(k)
-            ? 'shrink-0 p-1 rounded-md text-text-muted hover:text-brand-500 hover:bg-surface-2 transition-colors cursor-pointer'
-            : 'shrink-0 p-1 rounded-md text-text-subtle opacity-50 cursor-not-allowed'}
-          aria-label={`Copy key ${keyLabel(k)}`}
-          title={isRevealable(k) ? 'Copy key' : t(NOT_REVEALABLE)}
-        >
-          {#if copiedId === k.id}
-            <Check class="w-3.5 h-3.5 text-success" />
-          {:else}
-            <Copy class="w-3.5 h-3.5" />
-          {/if}
-        </button>
       </div>
     {/snippet}
     {#snippet policyCell(k: APIKey)}

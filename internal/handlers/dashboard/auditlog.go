@@ -137,6 +137,27 @@ func (h *DashboardHandler) HandleListAuditLogs(w http.ResponseWriter, r *http.Re
 // HandleVerifyAuditChain handles GET /api/audit/verify. The admin-only route
 // reports whether the hash chain built by recordAudit is intact, and the first
 // row that broke it when it is not.
+// HandleClearAuditLogs implements DELETE /api/audit. An optional RFC3339
+// ?before= clears only older rows; without it the whole trail is removed.
+// This is a destructive compliance action, so the caller is admin-gated at
+// the router and must confirm in the UI.
+func (h *DashboardHandler) HandleClearAuditLogs(w http.ResponseWriter, r *http.Request) {
+	var (
+		n   int64
+		err error
+	)
+	if before := strings.TrimSpace(r.URL.Query().Get("before")); before != "" {
+		n, err = h.Repo.ClearAuditLogsBefore(r.Context(), before)
+	} else {
+		n, err = h.Repo.ClearAllAuditLogs(r.Context())
+	}
+	if err != nil {
+		handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{"deleted": n})
+}
+
 func (h *DashboardHandler) HandleVerifyAuditChain(w http.ResponseWriter, r *http.Request) {
 	status, err := h.Repo.VerifyAuditChain(r.Context())
 	if err != nil {

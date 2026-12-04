@@ -6,7 +6,7 @@
   import Badge from '../../lib/ui/Badge.svelte'
   import Button from '../../lib/ui/Button.svelte'
   import Card from '../../lib/ui/Card.svelte'
-  import { Download, Filter, RefreshCw, ScrollText } from 'lucide-svelte'
+  import { Download, Filter, RefreshCw, ScrollText, Trash2 } from 'lucide-svelte'
   import { t } from '../../lib/i18n.svelte'
 
   // FASE 10.6 compliance audit log view. Reads GET /api/audit — the same
@@ -31,6 +31,24 @@
   let actorFilter = $state('')
   let actionFilter = $state('')
   let limit = $state<number>(100)
+  let isClearing = $state(false)
+  let confirmClear = $state(false)
+  async function clearLogs() {
+    isClearing = true
+    error = null
+    try {
+      // Admin-only destructive route. The two-step UI gate above is the only
+      // confirmation: the API itself removes entries immediately.
+      const res = await fetch('/api/audit', { method: 'DELETE', headers: getAuthHeaders() })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      confirmClear = false
+      await loadLogs()
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err)
+    } finally {
+      isClearing = false
+    }
+  }
 
   function auditQuery(): string {
     const params = new URLSearchParams()
@@ -163,6 +181,18 @@
         <Download class="w-3.5 h-3.5" />
         <span>{t('Export CSV')}</span>
       </Button>
+      <div class="flex items-center gap-2">
+        {#if confirmClear}
+          <span class="text-[11px] text-text-muted">{t('Clear all audit entries? This cannot be undone.')}</span>
+          <Button variant="danger" size="sm" disabled={isClearing} onclick={clearLogs}>{t('Confirm clear')}</Button>
+          <Button variant="secondary" size="sm" disabled={isClearing} onclick={() => (confirmClear = false)}>{t('Cancel')}</Button>
+        {:else}
+          <Button variant="secondary" size="sm" disabled={isLoading || isClearing} onclick={() => (confirmClear = true)} class="flex items-center gap-1.5">
+            <Trash2 class="w-3.5 h-3.5" />
+            <span>{t('Clear')}</span>
+          </Button>
+        {/if}
+      </div>
     </div>
   </Card>
 

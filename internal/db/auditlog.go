@@ -121,6 +121,22 @@ func (r *Repo) PruneAuditLogs(ctx context.Context, retentionDays int) (int64, er
 	return r.pruneAuditLogsBefore(ctx, cutoff.Format(time.RFC3339Nano))
 }
 
+// ClearAuditLogsBefore deletes every audit entry stamped before cutoff. An
+// RFC3339 timestamp is required so a value from the UI cannot drop the whole
+// table by accident when it is meant to be partial.
+func (r *Repo) ClearAuditLogsBefore(ctx context.Context, cutoff string) (int64, error) {
+	if _, err := time.Parse(time.RFC3339, cutoff); err != nil {
+		return 0, fmt.Errorf("clear audit logs: invalid RFC3339 cutoff %q: %w", cutoff, err)
+	}
+	return r.pruneAuditLogsBefore(ctx, cutoff)
+}
+
+// ClearAllAuditLogs removes the entire audit trail. The hash-chain verify
+// endpoint will report a fresh chain afterwards.
+func (r *Repo) ClearAllAuditLogs(ctx context.Context) (int64, error) {
+	return r.pruneAuditLogsBefore(ctx, time.Now().UTC().Format(time.RFC3339Nano))
+}
+
 // pruneAuditLogsBefore deletes entries stamped before cutoff. RFC3339 stamps
 // with a constant zone compare correctly as strings, so the cutoff is applied
 // with one indexed range delete.

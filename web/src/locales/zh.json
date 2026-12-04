@@ -2881,5 +2881,8 @@
   "monthly reset": "每月重置",
   "one-off credit": "一次性额度",
   "no key": "无需密钥",
-  "Free tiers by reset regime": "按重置机制分组的免费额度"
+  "Free tiers by reset regime": "按重置机制分组的免费额度",
+  "Clear all audit entries? This cannot be undone.": "清除所有审计条目？此操作无法撤销。",
+  "Audit trail cleared. Hash-chain verification now starts a new chain.": "审计记录已清除。哈希链验证现在开始一条新链。",
+  "stored hashed - rotate to copy": "已哈希存储 - 重新生成以复制"
 }

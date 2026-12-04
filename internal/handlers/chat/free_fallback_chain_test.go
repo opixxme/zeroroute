@@ -4,6 +4,7 @@ package chat
 
 import (
 	"bytes"
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -48,6 +49,20 @@ func TestSetFallbackResponseHeaders_CompatibilityAliases(t *testing.T) {
 	}
 }
 
+// dropCatalogSeededConns removes the shared setup's connectionless groq/nvidia
+// rows ('conn-1' deepseek, 'conn-2' groq). conn-2 carries only an api key and
+// no baseUrl, so getBestConnectionWithContext can return it ahead of a test's
+// own seeded connection — and with no baseUrl override it resolves to the
+// provider's catalog default, i.e. the REAL api.groq.com. Dropping them makes
+// every provider attempt in the chain run against the test's httptest server.
+// This mirrors the DELETE the other chat tests already do before seeding.
+func dropCatalogSeededConns(t *testing.T, database *sql.DB) {
+	t.Helper()
+	if _, err := database.Exec(`DELETE FROM providerConnections WHERE id IN ('conn-1','conn-2')`); err != nil {
+		t.Fatalf("delete catalog-seeded connections: %v", err)
+	}
+}
+
 // TestFreeFallbackChain_Groq429ToNvidia is the B.1 contract end to end:
 // provider A (groq, free) answers 429, the chain retries the same model on
 // provider B (nvidia, free, catalogued with the same id) which answers 200.
@@ -69,6 +84,7 @@ func TestFreeFallbackChain_Groq429ToNvidia(t *testing.T) {
 
 	database, cleanup := setupChatTestDB(t)
 	defer cleanup()
+	dropCatalogSeededConns(t, database)
 	repo := db.NewRepo(database)
 	seedConnDB(t, database, "groq", "conn-groq", "sk-groq", refusals.URL)
 	seedConnDB(t, database, "nvidia", "conn-nvidia", "sk-nvidia", serves.URL)
@@ -169,6 +185,7 @@ func TestFreeFallbackChain_BadRequestStaysVisible(t *testing.T) {
 
 	database, cleanup := setupChatTestDB(t)
 	defer cleanup()
+	dropCatalogSeededConns(t, database)
 	repo := db.NewRepo(database)
 	seedConnDB(t, database, "groq", "conn-groq", "sk-groq", refusals.URL)
 	seedConnDB(t, database, "nvidia", "conn-nvidia", "sk-nvidia", serves.URL)
@@ -209,6 +226,9 @@ func TestFreeFallbackChain_PaidAfterFreeExhausted(t *testing.T) {
 
 	database, cleanup := setupChatTestDB(t)
 	defer cleanup()
+	// Same catalog-seed groq leg as the other chain test: drop it so the groq
+	// attempt runs against the local httptest server, not api.groq.com.
+	dropCatalogSeededConns(t, database)
 	repo := db.NewRepo(database)
 	seedConnDB(t, database, "groq", "conn-groq", "sk-groq", refusals.URL)
 	seedConnDB(t, database, "nvidia", "conn-nvidia", "sk-nvidia", refusals.URL)
@@ -276,6 +296,7 @@ func TestFreeFallbackChain_DisabledByConfig(t *testing.T) {
 
 	database, cleanup := setupChatTestDB(t)
 	defer cleanup()
+	dropCatalogSeededConns(t, database)
 	repo := db.NewRepo(database)
 	seedConnDB(t, database, "groq", "conn-groq", "sk-groq", refusals.URL)
 	handler := NewChatHandler(repo)

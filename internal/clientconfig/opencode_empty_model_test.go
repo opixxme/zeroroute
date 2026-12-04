@@ -3,6 +3,7 @@ package clientconfig
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -15,6 +16,9 @@ func TestOpenCodeRequiresModel(t *testing.T) {
 
 func TestOpenCodePlanRejectsEmptyModel(t *testing.T) {
 	home := t.TempDir()
+	// OpenCode honours XDG_CONFIG_HOME, which can be set on CI runners and
+	// would otherwise point this assertion at the runner's real home dir.
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	opts := Options{Home: home, BaseURL: "http://127.0.0.1:20128", APIKey: "sk-test"}
 	adapter := newOpenCodeAdapter()
 

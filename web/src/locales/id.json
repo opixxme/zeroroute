@@ -1507,5 +1507,10 @@
   "Missing required cookie": "Cookie wajib tidak ada",
   "Missing": "Tidak ada",
   "No cookies found in this set": "Tidak ada cookie di set ini",
-  "No userToken in the JSON — copy it from DevTools → Application → Local Storage": "Tidak ada userToken di JSON — salin dari DevTools → Application → Local Storage"
+  "No userToken in the JSON — copy it from DevTools → Application → Local Storage": "Tidak ada userToken di JSON — salin dari DevTools → Application → Local Storage",
+  "daily reset": "reset harian",
+  "monthly reset": "reset bulanan",
+  "one-off credit": "kredit sekali pakai",
+  "no key": "tanpa kunci",
+  "Free tiers by reset regime": "Tier gratis berdasarkan rezim reset"
 }

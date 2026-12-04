@@ -29,6 +29,20 @@
   }
 
   const headline = $derived(combinedSteadyMonthlyTokens())
+  // U-2: group rows by reset regime so recurring capacity reads before
+  // one-off credits and keyless sessions.
+  const regimes = ['recurring-daily', 'recurring-monthly', 'recurring-credit', 'keyless'] as const
+  const groups = $derived(
+    regimes
+      .map((regime) => ({ regime, rows: FREE_TIER_CATALOG.filter((row) => row.freeType === regime) }))
+      .filter((group) => group.rows.length > 0)
+  )
+  function statusTone(live?: FreeTierLiveRow): 'success' | 'warning' | 'danger' | 'muted' {
+    if (!live) return 'muted'
+    if (live.low) return 'danger'
+    if (live.monthlyQuota > 0 && live.remainingPct < 25) return 'warning'
+    return 'success'
+  }
 
   // FASE 10.1 live tracking. The curated catalog (evidence, TOS, terms) stays
   // static; what the gateway has actually served this period comes from
@@ -78,7 +92,7 @@
 
     <SavingsLedgerPanel />
 
-  <Card>
+  <Card class="border-primary/30 bg-gradient-to-br from-primary/5 to-transparent">
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
       <div>
         <p class="text-xs font-medium text-text-muted uppercase tracking-wide">{t('Combined steady-monthly free tokens')}</p>
@@ -97,60 +111,73 @@
     </div>
   </Card>
 
+  <p class="text-xs font-medium text-text-muted uppercase tracking-wide">{t('Free tiers by reset regime')}</p>
   <div class="overflow-x-auto">
-    <table class="glyph-table w-full text-left text-xs min-w-[760px]">
+    <table class="glyph-table w-full text-left text-xs min-w-[640px]">
       <caption class="sr-only">{t('Provider free tiers with monthly token estimates, live usage this period, reset regime and terms-of-service verdict')}</caption>
       <thead>
         <tr class="text-text-muted border-b border-border-subtle">
           <th scope="col" class="py-2.5 pr-3 font-medium">{t('Provider')}</th>
-          <th scope="col" class="py-2.5 pr-3 font-medium hidden md:table-cell">{t('Models')}</th>
+          <th scope="col" class="py-2.5 pr-3 font-medium hidden md:table-cell">{t('Models')} / {t('Regime')}</th>
           <th scope="col" class="py-2.5 pr-3 font-medium">{t('Est. tokens / month')}</th>
           <th scope="col" class="py-2.5 pr-3 font-medium">{t('Used this period')}</th>
-          <th scope="col" class="py-2.5 pr-3 font-medium hidden md:table-cell">{t('Regime')}</th>
           <th scope="col" class="py-2.5 font-medium">{t('Terms of service')}</th>
         </tr>
       </thead>
-      <tbody>
-        {#each FREE_TIER_CATALOG as row (row.poolKey)}
-          {@const live = liveFor(row.providerId)}
-          <tr class="border-b border-border-subtle align-top hover:bg-surface-2 transition-colors">
-            <td class="free-provider-cell py-3 pr-3">
-              <span class="font-semibold text-text-main text-[13px]">{row.provider}</span>
-              <p class="text-text-muted mt-1 leading-relaxed max-w-[240px]">{row.notes}</p>
-            </td>
-            <td data-label={t('Models')} class="py-3 pr-3 text-text-muted whitespace-nowrap hidden md:table-cell">{row.models.length}</td>
-            <td data-label={t('Est. tokens / month')} class="py-3 pr-3 font-mono font-bold text-text-main whitespace-nowrap">
-              {row.monthlyTokens > 0 ? formatTokenEstimate(row.monthlyTokens) : 'unpublished'}
-            </td>
-            <td data-label={t('Used this period')} class="py-3 pr-3 whitespace-nowrap">
-              {#if live}
-                {#if live.low}
-                  <Badge tone="danger" dot>
-                    {live.remainingPct < 1 ? 'exhausted' : `${Math.floor(live.remainingPct)}% left`}
-                  </Badge>
-                {:else}
-                  <span class="font-mono text-text-main">
-                    {formatTokenEstimate(live.used)}
-                    {#if live.monthlyQuota > 0}
-                      <span class="text-text-muted">/ {formatTokenEstimate(live.monthlyQuota)}</span>
-                    {/if}
-                  </span>
-                {/if}
-              {:else if row.providerId}
-                <span class="text-text-subtle">{liveLoaded ? 'no usage' : '…'}</span>
-              {:else}
-                <span class="text-text-subtle">—</span>
-              {/if}
-            </td>
-            <td data-label={t('Regime')} class="py-3 pr-3 hidden md:table-cell">
-              <Badge tone="info">{REGIME_LABELS[row.freeType]}</Badge>
-            </td>
-            <td data-label={t('Terms of service')} class="py-3">
-              <Badge tone={tosTones[row.tos]} dot>{TOS_LABELS[row.tos]}</Badge>
-            </td>
+      {#each groups as group (group.regime)}
+        <tbody>
+          <tr class="bg-surface-2">
+            <th colspan="5" scope="colgroup" class="py-2 px-3 text-left text-[11px] font-semibold text-text-muted uppercase tracking-wide">
+              {t(REGIME_LABELS[group.regime])} <span class="text-text-subtle">({group.rows.length})</span>
+            </th>
           </tr>
-        {/each}
-      </tbody>
+          {#each group.rows as row (row.poolKey)}
+            {@const live = liveFor(row.providerId)}
+            {@const tone = statusTone(live)}
+            <tr class="border-b border-border-subtle align-top hover:bg-surface-2 transition-colors">
+              <td class="free-provider-cell py-3 pr-3">
+                <span class="inline-flex items-center gap-2">
+                  <span class="inline-block size-2 shrink-0 rounded-full {tone === 'danger' ? 'bg-danger' : tone === 'warning' ? 'bg-warning' : tone === 'success' ? 'bg-success' : 'bg-text-subtle'}" aria-hidden="true"></span>
+                  <span class="font-semibold text-text-main text-[13px]">{row.provider}</span>
+                </span>
+                <p class="text-text-muted mt-1 leading-relaxed max-w-[240px] line-clamp-2" title={row.notes}>{row.notes}</p>
+              </td>
+              <td data-label={t('Models')} class="py-3 pr-3 hidden md:table-cell">
+                <span class="inline-flex flex-wrap gap-1">
+                  <Badge tone="info" size="sm">{row.models.length} {t('Models')}</Badge>
+                  <Badge tone="primary" size="sm">{t(REGIME_LABELS[row.freeType])}</Badge>
+                </span>
+              </td>
+              <td data-label={t('Est. tokens / month')} class="py-3 pr-3 font-mono font-bold text-text-main whitespace-nowrap">
+                {row.monthlyTokens > 0 ? formatTokenEstimate(row.monthlyTokens) : 'unpublished'}
+              </td>
+              <td data-label={t('Used this period')} class="py-3 pr-3 whitespace-nowrap">
+                {#if live}
+                  {#if live.low}
+                    <Badge tone="danger" dot>
+                      {live.remainingPct < 1 ? 'exhausted' : `${Math.floor(live.remainingPct)}% left`}
+                    </Badge>
+                  {:else}
+                    <span class="font-mono text-text-main">
+                      {formatTokenEstimate(live.used)}
+                      {#if live.monthlyQuota > 0}
+                        <span class="text-text-muted">/ {formatTokenEstimate(live.monthlyQuota)}</span>
+                      {/if}
+                    </span>
+                  {/if}
+                {:else if row.providerId}
+                  <span class="text-text-subtle">{liveLoaded ? 'no usage' : '…'}</span>
+                {:else}
+                  <span class="text-text-subtle">—</span>
+                {/if}
+              </td>
+              <td data-label={t('Terms of service')} class="py-3">
+                <Badge tone={tosTones[row.tos]} dot>{TOS_LABELS[row.tos]}</Badge>
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      {/each}
     </table>
   </div>
 

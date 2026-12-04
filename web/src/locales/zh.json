@@ -2876,5 +2876,10 @@
   "Missing required cookie": "缺少必需的 Cookie",
   "Missing": "缺失",
   "No cookies found in this set": "此集合中没有找到 Cookie",
-  "No userToken in the JSON — copy it from DevTools → Application → Local Storage": "JSON 中没有 userToken——请从 DevTools → Application → Local Storage 复制"
+  "No userToken in the JSON — copy it from DevTools → Application → Local Storage": "JSON 中没有 userToken——请从 DevTools → Application → Local Storage 复制",
+  "daily reset": "每日重置",
+  "monthly reset": "每月重置",
+  "one-off credit": "一次性额度",
+  "no key": "无需密钥",
+  "Free tiers by reset regime": "按重置机制分组的免费额度"
 }

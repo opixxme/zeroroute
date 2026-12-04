@@ -252,3 +252,50 @@ func TestSuggestedModelsNousFree(t *testing.T) {
 		t.Fatalf("expected contextLength 262144, got %v", out.Data[0])
 	}
 }
+
+// TestSuggestedModelsFreepiFree pins X-1: the freepi registry ships a
+// ModelsFetcher of Type "freepi" pointing at /client-version, but
+// HandleSuggestedModels had no case for it, so the dashboard's freepi
+// "suggested models" silently returned []. The live shape is
+// {min,latest,default_model,models:[{id,free},...]}; only the free==true rows
+// belong in the free lane, and a payload with no models array fails soft to an
+// empty list rather than a 400.
+func TestSuggestedModelsFreepiFree(t *testing.T) {
+	feed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"min":"1.0.0","latest":"1.4.2","default_model":"gpt-5.4",
+			"models":[
+				{"id":"gpt-5.4","free":true},
+				{"id":"claude-sonnet-4.5","free":true},
+				{"id":"gpt-5.4-pro","free":false},
+				{"id":"gemini-3-pro","free":false}
+			]}`))
+	}))
+	defer feed.Close()
+	req := httptest.NewRequest(http.MethodGet,
+		"/api/providers/suggested-models?url="+url.QueryEscape(feed.URL)+"&type=freepi", nil)
+	rec := httptest.NewRecorder()
+	HandleSuggestedModels(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var out struct {
+		Data []suggestedModel `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatalf("failed to unmarshal: %v", err)
+	}
+	var got []string
+	for _, m := range out.Data {
+		got = append(got, m.ID)
+	}
+	want := []string{"gpt-5.4", "claude-sonnet-4.5"}
+	if len(got) != len(want) {
+		t.Fatalf("freepi free models = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("freepi free models[%d] = %q, want %q", i, got[i], want[i])
+		}
+	}
+}

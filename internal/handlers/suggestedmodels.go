@@ -255,6 +255,30 @@ func filterCommandCodeFree(models []map[string]any) []suggestedModel {
 // add to a combo. Probing live leaves five language models above the floor —
 // nvidia/nemotron-3.5-lightning-free, poolside/laguna-s-2.1-free,
 // reflection/beam, reflection/beam-free and stealth/glyph-cluster.
+// filterFreepiFree reads FreePI's /client-version payload:
+// {min,latest,default_model,models:[{id,free},...]}. Only free==true rows
+// belong in the free lane, and a payload with no models array (or models:null)
+// yields an empty list rather than an error.
+func filterFreepiFree(models []map[string]any) []suggestedModel {
+	out := []suggestedModel{}
+	for _, m := range models {
+		id := getString(m, "id")
+		if id == "" {
+			continue
+		}
+		free, _ := m["free"].(bool)
+		if !free {
+			continue
+		}
+		name := getString(m, "name")
+		if name == "" {
+			name = id
+		}
+		out = append(out, suggestedModel{ID: id, Name: name})
+	}
+	return out
+}
+
 func filterVercelFree(models []map[string]any) []suggestedModel {
 	out := []suggestedModel{}
 	for _, m := range models {
@@ -318,6 +342,8 @@ func HandleSuggestedModels(w http.ResponseWriter, r *http.Request) {
 		filter = filterCommandCodeFree
 	case "vercel-free":
 		filter = filterVercelFree
+	case "freepi":
+		filter = filterFreepiFree
 	default:
 		handlerutil.WriteJSONError(w, http.StatusBadRequest, "Unknown filter type")
 		return

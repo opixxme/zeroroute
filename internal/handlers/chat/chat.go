@@ -713,6 +713,9 @@ func queryFlagEnabled(v string) bool {
 //   - ?connected=1   only providers with an active connection, plus registry
 //     noAuth providers — the set a client can actually call
 //   - ?all=1         always the full static catalog, connections ignored
+//   - ?q=<term>      keep only models whose id contains <term>, case-insensitive
+//     (F11); an absent or empty ?q= returns the whole catalog so existing
+//     clients are unaffected
 //
 // The response always carries `mode` and `connections` so a caller can tell a
 // candidate catalog from a usable model list.
@@ -724,6 +727,7 @@ func (h *ChatHandler) HandleModels(w http.ResponseWriter, r *http.Request) {
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	visible = filterModelsByQuery(visible, r.URL.Query().Get("q"))
 	modelsJSON, err := json.Marshal(visible)
 	if err != nil {
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, "failed to encode models")

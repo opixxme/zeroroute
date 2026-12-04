@@ -43,6 +43,24 @@ type ModelInfoObject struct {
 // ConnectionHasCredential reports whether a provider connection carries auth
 // material that can actually serve requests (apiKey, accessToken, authToken, or
 // refreshToken; refreshToken alone is accepted because the token pipeline
+// filterModelsByQuery narrows models to those whose id contains q,
+// case-insensitively (F11). An empty or whitespace-only q returns the input
+// unchanged, so the endpoint keeps serving the whole catalog when no search is
+// requested — existing clients are unaffected.
+func filterModelsByQuery(models []ModelInfoObject, q string) []ModelInfoObject {
+	q = strings.TrimSpace(strings.ToLower(q))
+	if q == "" {
+		return models
+	}
+	out := make([]ModelInfoObject, 0, len(models))
+	for _, m := range models {
+		if strings.Contains(strings.ToLower(m.ID), q) {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
 // refreshes it on demand). Exported for dashboard consistency checks.
 //
 // NOTE: /v1/models listing itself does NOT use this — upstream

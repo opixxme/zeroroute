@@ -222,6 +222,14 @@ func ProvideServer(p ServerParams) *http.Server {
 			}
 			startModelHealthScheduler(shutdown.Context(), p.Repo, p.ChatHandler)
 			startUptimeHeartbeat(shutdown.Context(), p.Repo)
+			// Tunnel lane: resume the tunnel the operator left enabled (upstream
+			// safeRestartTunnel at boot) and start the 60-second watchdog. Both
+			// were dead code: the package and its routes worked, but nothing ever
+			// called into them, so an enabled tunnel died on every restart and its
+			// watchdog never ran. The dashboard switches these drove become live
+			// here, which is what fixes the inert toggles.
+			startTunnelResume(shutdown.Context(), p.Repo)
+			startTunnelWatchdog(shutdown.Context(), p.Repo)
 
 			notifScanner = notifications.NewScanner(p.Repo)
 			notifScanner.Start()
@@ -252,6 +260,8 @@ func ProvideServer(p ServerParams) *http.Server {
 		OnStop: func(ctx context.Context) error {
 			fmt.Fprintln(os.Stdout, "\n  Shutting down...")
 			notifScanner.Stop()
+			// Shut the tunnel watchdog down before the repositories close, so a final tick never runs against a closed database.
+			StopTunnelWatchdog()
 
 			// Signal in-flight SSE streams to end promptly: the stall reader closes each
 			// upstream body, handlers emit a final [DONE], and Shutdown completes well

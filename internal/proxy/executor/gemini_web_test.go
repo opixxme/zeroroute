@@ -1400,13 +1400,19 @@ func TestGeminiWebSendsTheDeclaredToolsInThePrompt(t *testing.T) {
 var _ = time.Second
 
 // geminiWebFullRegistry is the model set a signed-in account reports: the
-// Flash-Lite an anonymous session is limited to, plus Flash, Pro and Argon.
+// Flash-Lite an anonymous session is limited to, plus Flash, Pro and Argon,
+// and the newer Auto selector, Hydrogen (the Flash successor) and Neon.
+// The IDs are placeholders in the fixture's style, not the site's real ones;
+// what matters is the Category/DisplayName the matcher reads.
 func geminiWebFullRegistry() []geminiWebModel {
 	return []geminiWebModel{
 		{ID: "cf41b0e0dd7d53e5", Category: "Flash-Lite", DisplayName: "3.5 Flash-Lite"},
 		{ID: "9d1f8b7e6a5c4321", Category: "Flash", DisplayName: "3.1 Flash"},
 		{ID: "95a4c0abcba24364", Category: "Pro", DisplayName: "3.1 Pro"},
 		{ID: "77b2d1e9f0a34567", Category: "Argon", DisplayName: "4 Argon"},
+		{ID: "a1b2c3d4e5f6a7b8", Category: "Auto", DisplayName: "Auto"},
+		{ID: "b2c3d4e5f6a7b8c9", Category: "Hydrogen", DisplayName: "4 Hydrogen"},
+		{ID: "c3d4e5f6a7b8c9d0", Category: "Neon", DisplayName: "4 Neon"},
 	}
 }
 

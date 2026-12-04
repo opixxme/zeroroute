@@ -152,11 +152,8 @@ describe('providers & media separation', () => {
     }
   })
 
-  it('marks devin-cli as free noAuth (upstream parity)', () => {
-    const p = PROVIDER_CATALOG.find((e) => e.id === 'devin-cli')
-    assert.ok(p)
-    assert.strictEqual(p.category, 'free')
-    assert.strictEqual(p.noAuth, true)
+  it('withdraws unservable devin-cli lane', () => {
+    assert.strictEqual(PROVIDER_CATALOG.find((p) => p.id === 'devin-cli'), undefined)
   })
 
   it('matches upstream free category for gemini-cli', () => {

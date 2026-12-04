@@ -213,6 +213,16 @@ describe('providers & media separation', () => {
     assert.strictEqual(Boolean(p.modelsFetcher), true)
   })
 
+  it('lists keenable under web search and web fetch only', () => {
+    const p = PROVIDER_CATALOG.find((e) => e.id === 'keenable')
+    assert.ok(p, 'keenable missing from the dashboard catalog')
+    assert.strictEqual(p.name, 'Keenable')
+    assert.strictEqual(p.category, 'apikey')
+    assert.ok(!isChatProvider(p))
+    assert.ok(getProvidersByKind('webSearch').some((e) => e.id === 'keenable'))
+    assert.ok(getProvidersByKind('webFetch').some((e) => e.id === 'keenable'))
+  })
+
   it('resolves every provider alias to a catalog with an entry', () => {
     // A dashboard id resolves two ways: directly (the catalog carries the id or
     // an alias equal to it), or through the wire alias in PROVIDER_ID_TO_ALIAS —

@@ -18,13 +18,13 @@ describe('Keenable pinned metadata', () => {
     const provider = PROVIDER_CATALOG.find((entry) => entry.id === 'keenable')
     expect(provider?.name).toBe('Keenable')
     expect(provider?.alias).toBe('keenable')
-    expect(provider?.color).toBe('#06B6D4')
+    expect(provider?.color).toBe('#005CFF')
     expect(provider?.icon).toBe('search')
-    expect(provider?.website).toBe('https://docs.keenable.ai/api-reference')
+    expect(provider?.website).toBe('https://keenable.ai')
     expect(provider?.authHint).toContain('rate limits')
   })
 
-  test('ships the pin-derived 128px KE glyph', () => {
+  test('ships the 128px Keenable mark', () => {
     expect(getIconPath('keenable')).toBe('/providers/keenable.png')
     const png = readFileSync(resolve(root, 'web/public/providers/keenable.png'))
     expect(png.subarray(1, 4).toString()).toBe('PNG')

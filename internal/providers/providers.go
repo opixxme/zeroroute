@@ -676,14 +676,18 @@ var KnownProviders = map[string]ProviderConfig{
 		AuthHeader: "Cookie",
 		AuthScheme: "raw",
 	},
+	// Keenable — web search and page fetch on one host. Both lanes also answer
+	// without a key on a /public path, so the provider works before a
+	// connection is added; the request and the answer are adapted in
+	// internal/handlers/media/keenable_search.go.
 	"keenable": {
 		BaseURL:       "https://api.keenable.ai",
 		AuthHeader:    "X-API-Key",
 		AuthScheme:    "raw",
-		FetchURL:      "https://api.keenable.ai/v1/fetch/public",
-		FetchMethod:   "GET",
-		SearchURL:     "https://api.keenable.ai/v1/search/public",
+		SearchURL:     "https://api.keenable.ai/v1/search",
 		SearchMethod:  "POST",
+		FetchURL:      "https://api.keenable.ai/v1/fetch",
+		FetchMethod:   "POST",
 		StaticHeaders: map[string]string{"X-Keenable-Title": "ZRouterX"},
 	},
 	"oneminai": {

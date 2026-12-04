@@ -1,18 +1,45 @@
+// 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
 package providers
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
-func TestKeenableRouteSplit(t *testing.T) {
-	if got := KeenableFetchURL("https://api.keenable.ai/", false, "https://example.test/a b"); got != "https://api.keenable.ai/v1/fetch/public?url=https%3A%2F%2Fexample.test%2Fa+b" {
-		t.Fatalf("public fetch = %q", got)
+func TestKeenableProvider_Registered(t *testing.T) {
+	cfg, ok := KnownProviders["keenable"]
+	if !ok {
+		t.Fatal("keenable missing from KnownProviders")
 	}
-	if got := KeenableFetchURL("https://api.keenable.ai", true, "https://example.test"); got != "https://api.keenable.ai/v1/fetch?url=https%3A%2F%2Fexample.test" {
-		t.Fatalf("keyed fetch = %q", got)
+	if cfg.SearchURL != "https://api.keenable.ai/v1/search" || cfg.SearchMethod != "POST" {
+		t.Errorf("search lane = %s %q", cfg.SearchMethod, cfg.SearchURL)
 	}
-	if got := KeenableSearchURL("https://api.keenable.ai", false, "go router"); got != "https://api.keenable.ai/v1/search/public?query=go+router" {
-		t.Fatalf("public search = %q", got)
+	if cfg.FetchURL != "https://api.keenable.ai/v1/fetch" || cfg.FetchMethod != "POST" {
+		t.Errorf("fetch lane = %s %q", cfg.FetchMethod, cfg.FetchURL)
 	}
-	if got := KeenableSearchURL("https://api.keenable.ai", true, "go"); got != "https://api.keenable.ai/v1/search?query=go" {
-		t.Fatalf("keyed search = %q", got)
+	if cfg.StaticHeaders["X-Keenable-Title"] != "ZRouterX" {
+		t.Errorf("StaticHeaders = %v, want X-Keenable-Title: ZRouterX", cfg.StaticHeaders)
+	}
+	if cfg.AuthHeader != "X-API-Key" || cfg.AuthScheme != "raw" {
+		t.Errorf("auth = %s/%s, want X-API-Key/raw", cfg.AuthHeader, cfg.AuthScheme)
+	}
+
+	meta, ok := ProviderRegistry["keenable"]
+	if !ok {
+		t.Fatal("keenable missing from ProviderRegistry")
+	}
+	if meta.Name != "Keenable" || meta.Category != CategoryAPIKey || meta.AuthType != "apikey" {
+		t.Errorf("meta = %+v", meta)
+	}
+	if !slices.Equal(meta.ServiceKinds, []string{"webSearch", "webFetch"}) {
+		t.Errorf("ServiceKinds = %v, want webSearch and webFetch only", meta.ServiceKinds)
+	}
+	// The key is optional, so the Connections card must stay: an explicit
+	// noAuth flag would hide the place to add one.
+	if meta.NoAuth {
+		t.Error("keenable must not be noAuth; the dashboard would hide the optional key")
+	}
+	if meta.Notice == nil || meta.Notice.APIKeyURL != "https://keenable.ai/console" {
+		t.Errorf("Notice = %+v", meta.Notice)
 	}
 }

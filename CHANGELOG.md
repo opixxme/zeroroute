@@ -14,6 +14,34 @@ Release history up to the fork point is archived in the upstream repo's
   the pending-fragment splice now lands under this Unreleased heading instead
   of above the file title.
 
+## [v1.5.80] - 2026-12-05
+
+Test Accounts: find dead provider accounts from the dashboard instead of
+guessing from the connection probe, which only reads the model list and can
+never see an empty balance.
+
+### Added
+- **Test Accounts on the provider detail page** — a "Test Accounts" button
+  beside "Test Connection One-by-One" opens a modal to pick a loaded model
+  (registry + synced catalog + custom models; free-text input when the
+  provider has no loaded model list) and dials every active connection with
+  a single 1-token Chat Completions request.
+- **`POST /api/providers/{id}/test-accounts`** — streams NDJSON verdicts
+  (`{"result": {...}}` per account, then a final `{"done": true, "results",
+  "summary"}` line) with 5 workers and a 30s per-account timeout, honouring
+  client abort. Statuses: OK, EMPTY (403 with a zero-balance signal),
+  KEY_INVALID (401), RATE_LIMITED (429), TIMEOUT, ERROR, NO_CREDENTIAL and
+  SKIPPED (cookie/OAuth auth is not dialled). Credentials are resolved
+  through the vault like the arena; none are logged or returned.
+- **Failures are recorded on the account row** — a failed test writes the
+  error through `RecordConnectionScopedError` (the chat pipeline's path), so
+  the account info shows the error afterwards instead of staying green.
+  Healthy accounts are untouched.
+- **Delete from the results table** — problem rows carry checkboxes
+  (EMPTY pre-checked), with a "Delete Selected (N)" button that deletes
+  one-by-one via `DELETE /api/connections/{id}` after confirmation, then
+  refreshes the list.
+
 ## [v1.5.79] - 2026-12-04
 
 Small release carrying the Requests-by-provider chart follow-up that landed after the v1.5.78 tag (the provider-name label fix itself shipped in v1.5.78).

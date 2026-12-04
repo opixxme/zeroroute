@@ -11,6 +11,7 @@
 
   import { type ActiveTab } from '../lib/router'
   import { promptInstall, subscribeInstallPrompt } from '../lib/pwa'
+  import { getThemeMode, setThemeMode } from '../lib/themePrefs'
   import { scramble } from '../lib/scramble'
   import donateDanaQr from '../assets/donate-dana-qr.png'
 
@@ -36,7 +37,8 @@
 
   const TELEGRAM_GROUP_URL = 'https://t.me/aiclub_id'
 
-  // Theme state
+  // Theme state — the mode + accent live in lib/themePrefs (same keys the
+  // index.html pre-paint script reads); this toggle only flips the mode.
   let isDark = $state(true)
   let isDonateOpen = $state(false)
   let isChangelogOpen = $state(false)
@@ -49,32 +51,14 @@
   })
   $effect(() => {
     if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('zrouterx-theme') || localStorage.getItem('theme')
-      if (stored === 'light') {
-        isDark = false
-      } else if (stored === 'dark') {
-        isDark = true
-      } else {
-        isDark = document.documentElement.classList.contains('dark')
-      }
-      applyTheme(isDark)
+      isDark = getThemeMode() === 'dark'
+      setThemeMode(isDark ? 'dark' : 'light')
     }
   })
 
-  function applyTheme(dark: boolean) {
-    document.documentElement.classList.toggle('dark', dark)
-    document.documentElement.classList.toggle('light', !dark)
-    localStorage.setItem('zrouterx-theme', dark ? 'dark' : 'light')
-    localStorage.setItem('theme', dark ? 'dark' : 'light')
-    // The browser-chrome color follows the theme too, so the toggle reaches
-    // 100% of the surface (values mirror --9x-bg in index.css).
-    const meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) meta.setAttribute('content', dark ? '#0e0f11' : '#f6f6f3')
-  }
-
   function toggleTheme() {
     isDark = !isDark
-    applyTheme(isDark)
+    setThemeMode(isDark ? 'dark' : 'light')
   }
 
   async function handleLogout() {

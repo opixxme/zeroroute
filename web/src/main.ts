@@ -9,6 +9,12 @@ import { mount } from 'svelte'
 import App from './App.svelte'
 import './index.css'
 import { registerServiceWorker } from './lib/pwa'
+import { applyThemePrefs } from './lib/themePrefs'
+
+// Stored theme mode + accent go on <html> before the app mounts, so the
+// first paint already uses them (index.html applied the same values
+// pre-paint; this is the idempotent re-apply once the bundle runs).
+applyThemePrefs()
 
 registerServiceWorker()
 const app = mount(App, {

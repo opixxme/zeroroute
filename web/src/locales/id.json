@@ -1544,5 +1544,17 @@
   "No credential": "Tanpa kredensial",
   "The test sends a 1-token request — it barely uses any quota.": "Tes mengirim request 1 token — hampir tidak memakai kuota.",
   "Each active account answers one tiny request with the model below, so dead keys and empty balances show up here instead of passing the connection probe.": "Setiap akun aktif menjawab satu request kecil dengan model di bawah ini, jadi kunci mati dan saldo habis muncul di sini, bukan lolos dari probe koneksi.",
-  "This provider has no loaded model list — type the model id the accounts should answer with.": "Provider ini tidak punya daftar model yang terload — ketik id model yang harus dijawab akun."
+  "This provider has no loaded model list — type the model id the accounts should answer with.": "Provider ini tidak punya daftar model yang terload — ketik id model yang harus dijawab akun.",
+  "Dark": "Gelap",
+  "Light": "Terang",
+  "Default": "Default",
+  "Accent color": "Warna aksen",
+  "Custom color": "Warna kustom",
+  "Blue": "Biru",
+  "Green": "Hijau",
+  "Violet": "Ungu",
+  "Orange": "Oranye",
+  "Pink": "Merah muda",
+  "Dark is the default. Light is a bright paper theme — same layout, same content.": "Gelap adalah default. Terang adalah tema kertas yang cerah — tata letak dan isi sama.",
+  "Primary buttons, links and highlights, in both themes. Default follows the theme.": "Tombol utama, tautan, dan highlight, di kedua tema. Default mengikuti tema."
 }

@@ -2885,5 +2885,16 @@
   "Clear all audit entries? This cannot be undone.": "清除所有审计条目？此操作无法撤销。",
   "Audit trail cleared. Hash-chain verification now starts a new chain.": "审计记录已清除。哈希链验证现在开始一条新链。",
   "stored hashed - rotate to copy": "已哈希存储 - 重新生成以复制",
-  "Telegram — AICLUB": "加入 Telegram — AICLUB"
+  "Telegram — AICLUB": "加入 Telegram — AICLUB",
+  "Dark": "深色",
+  "Light": "浅色",
+  "Accent color": "强调色",
+  "Custom color": "自定义颜色",
+  "Blue": "蓝色",
+  "Green": "绿色",
+  "Violet": "紫色",
+  "Orange": "橙色",
+  "Pink": "粉色",
+  "Dark is the default. Light is a bright paper theme — same layout, same content.": "深色为默认。浅色是明亮的纸质主题——布局和内容相同。",
+  "Primary buttons, links and highlights, in both themes. Default follows the theme.": "主按钮、链接和高亮，在两种主题中均适用。默认跟随主题。"
 }

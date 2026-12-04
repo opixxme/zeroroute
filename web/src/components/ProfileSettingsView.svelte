@@ -37,6 +37,14 @@
     setAnimationLevel,
   } from '../lib/displayPrefs'
   import {
+    ACCENT_PRESETS,
+    getAccent,
+    getThemeMode,
+    setAccent,
+    setThemeMode,
+    type ThemeMode,
+  } from '../lib/themePrefs'
+  import {
     isFavoritesEnabled,
     isIconRailEnabled,
     setFavoritesEnabled,
@@ -160,6 +168,30 @@
   // Animation level (displayAnimationLevel, localStorage). Applied to <html> so
   // the global rules in index.css can read it without per-component classes.
   let animationLevel = $state(getAnimationLevel())
+  // Theme mode + accent color (zrouterx-theme / zrouterx-accent,
+  // localStorage). Dark stays the default; the accent rebinds the primary
+  // tokens in both themes the moment it changes. The color input needs a
+  // concrete #rrggbb value, so it tracks the resolved accent (preset, custom
+  // or the current theme default) separately from the stored override.
+  let themeMode = $state<ThemeMode>(getThemeMode())
+  let accentOverride = $state<string | null>(getAccent())
+  let accentInput = $state(
+    accentOverride ?? (themeMode === 'dark' ? '#3b82f6' : '#2f5bd3'),
+  )
+
+  function pickAccent(hex: string | null) {
+    setAccent(hex)
+    accentOverride = getAccent()
+    if (hex) accentInput = hex
+  }
+
+  function pickThemeMode(mode: ThemeMode) {
+    setThemeMode(mode)
+    themeMode = mode
+    if (!accentOverride) {
+      accentInput = mode === 'dark' ? '#3b82f6' : '#2f5bd3'
+    }
+  }
   let compactUnits = $state(isCompactUnitsEnabled())
   let activeLocale = $state<Locale>(getLocale())
   // Usage detail panels (Activity Heatmap, Node Health) start collapsed; the
@@ -1604,6 +1636,76 @@
             <option value={option.id}>{option.label}</option>
           {/each}
         </select>
+      </div>
+      <div class="space-y-3 border-t border-border pt-3">
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-xs font-semibold text-text-main">{t('Theme')}</p>
+            <p class="text-[11px] text-text-subtle">{t('Dark is the default. Light is a bright paper theme — same layout, same content.')}</p>
+          </div>
+          <div class="flex shrink-0 overflow-hidden rounded-lg border border-border" role="group" aria-label={t('Theme')}>
+            <button
+              type="button"
+              onclick={() => pickThemeMode('dark')}
+              aria-pressed={themeMode === 'dark'}
+              class="px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors {themeMode === 'dark'
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-bg text-text-muted hover:text-text-main'}"
+            >{t('Dark')}</button>
+            <button
+              type="button"
+              onclick={() => pickThemeMode('light')}
+              aria-pressed={themeMode === 'light'}
+              class="px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors {themeMode === 'light'
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-bg text-text-muted hover:text-text-main'}"
+            >{t('Light')}</button>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <div>
+            <p class="text-xs font-semibold text-text-main">{t('Accent color')}</p>
+            <p class="text-[11px] text-text-subtle">{t('Primary buttons, links and highlights, in both themes. Default follows the theme.')}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onclick={() => pickAccent(null)}
+              aria-pressed={accentOverride === null}
+              title={t('Default')}
+              class="flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold cursor-pointer transition-colors {accentOverride === null
+                ? 'border-primary ring-2 ring-primary/40 text-text-main'
+                : 'border-border text-text-muted hover:text-text-main'}"
+            >
+              <span class="h-4 w-4 rounded-full border border-border" style="background: linear-gradient(135deg, #0e0f11 50%, #f6f6f3 50%)"></span>
+              {t('Default')}
+            </button>
+            {#each ACCENT_PRESETS as preset (preset.id)}
+              <button
+                type="button"
+                onclick={() => pickAccent(preset.hex)}
+                aria-pressed={accentOverride === preset.hex}
+                aria-label={t(preset.label)}
+                title={t(preset.label)}
+                class="h-8 w-8 rounded-full border cursor-pointer transition-transform hover:scale-110 {accentOverride === preset.hex
+                  ? 'border-text-main ring-2 ring-primary/40 scale-110'
+                  : 'border-border'}"
+                style="background: {preset.hex}"
+              ></button>
+            {/each}
+            <label class="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full border border-border transition-transform hover:scale-110" title={t('Custom color')}>
+              <input
+                type="color"
+                value={accentInput}
+                aria-label={t('Custom color')}
+                oninput={(e) => pickAccent((e.currentTarget as HTMLInputElement).value)}
+                class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+              />
+              <span class="flex h-full w-full items-center justify-center text-sm font-bold text-white" style="background: conic-gradient(#f97316, #facc15, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #f97316)">+</span>
+            </label>
+            <span class="font-mono text-[11px] text-text-muted">{accentOverride ?? t('Default')}</span>
+          </div>
+        </div>
       </div>
       <div class="flex items-center justify-between gap-3 border-t border-border pt-3">
         <div class="min-w-0">

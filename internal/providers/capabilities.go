@@ -934,6 +934,14 @@ func init() {
 		"gemini-argon":          geminiWebCaps,
 		"gemini-3-pro":          geminiWebCaps,
 		"gemini-4-argon":        geminiWebCaps,
+		// "auto" is the site's own let-Google-choose entry; it resolves live
+		// to the session's offered model, so it carries the same web-surface
+		// caps as the named entries. Hydrogen and Neon are Gemini 4 family
+		// models with thinking levels, like Argon.
+		"auto":               geminiWebCaps,
+		"gemini-4-hydrogen":  geminiWebCaps,
+		"gemini-hydrogen":    geminiWebCaps,
+		"gemini-4-neon":      geminiWebCaps,
 	}
 
 	providerCapabilities["opencode-go"] = map[string]Capabilities{

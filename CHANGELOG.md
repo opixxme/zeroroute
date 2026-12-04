@@ -14,6 +14,11 @@ Release history up to the fork point is archived in the upstream repo's
   the pending-fragment splice now lands under this Unreleased heading instead
   of above the file title.
 
+## [v1.5.77] - 2026-12-04
+
+### Added
+- **Gemini Web catalog gains `auto`, Gemini 4 Hydrogen and Gemini 4 Neon** — the `gemini-web` static catalog now lists `auto` (the site's own live-registry entry, the model a session is offered when Google chooses — previously it had to be added by hand with Add Model), `gemini-4-hydrogen` and `gemini-hydrogen` (Gemini 4 Hydrogen, released 12 Nov 2026, the Flash line's successor for agentic work, in both the versioned and category forms like Argon), and `gemini-4-neon`. The new names are listed in the dashboard model block (`web/src/lib/models.ts`) and the web-surface capability override (`internal/providers/capabilities.go`) so they advertise vision, tools and the `gemini-level` thinking enum and never fall through to the API pattern row; the browser-login catalog test pins the full 13-model set. Which of these a session can actually be served is still decided live by the executor against the site's registry, not by the catalog — an anonymous session reaches the Flash-Lite entry only.
+
 ## [v1.5.76] - 2026-12-04
 
 ### Fixed

@@ -241,10 +241,17 @@ var ProviderModels = map[string][]string{
 	// an anonymous session reaches the Flash-Lite entry only, and the executor
 	// refuses a request for a model the session does not offer rather than
 	// letting the site substitute another and file it under the requested name.
+	//
+	// "auto" is the site's own live-registry entry (the model a session is
+	// offered when Google chooses): it is catalogued here so it shows in the
+	// dashboard list and /v1/models without a manual Add Model. Hydrogen
+	// follows the Argon pattern (category gemini-hydrogen + versioned
+	// gemini-4-hydrogen); Neon is versioned-only so far.
 	"gemini-web": {
 		"gemini-3.1-pro", "gemini-3.7-flash", "gemini-3.1-flash-lite",
 		"gemini-pro", "gemini-flash", "gemini-flash-lite", "gemini-argon",
 		"gemini-3-pro", "gemini-4-argon",
+		"auto", "gemini-4-hydrogen", "gemini-hydrogen", "gemini-4-neon",
 	},
 	"gh":            {"gpt-5-mini", "gpt-5.3-codex", "gpt-5.4", "gpt-5.4-mini", "gpt-5.5", "gpt-5.6-luna", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-6-astra", "gpt-6-luna", "gpt-6-sol", "gpt-6.1-sol", "claude-fable-5", "claude-fable-5.1", "claude-haiku-4.5", "claude-haiku-5.5", "claude-opus-4.8", "claude-opus-4.8-fast", "claude-opus-5", "claude-opus-5.5", "claude-sonnet-4.6", "claude-sonnet-5", "claude-sonnet-5.5", "gemini-3.7-flash", "gemini-3.8-flash", "gemini-4-argon", "kimi-k3", "mai-code-1.1-flash", "text-embedding-3-small", "text-embedding-ada-002"},
 	"github":        {"gpt-5-mini", "gpt-5.3-codex", "gpt-5.4", "gpt-5.4-mini", "gpt-5.5", "gpt-5.6-luna", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-6-astra", "gpt-6-luna", "gpt-6-sol", "gpt-6.1-sol", "claude-fable-5", "claude-fable-5.1", "claude-haiku-4.5", "claude-haiku-5.5", "claude-opus-4.8", "claude-opus-4.8-fast", "claude-opus-5", "claude-opus-5.5", "claude-sonnet-4.6", "claude-sonnet-5", "claude-sonnet-5.5", "gemini-3.7-flash", "gemini-3.8-flash", "gemini-4-argon", "kimi-k3", "mai-code-1.1-flash", "text-embedding-3-small", "text-embedding-ada-002"},

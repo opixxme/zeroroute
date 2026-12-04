@@ -47,6 +47,7 @@ func TestBrowserLoginProvidersInCatalog(t *testing.T) {
 				"gemini-3.1-pro", "gemini-3.7-flash", "gemini-3.1-flash-lite",
 				"gemini-pro", "gemini-flash", "gemini-flash-lite", "gemini-argon",
 				"gemini-3-pro", "gemini-4-argon",
+				"auto", "gemini-4-hydrogen", "gemini-hydrogen", "gemini-4-neon",
 			},
 		},
 	}

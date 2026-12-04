@@ -49,6 +49,7 @@ Ports the upstream 9routerx additions since the v1.5.64 fork point (211 commits 
 - **`rows.Err()` checked after every scan loop (S-2)** — truncated reads are now logged instead of silently returning partial rows.
 - **Pace tests run on a fake clock (C-1)** — the two real 30s sleeps are gone; the chat package tests run in ~1s instead of ~210s.
 - **Gemini-web registry fixture taught Auto, Hydrogen and Neon** — v1.5.77 added `auto`, `gemini-4-hydrogen`, `gemini-hydrogen` and `gemini-4-neon` to the catalog, but the frozen test registry predated those families so `TestGeminiWebCatalogueNamesAllResolve` failed; the fixture now carries Auto/Hydrogen/Neon entries so every catalogued name resolves.
+- **Requests-by-provider chart keeps long provider names inside the card** — the y-axis labels were SVG text outside the plot and `Chart.Container` sets `overflow-visible`, so a long node id spilled past the card edge. The names now render in the band gap above their own bar (clipped to the plot by construction), with the chart height growing with the row count.
 - **Conditional views lazy-load (D-1)** — `App.svelte` and `AnalyticsView.svelte` load their conditional views on demand.
 
 ### Not ported / deferred

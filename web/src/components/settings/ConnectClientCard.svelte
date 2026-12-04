@@ -16,6 +16,7 @@
   let client = $state('claude-code')
   let baseUrl = $state('http://127.0.0.1:20128')
   let apiKey = $state('')
+  let model = $state('')
   let busy = $state(false)
   let lastDiff = $state<string[]>([])
 
@@ -24,13 +25,17 @@
       notifications.error('A gateway API key is required — create one in Endpoint & Key first.')
       return
     }
+    if (client === 'opencode' && !model.trim()) {
+      notifications.error(t('A model is required for OpenCode — pick one before writing its config.'))
+      return
+    }
     busy = true
     lastDiff = []
     try {
       const res = await fetch('/api/cli-tools/connect', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ client, baseUrl, apiKey, dryRun }),
+        body: JSON.stringify({ client, baseUrl, apiKey, model: model.trim(), dryRun }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
@@ -68,6 +73,11 @@
     <label class="text-xs text-text-muted sm:col-span-2">{t('Gateway base URL')}<input bind:value={baseUrl} class="mt-1 w-full rounded-[10px] border border-border-subtle bg-bg px-2 py-1.5 text-xs font-mono text-text-main" />
     </label>
     <label class="text-xs text-text-muted sm:col-span-3">{t('Gateway API key')}<input type="password" bind:value={apiKey} placeholder={t('sk-...')} class="mt-1 w-full rounded-[10px] border border-border-subtle bg-bg px-2 py-1.5 text-xs font-mono text-text-main" />
+    </label>
+    <label class="text-xs text-text-muted sm:col-span-3">{t('Model')}<input bind:value={model} placeholder={t('e.g. claude-opus-4-5')} class="mt-1 w-full rounded-[10px] border border-border-subtle bg-bg px-2 py-1.5 text-xs font-mono text-text-main" />
+      {#if client === 'opencode'}
+        <span class="mt-1 block text-[11px] text-text-subtle">{t('OpenCode writes a provider models block, so it needs a model id.')}</span>
+      {/if}
     </label>
   </div>
   <div class="flex flex-wrap gap-2">

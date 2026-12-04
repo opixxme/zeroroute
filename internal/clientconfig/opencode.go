@@ -18,6 +18,10 @@ const opencodePrefix = "9router/"
 
 type opencodeAdapter struct{ baseAdapter }
 
+// RequiresModel marks the provider models block as mandatory. Without a model
+// opencodeApplyEdits would write `"models": {"": {"name": ""}}` (issue #36).
+func (a opencodeAdapter) RequiresModel() bool { return true }
+
 func newOpenCodeAdapter() Adapter {
 	return opencodeAdapter{baseAdapter{id: "opencode", paths: opencodePaths}}
 }
@@ -27,7 +31,11 @@ func (a opencodeAdapter) Plan(opts Options) ([]FilePlan, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []FilePlan{{File: paths.Files[0], Edits: opencodeApplyEdits(opts)}}, nil
+	edits, err := opencodeApplyEdits(opts)
+	if err != nil {
+		return nil, err
+	}
+	return []FilePlan{{File: paths.Files[0], Edits: edits}}, nil
 }
 
 func (a opencodeAdapter) Apply(opts Options) (Result, error) {
@@ -68,11 +76,14 @@ const opencodeProviderKey = "9router"
 // The provider object is one edit with ValueJSON rather than several key edits:
 // its shape is fixed (npm package, baseURL, apiKey, one models entry) and
 // writing it whole keeps the file's other providers untouched by construction.
-func opencodeApplyEdits(opts Options) []Edit {
+func opencodeApplyEdits(opts Options) ([]Edit, error) {
 	// The prefix is stripped here and re-added at each write, so a caller that
 	// passes it already (a user copying a model id out of opencode) does not end
 	// up with "9router/9router/…".
-	model := strings.TrimPrefix(opts.Model, opencodePrefix)
+	model := strings.TrimSpace(strings.TrimPrefix(opts.Model, opencodePrefix))
+	if model == "" {
+		return nil, ErrModelRequired
+	}
 	// The limit is the whole point of writing the model entry: a model unknown
 	// to opencode's models.dev snapshot has no context percentage and cannot
 	// auto-compact at all (their #10759), while an explicit limit.context
@@ -105,7 +116,7 @@ func opencodeApplyEdits(opts Options) []Edit {
 			Edit{KeyPath: []string{"agent", "explorer", "mode"}, Value: "subagent", CreateIfMissing: true},
 		)
 	}
-	return edits
+	return edits, nil
 }
 
 // jsonString renders a Go string as a JSON string literal.

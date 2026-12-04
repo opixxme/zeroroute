@@ -79,3 +79,43 @@ func TestHandleConnectClientUnknownClient(t *testing.T) {
 		t.Errorf("body = %s, want the unknown-client message", rec.Body.String())
 	}
 }
+
+func TestHandleConnectClientOpenCodeRequiresModel(t *testing.T) {
+	database, cleanup := setupTestDB(t)
+	defer cleanup()
+	router := setupTestRouter(database)
+
+	home := strings.ReplaceAll(t.TempDir(), "\\", "\\\\")
+	payload := `{"client":"opencode","baseUrl":"http://127.0.0.1:20128","apiKey":"sk-x","dryRun":true,"home":"` + home + `"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/cli-tools/connect", strings.NewReader(payload))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "model is required for opencode") {
+		t.Errorf("body = %s, want the model-required message", rec.Body.String())
+	}
+}
+
+func TestHandleConnectClientOpenCodeWithModelShowsEdits(t *testing.T) {
+	database, cleanup := setupTestDB(t)
+	defer cleanup()
+	router := setupTestRouter(database)
+
+	home := strings.ReplaceAll(t.TempDir(), "\\", "\\\\")
+	payload := `{"client":"opencode","baseUrl":"http://127.0.0.1:20128","apiKey":"sk-x","model":"claude-opus-4-5","dryRun":true,"home":"` + home + `"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/cli-tools/connect", strings.NewReader(payload))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "claude-opus-4-5") {
+		t.Errorf("dry run edits = %s, want the chosen model", rec.Body.String())
+	}
+}

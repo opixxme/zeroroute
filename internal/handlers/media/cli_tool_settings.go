@@ -147,6 +147,18 @@ func (h *CLIToolHandler) HandleCLIToolGet(w http.ResponseWriter, r *http.Request
 			})
 			return
 		}
+		if errors.Is(err, clientconfig.ErrModelRequired) {
+			// A settings preview has no model yet. Report the client's files
+			// and let the picker ask for a model rather than answering 500.
+			handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
+				"tool":      adapter.ID(),
+				"installed": true,
+				"files":     files,
+				"plan":      []any{},
+				"message":   "Pick a model before applying settings.",
+			})
+			return
+		}
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

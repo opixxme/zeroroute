@@ -88,6 +88,19 @@ type Adapter interface {
 	Reset(opts Options) (Result, error)
 }
 
+// ErrModelRequired is returned by adapters that cannot produce a plan without
+// a model id. Connect endpoints turn it into 422; settings previews turn it
+// into an empty plan with a prompt instead of a 500.
+var ErrModelRequired = errors.New("model is required")
+
+// ModelRequiredAdapter is implemented by clients whose config writes a model
+// id. A connect request without a model must fail before Plan runs for these
+// adapters; otherwise the patcher emits an empty models block.
+type ModelRequiredAdapter interface {
+	Adapter
+	RequiresModel() bool
+}
+
 // FilePlan is one file's worth of edits, resolved but not yet applied.
 type FilePlan struct {
 	File TargetFile

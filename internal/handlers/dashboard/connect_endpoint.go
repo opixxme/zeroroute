@@ -38,6 +38,11 @@ func (h *DashboardHandler) HandleConnectClient(w http.ResponseWriter, r *http.Re
 			"unknown client: "+body.Client+" (the nine adapters are listed in the picker)")
 		return
 	}
+	if required, ok := adapter.(clientconfig.ModelRequiredAdapter); ok && required.RequiresModel() && strings.TrimSpace(body.Model) == "" {
+		handlerutil.WriteJSONError(w, http.StatusUnprocessableEntity,
+			"model is required for "+adapter.ID()+" — pick a model in the form")
+		return
+	}
 	home := body.Home
 	if home == "" {
 		if v, err := os.UserHomeDir(); err == nil {

@@ -14,6 +14,13 @@ Release history up to the fork point is archived in the upstream repo's
   the pending-fragment splice now lands under this Unreleased heading instead
   of above the file title.
 
+## [v1.5.79] - 2026-12-04
+
+Small release carrying the Requests-by-provider chart follow-up that landed after the v1.5.78 tag (the provider-name label fix itself shipped in v1.5.78).
+
+### Fixed
+- **Requests by provider chart minimum height** — the chart now keeps at least 280px of height, so the provider-name labels rendered above the bars stay inside the card even on short ranges.
+
 ## [v1.5.78] - 2026-12-04
 
 Ports the upstream 9routerx additions since the v1.5.64 fork point (211 commits triaged: ported, already-present, or skipped — see below). No default-routing behaviour changes.

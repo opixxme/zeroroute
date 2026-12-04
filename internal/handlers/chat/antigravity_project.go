@@ -120,7 +120,25 @@ func projectProbeCached(connID string) bool {
 		return false
 	}
 	exp, ok := v.(int64)
-	return ok && time.Now().Unix() < exp
+	if !ok {
+		return false
+	}
+	if time.Now().Unix() >= exp {
+		// Delete-on-load: an expired entry used to sit in the map forever,
+		// so the cache grew slowly across connection churn (BP-3).
+		projectNoCache.Delete(connID)
+		return false
+	}
+	return true
+}
+
+// EvictProjectNoCache drops one connection's cached "no project" verdict, so a
+// recreated connection with the same id is probed fresh (BP-3 hook).
+func EvictProjectNoCache(connID string) {
+	if connID == "" {
+		return
+	}
+	projectNoCache.Delete(connID)
 }
 
 func cacheProjectMissing(connID string) {

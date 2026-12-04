@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"zrouterx/proxy/internal/handlers/chat"
 	"zrouterx/proxy/internal/handlerutil"
 	"zrouterx/proxy/internal/middleware"
 	"zrouterx/proxy/internal/models"
@@ -1061,6 +1062,12 @@ func (h *DashboardHandler) HandleDeleteConnection(w http.ResponseWriter, r *http
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+
+	// Drop the per-connection in-memory caches so a new connection reusing this
+	// id cannot inherit a stale quota reading, strike block, or "no project"
+	// verdict (BP-2, BP-3).
+	chat.ClearAntigravityQuotaCacheFor(id)
+	chat.EvictProjectNoCache(id)
 
 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{"status": "ok", "id": id})
 }

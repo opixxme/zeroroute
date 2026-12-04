@@ -122,6 +122,46 @@ func ClearAntigravityQuotaCache() {
 	agWeeklyMu.Unlock()
 }
 
+// ClearAntigravityQuotaCacheFor drops every cached entry that belongs to one
+// connection id (BP-2). It is called from the connection-delete path so a new
+// connection reusing the same id cannot inherit a stale quota reading, strike
+// block, or in-flight barrier. The weekly caches are keyed by token rather
+// than connection id, so they are not touched here; they expire on their own.
+func ClearAntigravityQuotaCacheFor(connectionID string) {
+	if connectionID == "" {
+		return
+	}
+	agQuotaMu.Lock()
+	delete(agQuotaCache, connectionID)
+	delete(agLastRefreshAt, connectionID)
+	agQuotaMu.Unlock()
+
+	agRosterMu.Lock()
+	delete(agRosterCache, connectionID)
+	agRosterMu.Unlock()
+
+	agWeeklyMu.Lock()
+	delete(agWeeklyAt, connectionID)
+	agWeeklyMu.Unlock()
+
+	agInflightMu.Lock()
+	delete(agInflight, connectionID)
+	agInflightMu.Unlock()
+
+	agStrikeMu.Lock()
+	for key := range agStrikeBlocks {
+		if strings.HasPrefix(key, connectionID+"|") {
+			delete(agStrikeBlocks, key)
+		}
+	}
+	for key := range agStrikes {
+		if strings.HasPrefix(key, connectionID+"|") {
+			delete(agStrikes, key)
+		}
+	}
+	agStrikeMu.Unlock()
+}
+
 // BlockAntigravityModelUntil caches an exhausted model quota in memory until resetAt.
 func BlockAntigravityModelUntil(connectionID, model string, resetAt time.Time) {
 	if connectionID == "" || model == "" || resetAt.IsZero() {

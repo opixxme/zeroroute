@@ -1008,7 +1008,12 @@ func quotaCheck(w http.ResponseWriter, r *http.Request, apiKey *models.APIKey, l
 	if limits.TokenQuota <= 0 || usage == nil || apiKey == nil || apiKey.ID == "" {
 		return false
 	}
-	used, err := usage.GetApiKeyTokenUsageByID(r.Context(), apiKey.ID)
+	// Short-TTL cache keyed by keyID+reset-mark (BP-4): the quota SUM used to
+	// scan a key's whole usage history on every request. The ledger drops the
+	// cache after every insert, and the reset mark is part of the key, so a
+	// fresh spend or a window reset is always observed — the cache only saves
+	// the redundant reads between two such events.
+	used, err := tokenUsageCache.lookup(r.Context(), usage, apiKey.ID)
 	if err != nil {
 		log.Warn("rate limit", "token quota read failed, allowing", "key", apiKey.ID, "error", err)
 		return false

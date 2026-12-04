@@ -84,6 +84,10 @@ func TestQuotaBoundaryExactlyAtCap(t *testing.T) {
 		{used: 5000, wantCode: http.StatusForbidden, wantLabel: "5000/1000"},
 	}
 	for _, tc := range cases {
+		// Each case seeds a distinct spend under the SAME key id; drop the
+		// short-TTL spend cache so the case observes its own value instead of
+		// the previous subtest's.
+		InvalidateTokenUsageCache()
 		rl := NewRateLimiter(time.Minute)
 		handler := RequireRateLimit(rl, nil, stubUsage{tokens: tc.used})(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusOK)

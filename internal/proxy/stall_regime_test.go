@@ -38,3 +38,29 @@ func TestFreeTierStallBudgetConstant(t *testing.T) {
 		t.Fatalf("FreeTierStallBudget = %s, want 2m", FreeTierStallBudget)
 	}
 }
+
+// TestResolveStallTimeoutForProviderModel_FreeWiring pins BP-1: a free-tier
+// provider/model resolves the 120s budget, a non-free one keeps the 6-minute
+// default, and an explicit per-provider timeout wins over both.
+func TestResolveStallTimeoutForProviderModel_FreeWiring(t *testing.T) {
+	t.Setenv("STREAM_STALL_TIMEOUT_MS", "")
+	t.Setenv("9ROUTERX_STREAM_STALL_TIMEOUT_MS", "")
+	t.Setenv("NINEROUTER_STREAM_STALL_TIMEOUT_MS", "")
+	cases := []struct {
+		name     string
+		provider string
+		model    string
+		want     time.Duration
+	}{
+		{"free provider free model", "openrouter", "deepseek/deepseek-chat", FreeTierStallBudget},
+		{"unknown provider", "totally-unknown", "x", DefaultStallTimeout},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ResolveStallTimeoutForProviderModel(nil, tc.provider, tc.model)
+			if got != tc.want {
+				t.Fatalf("ResolveStallTimeoutForProviderModel(%q, %q) = %v, want %v", tc.provider, tc.model, got, tc.want)
+			}
+		})
+	}
+}

@@ -301,3 +301,30 @@ func TestAntigravityProjectDiscovery_UsesConnectionProfile(t *testing.T) {
 		t.Errorf("User-Agent on the wire = %q, want the IDE shape %q", gotUA, want)
 	}
 }
+
+// TestProjectProbeCached_EvictsExpired pins BP-3: an expired entry is removed
+// on the next read instead of living in the map forever.
+func TestProjectProbeCached_EvictsExpired(t *testing.T) {
+	projectNoCache.Store("expired-conn", time.Now().Add(-time.Minute).Unix())
+	if projectProbeCached("expired-conn") {
+		t.Error("expired entry reported as cached")
+	}
+	if _, ok := projectNoCache.Load("expired-conn"); ok {
+		t.Error("expired entry was not deleted on load")
+	}
+}
+
+// TestEvictProjectNoCache pins the delete hook: dropping a connection removes
+// its cached no-project verdict, and leaves other ids alone.
+func TestEvictProjectNoCache(t *testing.T) {
+	projectNoCache.Store("del-conn", time.Now().Add(time.Hour).Unix())
+	projectNoCache.Store("keep-conn", time.Now().Add(time.Hour).Unix())
+	EvictProjectNoCache("del-conn")
+	if _, ok := projectNoCache.Load("del-conn"); ok {
+		t.Error("deleted connection's verdict survived")
+	}
+	if _, ok := projectNoCache.Load("keep-conn"); !ok {
+		t.Error("unrelated connection's verdict was evicted")
+	}
+	projectNoCache.Delete("keep-conn")
+}

@@ -260,7 +260,11 @@ func ForwardOpenAI(w http.ResponseWriter, req *Request) error {
 				return jsonResponse(req.Ctx, w, bytes.NewReader(append(head, rest...)), req.TranslateResp, req.ResponseBuf)
 			}
 		}
-		stallReader := proxy.NewStallReaderWithContext(req.Ctx, streamBody, req.Config.ResolveStallTimeout(proxy.ResolveDefaultStallTimeout()), "openai")
+		// Free-tier providers get the tighter stall budget instead of the
+		// six-minute default, which used to hold a slot and the fallback chain
+		// hostage on an idle free stream (BP-1).
+		stallTimeout := proxy.ResolveStallTimeoutForProviderModel(req.Config, req.Provider, req.ModelName)
+		stallReader := proxy.NewStallReaderWithContext(req.Ctx, streamBody, stallTimeout, "openai")
 		bodyCloser = stallReader
 		if req.UpstreamClaude {
 			// Upstream is Claude Messages, client is OpenAI (/v1/chat/completions):

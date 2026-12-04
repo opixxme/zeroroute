@@ -13,6 +13,7 @@ import (
 
 	"zrouterx/proxy/internal/envcompat"
 	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/providers"
 	"zrouterx/proxy/internal/shutdown"
 )
 
@@ -235,4 +236,28 @@ func (s *StallReader) Close() error {
 	var err error
 	s.once.Do(func() { err = s.reader.Close() })
 	return err
+}
+
+// ResolveStallTimeoutForProviderModel is the wiring entry point for every
+// stream call site (BP-1). It resolves the provider's free regime from the
+// catalog and asks ResolveStallTimeoutForRegime, which already honours an
+// explicit per-provider timeout and the STREAM_STALL_TIMEOUT_MS env override.
+// A free-tier stream therefore stops idling after FreeTierStallBudget (120s)
+// instead of holding a slot for the 6-minute default.
+//
+// A provider/model with no free-catalog entry is not free-tier and keeps the
+// default, so this only ever tightens the free lane.
+func ResolveStallTimeoutForProviderModel(cfg *providers.ProviderConfig, provider, model string) time.Duration {
+	var providerMs int64
+	if cfg != nil {
+		providerMs = int64(cfg.StallTimeoutMs)
+	}
+	if _, catalogued := providers.FreeRegimeFor(provider, model); catalogued {
+		// A catalogued (provider, model) is a free-tier lane; the regime string
+		// itself is a quota shape ("recurring-daily" etc.), not the bucket the
+		// stall budget keys on.
+		regime := "free"
+		return ResolveStallTimeoutForRegime(regime, providerMs)
+	}
+	return ResolveStallTimeoutForRegime("", providerMs)
 }

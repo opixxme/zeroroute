@@ -113,7 +113,24 @@ func (r *Repo) InsertUsageHistory(provider, model, connectionID, apiKey, endpoin
 	if err != nil {
 		return fmt.Errorf("insert usage history: %w", err)
 	}
+	// A usage row changes the spend a quota check sums, so any short-TTL cache
+	// of that sum must be dropped (BP-4 correctness): otherwise a request right
+	// after a spend is served the pre-spend total and slips past its ceiling.
+	if usageInsertHook != nil {
+		usageInsertHook()
+	}
 	return nil
+}
+
+// usageInsertHook is invoked after every successful usageHistory insert. The
+// middleware package registers it to invalidate its quota-spend cache; db
+// cannot import middleware (that would be a cycle), so the hook is a package
+// var here.
+var usageInsertHook func()
+
+// SetUsageInsertHook installs the post-insert callback (see usageInsertHook).
+func SetUsageInsertHook(fn func()) {
+	usageInsertHook = fn
 }
 
 // usageComboColumnPresent reports whether usageHistory carries the comboName

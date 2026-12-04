@@ -42,6 +42,14 @@ never see an empty balance.
   one-by-one via `DELETE /api/connections/{id}` after confirmation, then
   refreshes the list.
 
+### Fixed
+- **Test Accounts sweep truncated on large providers** — the NDJSON stream
+  was written concurrently from 5 workers, which raced the response
+  writer and silently dropped rows after the first few (a 950-account
+  sweep returned 1–5 rows and no `done` line). All writes are now
+  serialized under the sweep mutex; a regression test streams 60 rows
+  through a real HTTP server.
+
 ## [v1.5.79] - 2026-12-04
 
 Small release carrying the Requests-by-provider chart follow-up that landed after the v1.5.78 tag (the provider-name label fix itself shipped in v1.5.78).

@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/providers"
 )
 
 // workbuddyLiveProbe redirects the live-catalogue fetch at a fixture server for

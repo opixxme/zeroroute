@@ -63,6 +63,30 @@ func (h *ChatHandler) borrowZenKeyForGo(ctx context.Context, model string) (conn
 }
 
 // handleAccountFallback attempts to forward a request with automatic account fallback.
+// clearLocksOnSuccess drops the locks a successful upstream call proved stale:
+// the per-model lock, the account-scoped cooldown, and the backoff escalation.
+// It records nothing, so it is safe to run for a dashboard probe as well as for
+// real traffic — which is the whole point: a probe that proves a model alive
+// has to free the operator traffic parked behind that same lock.
+func (h *ChatHandler) clearLocksOnSuccess(provider, model, connectionID string) {
+	if connectionID == "" {
+		return
+	}
+	lockKey := canonicalLockModel(provider, model)
+	if unlockErr := h.Repo.UnlockConnectionModel(connectionID, lockKey); unlockErr != nil {
+		log.Warn("fallback", "unlock failed", "provider", provider, "model", lockKey, "error", unlockErr)
+	}
+	if lockKey != model {
+		_ = h.Repo.UnlockConnectionModel(connectionID, model)
+	}
+	// A served request also clears the account-scoped cooldown, so an
+	// account that recovered is not kept out of rotation until the
+	// cooldown expires on its own.
+	if clearErr := h.Repo.ClearConnectionRateLimit(connectionID); clearErr != nil {
+		log.Warn("fallback", "rate limit clear failed", "conn", connectionID, "error", clearErr)
+	}
+}
+
 func (h *ChatHandler) handleAccountFallback(
 	ctx context.Context,
 	w http.ResponseWriter,
@@ -1398,23 +1422,16 @@ func (h *ChatHandler) tryForwardWithConnection(f forwardRequestParams) error {
 		// the daily totals counted a token bill that was never metered
 		// (#280). Every other probe side effect here is already gated on the
 		// context; this is the one that was not.
+		// A passing probe reached the provider for real, so it must clear the
+		// locks it just proved stale — BEFORE the early return below. The probe
+		// used to return first, so a green "Test model" badge cleared nothing
+		// and user traffic stayed parked behind a lock the dashboard no longer
+		// reported (L-1). clearLocksOnSuccess is side-effect free of usage
+		// recording: probe writes stay gated further down.
+		h.clearLocksOnSuccess(provider, model, connectionID)
 		if handlerutil.IsProbeContext(ctx) {
 			fwdErr = nil
 			return nil
-		}
-		// Clear any existing model lock on success (matching Next.js clearAccountError).
-		lockKey := canonicalLockModel(provider, model)
-		if unlockErr := h.Repo.UnlockConnectionModel(connectionID, lockKey); unlockErr != nil {
-			log.Warn("fallback", "unlock failed", "provider", provider, "model", lockKey, "error", unlockErr)
-		}
-		if lockKey != model {
-			_ = h.Repo.UnlockConnectionModel(connectionID, model)
-		}
-		// A served request also clears the account-scoped cooldown, so an
-		// account that recovered is not kept out of rotation until the
-		// cooldown expires on its own.
-		if clearErr := h.Repo.ClearConnectionRateLimit(connectionID); clearErr != nil {
-			log.Warn("fallback", "rate limit clear failed", "conn", connectionID, "error", clearErr)
 		}
 		// A served request proves the account is usable again, so drop any
 		// cached quota block rather than leaving it to expire on its own.

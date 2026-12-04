@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"9routerx/proxy/internal/db"
+	"zrouterx/proxy/internal/db"
 
 	"github.com/go-chi/chi/v5"
 )

@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"testing"
 
-	"9routerx/proxy/internal/db"
+	"zrouterx/proxy/internal/db"
 )
 
 // comboLockSeedConnection inserts one connection for comboLockRetryable

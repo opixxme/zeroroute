@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 	"testing"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/handlerutil"
-	"9routerx/proxy/internal/models"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/models"
 )
 
 // rrTestConnections returns three connections with distinct ids, in DB

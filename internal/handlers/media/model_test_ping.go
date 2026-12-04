@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"zrouterx/proxy/internal/db"
 
 	"zrouterx/proxy/internal/handlerutil"
 	"zrouterx/proxy/internal/translator"
@@ -137,7 +138,51 @@ func (h *MediaHandler) probeModel(r *http.Request, model, kind string) testModel
 		result.Note = "not tested: " + result.Error
 		result.Error = ""
 	}
+	// A green badge must not hide another account for this model that is still
+	// parked: the probe reached one connection, and a second one can still be
+	// under a cooldown that will reject real traffic (L-1b).
+	if lockedUntil, ok := h.earliestModelLock(connectionRecorder.ID()); ok {
+		result.Locked = true
+		result.LockedUntil = lockedUntil
+		if result.Note == "" {
+			result.Note = "ok (another account for this model is cooling until " + lockedUntil + ")"
+		}
+	}
 	return result
+}
+
+// earliestModelLock reports the earliest account-wide cooldown still active on
+// a DIFFERENT active connection that serves the same model as the one the probe
+// reached. A green badge that hides a second parked account would claim the
+// model is healthy while real traffic can still be rejected on it. Empty = no
+// residual lock to warn about. Errors are swallowed: a probe verdict must never
+// fail because the honesty annotation could not be computed.
+func (h *MediaHandler) earliestModelLock(probedConnID string) (string, bool) {
+	if h.Repo == nil || probedConnID == "" {
+		return "", false
+	}
+	probed, err := h.Repo.GetProviderConnectionByID(probedConnID)
+	if err != nil || probed == nil {
+		return "", false
+	}
+	siblings, err := h.Repo.GetProviderConnections(probed.Provider, true)
+	if err != nil {
+		return "", false
+	}
+	now := time.Now()
+	earliest := ""
+	for _, c := range siblings {
+		if c == nil || c.ID == probedConnID {
+			continue
+		}
+		if until, ok := db.ConnectionBlockedUntil(c.Data); ok && until.After(now) {
+			stamp := until.UTC().Format(time.RFC3339)
+			if earliest == "" || stamp < earliest {
+				earliest = stamp
+			}
+		}
+	}
+	return earliest, earliest != ""
 }
 
 // dispatchProbe hands the probe to the handler that owns the kind.
@@ -293,6 +338,13 @@ type testModelResult struct {
 	// ConnectionID names the account the resolver actually used for this probe.
 	// A cooldown on one account is not proof the model is dead.
 	ConnectionID string `json:"connectionId,omitempty"`
+	// Locked reports whether some OTHER connection serving this model is still
+	// parked, and LockedUntil is the earliest such cooldown. The probe reaches
+	// one account; a green badge that hides a second account still under a 429
+	// cooldown would tell the operator the model is healthy when their traffic
+	// can still be rejected on it.
+	Locked      bool   `json:"locked,omitempty"`
+	LockedUntil string `json:"lockedUntil,omitempty"`
 }
 
 // readProbeResult decides pass or fail from the probe response.

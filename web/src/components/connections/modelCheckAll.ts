@@ -22,8 +22,21 @@ export function parseModelTestVerdict(res: {
   blocked?: boolean
   resetAt?: string
   connectionId?: string
+  locked?: boolean
+  lockedUntil?: string
 }): ModelTestVerdict {
   if (res.ok) {
+    // A green probe reached one account and may have cleared it, but a second
+    // account for this model can still be parked under a cooldown (L-1b). Say
+    // so instead of reporting a plain green badge that hides it.
+    if (res.locked) {
+      const reset = formatResetAt(res.lockedUntil)
+      return {
+        status: 'ok',
+        error: reset ? `OK (another account cooling until ${reset})` : 'OK (another account cooling)',
+        connectionId: res.connectionId,
+      }
+    }
     return { status: 'ok', error: null, connectionId: res.connectionId }
   }
   const err = res.error || 'Model test failed'

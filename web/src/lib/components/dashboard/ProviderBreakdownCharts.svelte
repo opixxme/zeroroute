@@ -99,9 +99,11 @@
 
   // One label row sits in the band gap above its bar, so the chart grows
   // with the row count: ~46px per provider keeps the label gap wide enough
-  // for an 11px name while the bar stays chunky. A fixed height would
-  // either crush the labels with 6 rows or leave a tall empty card with 1.
-  const barChartHeight = $derived(50 + rows.length * 46)
+  // for an 11px name while the bar stays chunky. The 280px floor keeps the
+  // card balanced against the donut when only one or two providers have
+  // traffic; a fixed height would either crush the labels with 6 rows or
+  // leave a tall empty card with 1.
+  const barChartHeight = $derived(Math.max(280, 50 + rows.length * 46))
 </script>
 
 {#if hasData}

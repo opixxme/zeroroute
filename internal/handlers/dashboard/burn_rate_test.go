@@ -3,6 +3,8 @@
 package dashboard
 
 import (
+"bytes"
+"os"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -56,5 +58,21 @@ func TestHandleGetBurnRate(t *testing.T) {
 	}
 	if resp.TokensPerHour <= 0 {
 		t.Errorf("tokensPerHour = %v, want positive", resp.TokensPerHour)
+	}
+}
+
+
+// TestTestHandleGetBurnRate_ChecksRowsErr pins S2 deterministically: the budget projection loop must call
+// rows.Err() after iteration ends, otherwise a read that fails partway
+// silently drops rows (analytics totals / budget projection / hydrated cache)
+// with no error. Source guard because sqlite cannot be made to fail mid-scan
+// reliably in-process.
+func TestHandleGetBurnRate_ChecksRowsErr(t *testing.T) {
+	src, err := os.ReadFile("burn_rate.go")
+	if err != nil {
+		t.Fatalf("read source: %v", err)
+	}
+	if !bytes.Contains(src, []byte("rows.Err()")) {
+		t.Errorf("burn_rate.go does not check rows.Err(); a truncated read would drop rows silently")
 	}
 }

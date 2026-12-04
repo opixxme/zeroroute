@@ -163,24 +163,30 @@ func (h *DashboardHandler) HandleGetBurnRate(w http.ResponseWriter, r *http.Requ
 		`SELECT id, COALESCE(dailyCostLimit, 0) FROM apiKeys WHERE dailyCostLimit > 0`)
 	if err == nil {
 		defer func() { _ = rows.Close() }()
-		for rows.Next() {
-			var id string
-			var limit float64
-			if err := rows.Scan(&id, &limit); err != nil {
-				continue
-			}
-			if cost > 0 && limit > 0 {
-				hoursLeft := (limit - cost) / (cost / 24)
-				if hoursLeft < 0 {
-					hoursLeft = 0
+			for rows.Next() {
+				var id string
+				var limit float64
+				if err := rows.Scan(&id, &limit); err != nil {
+					continue
 				}
-				budgets = append(budgets, map[string]any{
-					"keyId": id, "spentUsd": cost, "limitUsd": limit,
-					"hoursLeft": hoursLeft,
-				})
+				if cost > 0 && limit > 0 {
+					hoursLeft := (limit - cost) / (cost / 24)
+					if hoursLeft < 0 {
+						hoursLeft = 0
+					}
+					budgets = append(budgets, map[string]any{
+						"keyId": id, "spentUsd": cost, "limitUsd": limit,
+						"hoursLeft": hoursLeft,
+					})
+				}
+			}
+			// A truncated read would return a partial budget projection as if
+			// it were complete; surface the failure instead of under-reporting.
+			if rowsErr := rows.Err(); rowsErr != nil {
+				handlerutil.WriteJSONError(w, http.StatusInternalServerError, "budgets: read failed")
+				return
 			}
 		}
-	}
 	if budgets == nil {
 		budgets = []map[string]any{}
 	}

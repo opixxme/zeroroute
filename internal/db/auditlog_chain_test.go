@@ -3,8 +3,10 @@
 package db
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
+	"os"
 	"testing"
 )
 
@@ -112,5 +114,33 @@ func TestEnsureAuditChainColumnsIsIdempotent(t *testing.T) {
 	}
 	if indexes != 1 {
 		t.Fatalf("prevHash index count = %d, want 1", indexes)
+	}
+}
+
+// TestVerifyAuditChain_ChecksRowsErr pins S2 deterministically: the loop must
+// call rows.Err() after rows.Next() ends, otherwise a read that fails partway
+// returns a silent "intact" verdict over the rows it happened to see. This is a
+// source guard because a sqlite cancel cannot be made to fail mid-scan reliably
+// in-process; the behavioural test below covers the readable path.
+func TestVerifyAuditChain_ChecksRowsErr(t *testing.T) {
+	src, err := os.ReadFile("auditlog_chain.go")
+	if err != nil {
+		t.Fatalf("read source: %v", err)
+	}
+	i := bytes.Index(src, []byte("func (r *Repo) VerifyAuditChain"))
+	if i < 0 {
+		t.Fatal("VerifyAuditChain not found")
+	}
+	body := src[i:]
+	// Trim at the next top-level func to keep the check local.
+	const nextFunc = "\nfunc "
+	if j := bytes.Index(body[len("func (r *Repo) VerifyAuditChain"):], []byte(nextFunc)); j >= 0 {
+		body = body[:len("func (r *Repo) VerifyAuditChain")+j]
+	}
+	if !bytes.Contains(body, []byte("rows.Next()")) {
+		t.Fatal("VerifyAuditChain no longer loops rows.Next()")
+	}
+	if !bytes.Contains(body, []byte("rows.Err()")) {
+		t.Error("VerifyAuditChain does not check rows.Err(); a truncated read would report intact")
 	}
 }

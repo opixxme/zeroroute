@@ -127,6 +127,14 @@ func (r *Repo) VerifyAuditChain(ctx context.Context) (AuditChainStatus, error) {
 		status.Intact = true
 		status.LastHash = rowHash
 	}
+	// A read that fails partway (cancelled ctx, dropped connection, locked
+	// page) ends rows.Next() early. Without this check the function would
+	// return an "intact" verdict over only the rows it happened to see — a
+	// truncated audit log reported as clean, which defeats the whole point of
+	// a tamper-evident chain.
+	if err := rows.Err(); err != nil {
+		return status, fmt.Errorf("audit chain: read: %w", err)
+	}
 	status.Intact = true
 	return status, nil
 }

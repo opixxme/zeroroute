@@ -3,6 +3,8 @@
 package db
 
 import (
+"bytes"
+"os"
 	"context"
 	"testing"
 	"time"
@@ -369,5 +371,37 @@ func TestBackfillCompressionAnalytics(t *testing.T) {
 	_ = database.QueryRow(`SELECT COUNT(*) FROM compressionAnalytics`).Scan(&countAfter)
 	if countAfter != 3 {
 		t.Errorf("count after second run = %d, want 3", countAfter)
+	}
+}
+
+
+// TestTestBackfillCompressionAnalytics_ChecksRowsErr pins S2 deterministically: the requestDetails loop must call
+// rows.Err() after iteration ends, otherwise a read that fails partway
+// silently drops rows (analytics totals / budget projection / hydrated cache)
+// with no error. Source guard because sqlite cannot be made to fail mid-scan
+// reliably in-process.
+func TestBackfillCompressionAnalytics_ChecksRowsErr(t *testing.T) {
+	src, err := os.ReadFile("compression_analytics.go")
+	if err != nil {
+		t.Fatalf("read source: %v", err)
+	}
+	if !bytes.Contains(src, []byte("rows.Err()")) {
+		t.Errorf("compression_analytics.go does not check rows.Err(); a truncated read would drop rows silently")
+	}
+}
+
+
+// TestTestBackfillCompressionAnalytics_ChecksUsageHistoryRowsErr pins S2 deterministically: the usageHistory loop must call
+// uhRows.Err() after iteration ends, otherwise a read that fails partway
+// silently drops rows (analytics totals / budget projection / hydrated cache)
+// with no error. Source guard because sqlite cannot be made to fail mid-scan
+// reliably in-process.
+func TestBackfillCompressionAnalytics_ChecksUsageHistoryRowsErr(t *testing.T) {
+	src, err := os.ReadFile("compression_analytics.go")
+	if err != nil {
+		t.Fatalf("read source: %v", err)
+	}
+	if !bytes.Contains(src, []byte("uhRows.Err()")) {
+		t.Errorf("compression_analytics.go does not check uhRows.Err(); a truncated read would drop rows silently")
 	}
 }

@@ -1651,22 +1651,29 @@ func (h *ChatHandler) comboLockRetryable(ctx context.Context, excludeIDs *[]stri
 		_ = h.Repo.LockConnectionModel(connID, model, cooldownSec, cls.NewBackoffLevel)
 	}
 
-	// Account-scoped cooldown alongside the per-model locks, so the selector
-	// can skip this account before spending a request (upstream applyErrorState).
-	// Only lock if error is account-scoped, not model-scoped (e.g. 401 auth issues),
-	// so unrelated models stay available.
+	// The per-model lock above is the only durable state a combo member writes.
+	// This loop used to ALSO park the account with LockConnectionRateLimit when
+	// the error was not model-scoped; with several combo members sharing one
+	// provider that removed the connection from every later request until the
+	// TTL expired, so an account that had recovered stayed dead (the reported
+	// "combo mati"). Upstream's combo loop writes no account lock at all — the
+	// accountFallback lane does, and this is not that lane. Pass-scoped
+	// exclusion below is what moves the request along; per-model locks keep the
+	// backoff honest. The single-provider failover lane keeps its own
+	// account-wide cooldown, which is the documented contract there.
+	// Only record when the error is model-scoped (e.g. 401 auth issues), so the
+	// dashboard shows why without implying an account outage.
 	if isModelScopedError(ue.StatusCode, extractErrorText(ue.Body), model, ue.Body) {
 		if recErr := h.Repo.RecordConnectionScopedError(connID, model, "chat", ue.StatusCode, extractErrorText(ue.Body), cls.NewBackoffLevel); recErr != nil {
 			log.Warn("combo", "record connection error failed", "conn", connID, "error", recErr)
 		}
 	} else {
-		until := time.Now().UTC().Add(time.Duration(cooldownSec) * time.Second)
-		if err := h.Repo.LockConnectionRateLimit(connID, until, cls.NewBackoffLevel, ue.StatusCode, extractErrorText(ue.Body)); err != nil {
-			log.Warn("combo", "rate limit lock failed", "conn", connID, "error", err)
+		if recErr := h.Repo.RecordConnectionScopedError(connID, model, "chat", ue.StatusCode, extractErrorText(ue.Body), cls.NewBackoffLevel); recErr != nil {
+			log.Warn("combo", "record connection error failed", "conn", connID, "error", recErr)
 		}
 	}
 	*excludeIDs = append(*excludeIDs, connID)
-	log.Warn("combo", "locked on retryable error", "provider", provider, "model", model, "lockKey", lockKey, "conn", connID, "status", ue.StatusCode, "cooldown_s", cooldownSec)
+	log.Warn("combo", "excluded on retryable error (no account lock)", "provider", provider, "model", model, "lockKey", lockKey, "conn", connID, "status", ue.StatusCode, "cooldown_s", cooldownSec)
 }
 
 // ---- Fusion (parallel fan-out + judge synthesis) ----

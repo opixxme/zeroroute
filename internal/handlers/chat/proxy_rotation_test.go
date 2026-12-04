@@ -279,16 +279,28 @@ func TestComboLockRetryable_OpencodeFreeUsageLimitDoesNotLock(t *testing.T) {
 		t.Errorf("expected conn-open to be excluded for the rest of the pass, got %v", excludeIDs)
 	}
 
-	// 2. A genuine rate-limit 429 from the same provider still locks
-	// (regression guard: the refusal token set must not silently widen).
+	// 2. A genuine rate-limit 429 from the same provider still locks the MODEL.
+	//
+	// REVISION (R-2, owner task 2026-12-02): this assertion previously required
+	// an ACCOUNT-wide rateLimitedUntil cooldown for a genuine 429. That is
+	// exactly the behaviour the owner mandated removing from the combo lanes:
+	// with several combo members on one provider, an account-wide cooldown
+	// parks a recovered account across requests until TTL (the reported "combo
+	// mati"), while upstream's combo loop writes no account lock at all.
+	// The per-model lock is retained, so this case now guards BOTH intents: the
+	// refusal token set must not silently widen (the model is still locked) AND
+	// the account must not be parked (no rateLimitedUntil).
 	var excludeIDs2 []string
 	h.comboLockRetryable(context.Background(), &excludeIDs2, "conn-open", "opencode", "deepseek-v4.1-flash-free", &upstreamError{
 		StatusCode: http.StatusTooManyRequests,
 		Body:       []byte(`{"error":{"type":"RateLimitError","message":"too many requests"}}`),
 	})
+	if locked, _ := repo.IsConnectionModelLocked("conn-open", "deepseek-v4.1-flash-free"); !locked {
+		t.Error("expected a genuine 429 to still lock the model (refusal token set must not widen)")
+	}
 	_ = database.QueryRow(`SELECT data FROM providerConnections WHERE id = 'conn-open'`).Scan(&rawData)
-	if _, ok := db.ConnectionCooldownUntil(rawData); !ok {
-		t.Error("expected a genuine 429 to still set an account cooldown")
+	if _, ok := db.ConnectionCooldownUntil(rawData); ok {
+		t.Error("a genuine 429 in a combo must not park the ACCOUNT (R-2): recovered account stayed dead until TTL")
 	}
 	if len(excludeIDs2) != 1 || excludeIDs2[0] != "conn-open" {
 		t.Errorf("expected conn-open to be excluded after a genuine 429, got %v", excludeIDs2)

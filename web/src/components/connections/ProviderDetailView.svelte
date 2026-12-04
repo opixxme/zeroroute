@@ -476,7 +476,9 @@
   // Settings & Strategies
   let settings = $state<Settings | null>(null)
   let isRoundRobin = $state(false)
-  let stickyLimit = $state('1')
+  // Upstream defaults the connection round-robin sticky limit to 3
+  // (auth.js:159); 1 would pin a single account per request.
+  let stickyLimit = $state('3')
   let thinkingLevel = $state('auto')
 
   // Proxy Pools
@@ -998,7 +1000,7 @@
       // Extract Round Robin strategy
       const strategy = settingsData?.providerStrategies?.[providerId]
       isRoundRobin = strategy?.fallbackStrategy === 'round-robin'
-      stickyLimit = String(strategy?.stickyRoundRobinLimit ?? 1)
+      stickyLimit = String(strategy?.stickyRoundRobinLimit ?? 3)
 
       // Extract Thinking Level
       const thinking = (settingsData as any)?.providerThinking?.[providerId]
@@ -1315,7 +1317,7 @@
   async function toggleRoundRobin() {
     isRoundRobin = !isRoundRobin
     if (isRoundRobin && !stickyLimit) {
-      stickyLimit = '1'
+      stickyLimit = '3'
     }
     await saveProviderStrategy(isRoundRobin ? 'round-robin' : null, stickyLimit)
   }

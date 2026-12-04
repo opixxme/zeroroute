@@ -201,13 +201,34 @@ func connRotationStrategy(settings *db.SettingsData, provider string) db.Provide
 		strat.RotateStrategy = strat.ConnRotateStrategy
 	}
 	if settings != nil && (!hasStrat || strat.RotateStrategy == "") {
-		if settings.FallbackStrategy != "" && settings.FallbackStrategy != "fill-first" {
-			strat.RotateStrategy = settings.FallbackStrategy
+		// The /profile select offers `sticky-round-robin`, a value upstream
+		// never stores (it is a binary fill-first | round-robin toggle there).
+		// Passed through verbatim it reached applyConnectionStrategy's default
+		// arm and did nothing: the UI claimed the strategy was active while the
+		// gateway kept DB priority order. Map it onto the `sticky` arm, which
+		// is what the select describes, and leave `failover` as priority order
+		// — that is genuinely "try in order, move on error".
+		mapped := settings.FallbackStrategy
+		if mapped == "sticky-round-robin" {
+			mapped = "sticky"
+		}
+		if mapped != "" && mapped != "fill-first" {
+			strat.RotateStrategy = mapped
 			strat.StickyLimit = settings.StickyRoundRobinLimit
+			// Upstream defaults the sticky limit to 3 (auth.js:159); a limit of
+			// 1 pins a single account for every request, which is not what an
+			// operator who never typed a value asked for. A saved value wins.
+			if strat.StickyLimit <= 0 {
+				strat.StickyLimit = defaultStickyRoundRobinLimit
+			}
 		}
 	}
 	return strat
 }
+
+// defaultStickyRoundRobinLimit is the sticky limit upstream applies when the
+// operator never set one.
+const defaultStickyRoundRobinLimit = 3
 
 // proxyPoolCounterpart returns the provider that shares a pool with this one
 // upstream (cline and clinepass are the same upstream account pool), so an
@@ -1264,7 +1285,10 @@ func (h *ChatHandler) applyConnectionStrategy(conns []*models.ProviderConnection
 	}
 
 	switch strings.ToLower(strings.TrimSpace(strat.RotateStrategy)) {
-	case "round-robin", "roundrobin", "sticky":
+	// "sticky-round-robin" is the label the /profile select stores; it reached
+	// this switch without an arm and silently kept priority order while the UI
+	// reported the strategy active.
+	case "round-robin", "roundrobin", "sticky", "sticky-round-robin":
 		// Windowed-LRU: ROTATION_WINDOW > 0 restricts the LRU/sticky
 		// selection to the top N candidates (priority order), preventing
 		// the LRU from burning through the entire pool. 0 = off (default).

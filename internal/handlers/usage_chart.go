@@ -336,8 +336,14 @@ func buildDailyChartBuckets(repo *db.Repo, now time.Time, count int, historyScan
 		rollupTokens += buckets[i].Tokens
 	}
 
+	// The buckets below are keyed by UTC calendar day (dayKeyFor). Align the
+	// scan cutoff to the UTC midnight of the oldest bucket's day so the range
+	// filter and the bucket keys speak the same calendar: a plain
+	// now.AddDate(...) keeps now's clock time, which lands the cutoff hours into
+	// the boundary day and makes that day's row inclusion flip with the hour/zone.
 	rangeStart := now.AddDate(0, 0, -(count - 1))
-	rows, err := historyScan(repo, rangeStart.UTC().Format(time.RFC3339Nano))
+	rangeStart = time.Date(rangeStart.UTC().Year(), rangeStart.UTC().Month(), rangeStart.UTC().Day(), 0, 0, 0, 0, time.UTC)
+	rows, err := historyScan(repo, rangeStart.Format(time.RFC3339Nano))
 	if err != nil {
 		return &chartBuild{buckets: buckets, rollupTotals: rollupTokens > 0}
 	}

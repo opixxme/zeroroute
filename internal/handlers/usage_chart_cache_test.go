@@ -29,6 +29,17 @@ func todaySeedTime(now time.Time) time.Time {
 	return seed
 }
 
+// noonUTC returns noon UTC on the same UTC calendar day as t. The chart keys
+// buckets by UTC date (dayKeyFor = t.UTC().Format), so seeds must be placed at
+// a UTC calendar day's midpoint: hours from either UTC-midnight edge, so clock
+// skew between the test and the handler's own time.Now() cannot push a row into
+// a neighbouring UTC day. Local noon would be wrong — a +07 zone's local noon
+// is 05:00 UTC, and a local-midnight window edge then straddles two UTC days.
+func noonUTC(t time.Time) time.Time {
+	u := t.UTC()
+	return time.Date(u.Year(), u.Month(), u.Day(), 12, 0, 0, 0, time.UTC)
+}
+
 // chartBodies runs the chart handler and decodes the bucket list it wrote.
 func chartBodies(t *testing.T, repo *db.Repo, period string) []chartBucket {
 	t.Helper()
@@ -71,11 +82,17 @@ func TestUsageChartSingleScanPerCacheEntry(t *testing.T) {
 
 	scans := chartScanCounter(t)
 
+	// The handler builds its window from its own time.Now() and keys both the
+	// bucket index and the history-scan cutoff by UTC calendar day (dayKeyFor).
+	// Seed each row at noon UTC of the UTC day i days before now's UTC day: noon
+	// sits ~12h from either UTC-midnight edge, so the boundary seed (today-29)
+	// always lands inside the window regardless of hour or zone. Seeding at now's
+	// own clock time (04:43 in a +07 run) put that boundary row within hours of
+	// the UTC-midnight cutoff, so it flipped out and the count wobbled — the flake.
 	now := time.Now()
-	// 40 days of history: enough that the rollup range read and the history
-	// scan are real work, and that a 30d window's span is fully covered.
+	utcNoonToday := noonUTC(now)
 	for i := 1; i <= 40; i++ {
-		seedDailyHistoryAt(t, repo, now.AddDate(0, 0, -i), "sk-test", 100, 50, 0.01)
+		seedDailyHistoryAt(t, repo, utcNoonToday.AddDate(0, 0, -i), "sk-test", 100, 50, 0.01)
 	}
 
 	first := chartBodies(t, repo, "30d")

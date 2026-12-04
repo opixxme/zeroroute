@@ -955,10 +955,22 @@ var KnownProviders = map[string]ProviderConfig{
 	// WorkBuddy: streaming-only gateway on www.workbuddy.ai (OmniRoute
 	// open-sse registry n/workbuddy family, pinned 632d84f5).
 	"workbuddy": {
-		BaseURL:       "https://www.workbuddy.ai/v2/chat/completions",
-		AuthHeader:    "Authorization",
-		AuthScheme:    "bearer",
-		StaticHeaders: map[string]string{"X-Product": "SaaS"},
+		BaseURL:    "https://www.workbuddy.ai/v2/chat/completions",
+		AuthHeader: "Authorization",
+		AuthScheme: "bearer",
+		// The full client profile upstream requires on every gateway route.
+		// The refresh path already carried User-Agent/X-Product/X-Domain; the
+		// rest are the same set the /v3/config sync uses, so the two lanes
+		// authenticate identically and cannot drift apart.
+		StaticHeaders: map[string]string{
+			"User-Agent":       "WorkBuddy/5.5.6",
+			"X-Product":        "SaaS",
+			"X-IDE-Type":       "WorkBuddy",
+			"X-IDE-Name":       "WorkBuddy",
+			"X-IDE-Version":    "5.5.6",
+			"X-Requested-With": "XMLHttpRequest",
+			"X-Domain":         "www.workbuddy.ai",
+		},
 	},
 	"nanobanana": {
 		BaseURL:    "https://api.nanobananaapi.ai/v1/chat/completions",

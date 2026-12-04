@@ -1375,7 +1375,8 @@ func (h *DashboardHandler) writeConnectionModels(w http.ResponseWriter, r *http.
 	//
 	// WorkBuddy is a separate service with its own smaller catalogue and must not
 	// inherit the CodeBuddy list: ids CodeBuddy still serves are rejected by
-	// WorkBuddy, and importing them seeds models that fail on first use.
+	// WorkBuddy, and importing them seeds models that fail on first use. Its
+	// roster comes from its own /v3/config endpoint, handled below.
 	if isCodebuddyFamily(conn.Provider) {
 		ids := codebuddyCatalogModels(conn.Provider)
 		items := make([]map[string]any, 0, len(ids))
@@ -1387,6 +1388,24 @@ func (h *DashboardHandler) writeConnectionModels(w http.ResponseWriter, r *http.
 			"connectionId": conn.ID,
 			"models":       items,
 			"warning":      "CodeBuddy exposes no /models endpoint — using the built-in catalogue.",
+		})
+		return
+	}
+	// WorkBuddy serves its catalogue on an authenticated GET /v3/config, not a
+	// /models route. The generic branch built its URL by appending /models to
+	// the chat BaseURL and got a 404, which is why Sync Models returned nothing
+	// for a WorkBuddy connection. Upstream's own client profile is sent so the
+	// endpoint answers with the roster rather than models:null.
+	if isWorkbuddyFamily(conn.Provider) {
+		items, werr := fetchWorkbuddyModels(r.Context(), conn.Provider, conn.Data)
+		if werr != nil {
+			handlerutil.WriteJSONError(w, http.StatusBadGateway, "WorkBuddy catalogue unavailable: "+werr.Error())
+			return
+		}
+		handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
+			"provider":     conn.Provider,
+			"connectionId": conn.ID,
+			"models":       items,
 		})
 		return
 	}

@@ -21,6 +21,7 @@ import (
 	"zrouterx/proxy/internal/providers"
 	internalproxy "zrouterx/proxy/internal/proxy"
 	"zrouterx/proxy/internal/proxy/executor"
+	"zrouterx/proxy/internal/resilience"
 	"zrouterx/proxy/internal/semanticcache"
 	"zrouterx/proxy/internal/shutdown"
 	"zrouterx/proxy/internal/translator"
@@ -97,9 +98,16 @@ func (h *ChatHandler) forwardRequest(
 	// goes through, so no lane can quietly bypass them.
 	release, allowed := h.resilienceAdmit(ctx, provider, cfg, apiKey)
 	if !allowed {
+		state := h.Resilience.BreakerStatus(providers.ResolveAlias(provider))
+		reason, retryAfter := "semaphore", int64(0)
+		if state.State == resilience.StateOpen || state.State == resilience.StateHalfOpen {
+			reason = "breaker"
+			retryAfter = (state.RetryAfterMs + 999) / 1000
+		}
+		log.Warn("resilience", "provider admission refused", "provider", provider, "reason", reason, "retry_after_seconds", retryAfter)
 		return &upstreamError{
 			StatusCode: http.StatusServiceUnavailable,
-			Body:       []byte(`{"error":{"message":"provider temporarily unavailable","type":"server_error"}}`),
+			Body:       []byte(fmt.Sprintf(`{"error":{"message":"provider temporarily unavailable","type":"server_error","reason":%q,"retry_after":%d}}`, reason, retryAfter)),
 		}
 	}
 	// Responses endpoints require request and response adaptation for Chat clients.

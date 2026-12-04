@@ -4,12 +4,30 @@ package oauth
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
+
+	"zrouterx/proxy/internal/providers"
 )
+
+func TestRefreshNousTokenRejectedGrantIsTyped(t *testing.T) {
+	client := &http.Client{Transport: amazonQRoundTrip(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusBadRequest, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(`{"error":"invalid_grant"}`)), Request: r}, nil
+	})}
+	_, err := refreshNous(t.Context(), &Params{Client: client, RefreshToken: "fixture-refresh"})
+	var refreshErr *providers.OAuthRefreshError
+	if !errors.As(err, &refreshErr) || refreshErr.Status != http.StatusBadRequest {
+		t.Fatalf("refresh error = %T %v, want OAuthRefreshError status 400", err, err)
+	}
+	if strings.Contains(refreshErr.Body, "fixture-refresh") {
+		t.Fatal("refresh error echoed credential")
+	}
+}
 
 func TestRefreshNousToken(t *testing.T) {
 	var postedTokenForm url.Values

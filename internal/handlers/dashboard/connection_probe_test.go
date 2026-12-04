@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/providers"
 	"zrouterx/proxy/internal/proxy/oauth"
 )
 
@@ -248,7 +249,8 @@ func TestTestConnection_RegistryProviderWithoutKeyFailsFast(t *testing.T) {
 	}
 }
 
-func TestTestConnection_AnthropicCompatibleNode(t *testing.T) {	repo, cleanup := setupProbeTestDB(t)
+func TestTestConnection_AnthropicCompatibleNode(t *testing.T) {
+	repo, cleanup := setupProbeTestDB(t)
 	defer cleanup()
 
 	const id = "anthropic-compatible-chat-probe3"
@@ -720,7 +722,7 @@ func TestTestConnection_NousOAuthUsesMintedAPIKey(t *testing.T) {
 	if gotHeaders["Authorization"] != "Bearer sk-nous-agent-minted" {
 		t.Errorf("Authorization header = %q, want Bearer sk-nous-agent-minted", gotHeaders["Authorization"])
 	}
-	if !strings.Contains(gotBody, `"model":"upstage/solar-mini4:free"`) {
+	if !strings.Contains(gotBody, `"model":"`+providers.NousValidationModel+`"`) {
 		t.Errorf("body missing probe model: %s", gotBody)
 	}
 }

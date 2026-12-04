@@ -54,6 +54,22 @@ func newResilienceTestHandler(t *testing.T) (*ChatHandler, string) {
 	return h, provider
 }
 
+func TestNousConnectionsUseDistinctResilienceSlots(t *testing.T) {
+	h, provider := newResilienceTestHandler(t)
+	h.Resilience = resilience.NewController(resilience.BreakerOptions{}, resilience.SemaphoreOptions{MaxConcurrency: 1, Timeout: 50 * time.Millisecond})
+	cfg := resilienceTestConfig()
+	first, ok := h.resilienceAdmit(t.Context(), provider, cfg, "nous-key-one")
+	if !ok {
+		t.Fatal("first Nous account was refused")
+	}
+	defer first()
+	second, ok := h.resilienceAdmit(t.Context(), provider, cfg, "nous-key-two")
+	if !ok {
+		t.Fatal("separate Nous credential shared first account slot")
+	}
+	second()
+}
+
 func TestResilienceAdmitPassesWhenHealthy(t *testing.T) {
 	h, provider := newResilienceTestHandler(t)
 	cfg := resilienceTestConfig()

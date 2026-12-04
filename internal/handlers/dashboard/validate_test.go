@@ -815,7 +815,7 @@ func TestHandleValidateProvider_Nous(t *testing.T) {
 			t.Fatalf("failed to unmarshal probe body: %v", err)
 		}
 		if reqBody.Model != providers.NousValidationModel {
-			t.Errorf("expected model poolside/laguna-xs-2.1:free, got %q", reqBody.Model)
+			t.Errorf("expected model upstage/solar-mini-4-5, got %q", reqBody.Model)
 		}
 		if reqBody.MaxTokens != 1 || reqBody.Stream != false {
 			t.Errorf("unexpected probe body parameters: %+v", reqBody)

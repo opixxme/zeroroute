@@ -59,8 +59,19 @@ func getAntigravityOAuthConfig() (clientID, clientSecret, tokenURL string) {
 	return
 }
 
+// getAntigravityRedirectURI resolves the callback for the authorize step. An
+// explicit ?redirect_uri= is honored only when it passes the own-host/loopback
+// allowlist; anything else (including a request whose Host header names a
+// foreign domain) falls back to the fixed loopback callback so a crafted Host
+// can never send the authorization code elsewhere. This is the Google
+// installed-app contract: the loopback callback the CLI registered is
+// always accepted.
 func getAntigravityRedirectURI(r *http.Request) string {
-	return callbackRedirectURI(r)
+	redirectURI := strings.TrimSpace(r.URL.Query().Get("redirect_uri"))
+	if validRedirectURI(redirectURI) {
+		return redirectURI
+	}
+	return "http://localhost:8080/callback"
 }
 
 // HandleAntigravityAuthorize returns the Google OAuth authorization URL for Antigravity.

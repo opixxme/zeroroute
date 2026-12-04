@@ -11,6 +11,7 @@
   import { api, type CreateConnectionPayload, type ProxyPool } from '../../api/client'
   import { PROVIDER_CATALOG } from '../../lib/providers'
   import { planBulkAdd } from '../../lib/bulk-add'
+  import { MAX_JSON_PREVIEW_ROWS, parseCookiesJson, planJsonAccounts, type JsonAccountPlan } from '../../lib/cookies-json'
   import { splitCookieHeader, combineCookieFields } from '../../lib/cookieSplit'
 
   interface Props {
@@ -150,7 +151,7 @@
   let modalTitle = $derived(`Add ${providerName || providerId} ${credentialLabel}`)
 
   // Form state (single mode)
-  let mode = $state<'single' | 'bulk'>('single')
+  let mode = $state<'single' | 'bulk' | 'json'>('single')
   let formName = $state('')
   let formApiKey = $state('')
   let formDefaultModel = $state('')
@@ -239,6 +240,28 @@
   let bulkText = $state('')
   let bulkResult = $state<{ success: number; failed: number } | null>(null)
 
+  // JSON state: a pasted cookies JSON export (Chrome DevTools / cookie-editor
+  // extension) becomes one account per cookie set. The plan is derived from
+  // the text, so the preview updates as the operator types; values are never
+  // rendered back — rows show cookie NAMES only.
+  const JSON_PLACEHOLDER = '[{"name": "cookie-name", "value": "..."}]'
+  let jsonText = $state('')
+  let jsonResult = $state<{ success: number; failed: number; skipped: number } | null>(null)
+  let jsonPlan = $derived.by((): { error: 'invalid-json' | 'too-large' | ''; plans: JsonAccountPlan[] } => {
+    if (!isCookie || !jsonText.trim()) return { error: '', plans: [] }
+    const parsed = parseCookiesJson(jsonText)
+    if (parsed.error) return { error: parsed.error, plans: [] }
+    return { error: '', plans: planJsonAccounts(parsed.sets, providerId, existingNames) }
+  })
+  let jsonValidCount = $derived(jsonPlan.plans.filter((p) => !p.blocked).length)
+  let jsonBlockedCount = $derived(jsonPlan.plans.filter((p) => p.blocked).length)
+
+  function jsonReason(plan: JsonAccountPlan): string {
+    if (plan.reason === 'missing-primary') return `${t('Missing required cookie')}: ${plan.missing.join(', ')}`
+    if (plan.reason === 'missing-usertoken') return t('No userToken in the JSON — copy it from DevTools → Application → Local Storage')
+    return t('No cookies found in this set')
+  }
+
   let bulkPlaceholder = $derived(
     isCloudflareAi
       ? 'name1|sk-key1|acc123456\nname2|sk-key2|def789012\nsk-key-only-auto-named'
@@ -290,6 +313,8 @@
     saving = false
     bulkText = ''
     bulkResult = null
+    jsonText = ''
+    jsonResult = null
   }
 
   function buildProviderSpecificData(): Record<string, unknown> | undefined {
@@ -556,6 +581,46 @@
     bulkResult = { success, failed }
     if (success > 0) onBulkDone?.()
   }
+
+  // JSON import: create one connection per valid plan. Blocked sets (missing
+  // primary cookie) are skipped, never created — a connection without its
+  // session cookie could never serve a request. Mirrors the bulk path: each
+  // entry is validated first so it gets a real test status.
+  async function handleJsonSubmit() {
+    const valid = jsonPlan.plans.filter((p) => !p.blocked)
+    if (!valid.length) return
+    saving = true
+    jsonResult = null
+    let success = 0
+    let failed = 0
+    for (const entry of valid) {
+      try {
+        const res = await api.validateProvider({
+          provider: providerId,
+          apiKey: entry.apiKey,
+          ...(entry.providerSpecificData ? { providerSpecificData: entry.providerSpecificData } : {}),
+        })
+        await api.createConnection({
+          provider: providerId,
+          authType: connectionAuthType,
+          name: entry.name,
+          apiKey: entry.apiKey,
+          priority: 1,
+          testStatus: res.supported && res.valid ? 'active' : 'unknown',
+          ...(entry.providerSpecificData ? { providerSpecificData: entry.providerSpecificData } : {}),
+        })
+        success += 1
+      } catch {
+        failed += 1
+      }
+    }
+    saving = false
+    jsonResult = { success, failed, skipped: jsonBlockedCount }
+    if (success > 0) {
+      jsonText = ''
+      onBulkDone?.()
+    }
+  }
 </script>
 
 {#if isOpen}
@@ -615,6 +680,16 @@
               bulkResult = null
             }}>{t('Bulk Add')}</Button
           >
+          {#if isCookie}
+            <Button
+              size="sm"
+              variant={mode === 'json' ? 'primary' : 'ghost'}
+              onclick={() => {
+                mode = 'json'
+                jsonResult = null
+              }}>{t('JSON')}</Button
+            >
+          {/if}
         </div>
 
         {#if mode === 'bulk'}
@@ -641,6 +716,64 @@
             <div class="flex gap-2">
               <Button onclick={handleBulkSubmit} fullWidth disabled={saving || !bulkText.trim()}>
                 {saving ? 'Adding...' : 'Add All Keys'}
+              </Button>
+              <Button onclick={onClose} variant="ghost" fullWidth>{t('Cancel')}</Button>
+            </div>
+          </div>
+        {:else if mode === 'json'}
+          <!-- JSON import: paste a cookies JSON export; one cookie set becomes
+               one account. The preview lists names and cookie NAMES only —
+               values are never rendered back. -->
+          <div class="flex flex-col gap-3">
+            <p class="text-xs text-text-muted">
+              {t('Paste a cookies JSON export (Chrome DevTools or a cookie-editor extension). Each cookie set becomes one account; an array of sets adds several at once.')}
+            </p>
+            <textarea
+              class="w-full rounded border border-accent/30 bg-sidebar p-2 text-sm font-mono resize-y min-h-[140px] text-text-main focus:outline-none focus:ring-1 focus:ring-primary"
+              placeholder={JSON_PLACEHOLDER}
+              bind:value={jsonText}
+            ></textarea>
+            {#if jsonPlan.error === 'invalid-json'}
+              <p class="text-xs text-red-500" role="alert">{t('Invalid JSON — check the pasted text.')}</p>
+            {:else if jsonPlan.error === 'too-large'}
+              <p class="text-xs text-red-500" role="alert">{t('Paste too large — keep it under 5 MB.')}</p>
+            {:else if jsonText.trim() && jsonPlan.plans.length === 0}
+              <p class="text-xs text-text-muted">{t('No accounts found in this JSON.')}</p>
+            {:else if jsonPlan.plans.length > 0}
+              <div class="flex flex-col gap-1.5">
+                <span class="text-[11px] font-medium text-text-muted">{t('Preview')}</span>
+                {#each jsonPlan.plans.slice(0, MAX_JSON_PREVIEW_ROWS) as plan (plan.name)}
+                  <div class="rounded-lg border border-border-subtle bg-surface-2 px-2.5 py-1.5">
+                    <div class="text-xs font-medium text-text-main truncate">{plan.name}</div>
+                    {#if plan.blocked}
+                      <div class="text-[11px] text-red-500 break-words">{jsonReason(plan)}</div>
+                    {:else}
+                      <div class="text-[11px] text-green-600 dark:text-green-400 break-words">
+                        ✓ {plan.found.join(', ')}
+                      </div>
+                      {#if plan.missing.length > 0}
+                        <div class="text-[11px] text-yellow-600 dark:text-yellow-400 break-words">
+                          {t('Missing')}: {plan.missing.join(', ')}
+                        </div>
+                      {/if}
+                    {/if}
+                  </div>
+                {/each}
+                {#if jsonPlan.plans.length > MAX_JSON_PREVIEW_ROWS}
+                  <span class="text-[11px] text-text-muted">
+                    …and {jsonPlan.plans.length - MAX_JSON_PREVIEW_ROWS} more accounts
+                  </span>
+                {/if}
+              </div>
+            {/if}
+            {#if jsonResult}
+              <div class="text-sm font-medium {jsonResult.failed > 0 ? 'text-yellow-400' : 'text-green-400'}">
+                ✓ {jsonResult.success} added{jsonResult.failed > 0 ? `, ✗ ${jsonResult.failed} failed` : ''}{jsonResult.skipped > 0 ? `, ${jsonResult.skipped} skipped` : ''}
+              </div>
+            {/if}
+            <div class="flex gap-2">
+              <Button onclick={handleJsonSubmit} fullWidth disabled={saving || jsonValidCount === 0}>
+                {saving ? 'Adding...' : `Add ${jsonValidCount} account${jsonValidCount === 1 ? '' : 's'}`}
               </Button>
               <Button onclick={onClose} variant="ghost" fullWidth>{t('Cancel')}</Button>
             </div>

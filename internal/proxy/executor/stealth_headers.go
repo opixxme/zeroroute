@@ -4,10 +4,11 @@ package executor
 
 import (
 	"net/http"
-	"net/url"
 	"sort"
 
 	fhttp "github.com/bogdanfinn/fhttp"
+
+	"zrouterx/proxy/internal/proxy"
 )
 
 // The shared half of every browser-fidelity transport in this package.
@@ -74,24 +75,14 @@ func stealthSetOrdered(header fhttp.Header, order []string, values map[string]st
 // so this reads it back rather than looking anything up. An unproxied
 // connection yields "" and the client dials direct.
 //
-// The target is a placeholder: the proxy function is asked for a URL to a
-// fixed host, and a pool's answer does not vary by the upstream it is
-// relaying to.
-func stealthProxyFrom(reference *http.Client, target string) string {
+// The transport is unwrapped through proxy.ProxyURLForTransport, which sees
+// through the FallbackTransport / strict-pool wrappers the chat handler
+// installs. A direct *http.Transport assertion would miss the proxy those
+// wrappers carry, and the stealth client would dial direct instead — which the
+// sandbox answers with plaintext and fails the TLS handshake.
+func stealthProxyFrom(reference *http.Client) string {
 	if reference == nil {
 		return ""
 	}
-	transport, ok := reference.Transport.(*http.Transport)
-	if !ok || transport.Proxy == nil {
-		return ""
-	}
-	parsed, err := url.Parse(target)
-	if err != nil {
-		return ""
-	}
-	proxyURL, err := transport.Proxy(&http.Request{URL: parsed})
-	if err != nil || proxyURL == nil {
-		return ""
-	}
-	return proxyURL.String()
+	return proxy.ProxyURLForTransport(reference.Transport)
 }

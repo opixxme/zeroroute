@@ -949,7 +949,13 @@ func WrapAntigravityImageRequest(prompt, base64Input, projectID, cleanModel, asp
 		},
 	}
 
-	sessionID := fmt.Sprintf("img-%d", time.Now().UnixNano())
+	// 9Router parity: the IDE sends a stable session UUID per account; the
+	// reference derives it from the connection/email and reuses it across
+	// requests. A fresh random id per request ("img-<UnixNano>") is not a
+	// UUID, and Google's image backend answers it with a bare 500.
+	// projectID is stable per account, so it seeds the same UUID for every
+	// request of one connection and a different UUID per account.
+	sessionID := antigravityUUIDFromSeed("antigravity:image-session:" + projectID)
 	genConfig := map[string]any{
 		"temperature":     1.0,
 		"topP":            0.95,

@@ -243,6 +243,47 @@ func TestWrapAntigravityImageRequest(t *testing.T) {
 	}
 }
 
+func TestWrapAntigravityImageRequest_SessionIDStablePerProject(t *testing.T) {
+	// 9Router parity: the image sessionId is a stable UUID per account, not a
+	// fresh random id per request. A non-UUID sessionId ("img-<UnixNano>")
+	// is answered by Google's image backend with a bare 500.
+	uuidRe := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+
+	sessionIDOf := func(project string) string {
+		reqBytes, err := translator.WrapAntigravityImageRequest("A cute cat", "", project, "gemini-3.1-flash-image", "1:1")
+		if err != nil {
+			t.Fatalf("WrapAntigravityImageRequest(%s) failed: %v", project, err)
+		}
+		var req translator.AntigravityRequest
+		if err := json.Unmarshal(reqBytes, &req); err != nil {
+			t.Fatalf("unmarshal wrapper failed: %v", err)
+		}
+		var inner struct {
+			SessionID string `json:"sessionId"`
+		}
+		if err := json.Unmarshal([]byte(req.Request), &inner); err != nil {
+			t.Fatalf("unmarshal inner request failed: %v", err)
+		}
+		return inner.SessionID
+	}
+
+	first := sessionIDOf("proj-123")
+	second := sessionIDOf("proj-123")
+	if first != second {
+		t.Errorf("sessionId not stable per project: %q vs %q", first, second)
+	}
+	if !uuidRe.MatchString(first) {
+		t.Errorf("sessionId %q is not a valid UUID v5", first)
+	}
+	other := sessionIDOf("proj-456")
+	if other == first {
+		t.Errorf("sessionId not distinct per project: %q for both proj-123 and proj-456", first)
+	}
+	if !uuidRe.MatchString(other) {
+		t.Errorf("sessionId %q is not a valid UUID v5", other)
+	}
+}
+
 func TestNormalizeAntigravityModel(t *testing.T) {
 	tests := []struct {
 		input    string

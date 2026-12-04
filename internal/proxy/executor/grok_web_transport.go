@@ -53,7 +53,15 @@ var grokTransportFactory = func(reference *http.Client, origin string) (grokDoer
 		return &grokPlainDoer{}, nil
 	}
 	options := []tls_client.HttpClientOption{
-		tls_client.WithTimeoutSeconds(0),
+		// The timeout is deliberately long, not disabled: this provider streams,
+		// and an overall deadline would cut a legitimately long answer short,
+		// so the cap is one hour — effectively no cap for a real answer.
+		//
+		// It must not be 0: the library reuses this same value as the deadline
+		// for the proxy CONNECT handshake, so 0 makes every proxied request
+		// fail instantly with an i/o timeout on the CONNECT write, while
+		// direct requests keep working.
+		tls_client.WithTimeoutSeconds(3600),
 		tls_client.WithClientProfile(grokWebTLSProfile),
 		// Chrome shuffles its TLS extension order per connection; a
 		// fingerprint with a fixed order is itself distinctive.
@@ -64,7 +72,7 @@ var grokTransportFactory = func(reference *http.Client, origin string) (grokDoer
 			KeepAlive: 30 * time.Second,
 		}),
 	}
-	if proxyURL := stealthProxyFrom(reference, origin); proxyURL != "" {
+	if proxyURL := stealthProxyFrom(reference); proxyURL != "" {
 		options = append(options, tls_client.WithProxyUrl(proxyURL))
 	}
 	client, err := tls_client.NewHttpClient(tls_client.NewNoopLogger(), options...)

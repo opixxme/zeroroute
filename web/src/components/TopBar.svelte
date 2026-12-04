@@ -12,6 +12,7 @@
   import { type ActiveTab } from '../lib/router'
   import { promptInstall, subscribeInstallPrompt } from '../lib/pwa'
   import { scramble } from '../lib/scramble'
+  import donateDanaQr from '../assets/donate-dana-qr.png'
 
   let {
     activeTab = 'endpoint',
@@ -394,6 +395,10 @@
       </div>
 
       <p class="text-sm text-text-muted leading-relaxed">{t('ZRouterX is a fast, lightweight and open-source high-throughput AI gateway in Go. If ZRouterX saves you time and tokens, consider supporting the project!')}</p>
+
+      <div class="flex justify-center">
+        <img src={donateDanaQr} alt="" class="size-56 rounded-xl" />
+      </div>
 
       <!-- Three destinations, stacked rather than tiled: a 2-column grid leaves
            the third card alone on its own row, and a full-width row per link

@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	fhttp "github.com/bogdanfinn/fhttp"
+
 	"zrouterx/proxy/internal/proxy"
 )
 
@@ -1125,4 +1127,37 @@ func retryAfterOf(err error) string {
 		return ""
 	}
 	return upstreamErr.Header.Get("Retry-After")
+}
+
+// TestDeepSeekStealthClientProxyConnectCompletes proves a proxied request gets
+// past the CONNECT handshake.
+//
+// The client timeout doubles as the CONNECT deadline inside tls-client, so a
+// zero timeout made every proxied request fail instantly with an i/o timeout
+// on the CONNECT write — while direct requests kept working. This test builds
+// the transport against a local CONNECT proxy and asserts the proxy actually
+// receives the CONNECT: before the fix the proxy never saw a byte, because
+// stealthProxyFrom returned "" through the chat handler's FallbackTransport
+// wrapper and the client dialed direct instead.
+func TestDeepSeekStealthClientProxyConnectCompletes(t *testing.T) {
+	proxyURL, sawConnect := newLocalConnectProxy(t)
+	// The chat handler wraps the connection's client in FallbackTransport, so
+	// the reference goes through the same wrapper as a live request.
+	reference := &http.Client{
+		Transport: proxy.NewFallbackTransport(&http.Transport{Proxy: http.ProxyURL(proxyURL)}),
+	}
+	transport, err := newDeepSeekTransport(reference, deepSeekWebBase, "")
+	if err != nil {
+		t.Fatalf("newDeepSeekTransport() error = %v", err)
+	}
+	req, err := fhttp.NewRequest(http.MethodGet, deepSeekWebBase+"/api/v0/chat/completion", nil)
+	if err != nil {
+		t.Fatalf("build request: %v", err)
+	}
+	// The request cannot complete: the stub proxy closes after the CONNECT, so
+	// the TLS handshake fails. That failure is expected — what matters is that
+	// the CONNECT itself went through instead of timing out on the write.
+	_, doErr := transport.do(context.Background(), req)
+	assertNoConnectTimeout(t, doErr)
+	assertProxySawConnect(t, sawConnect, "chat.deepseek.com:443")
 }

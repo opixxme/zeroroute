@@ -16,6 +16,8 @@ import (
 	fhttp "github.com/bogdanfinn/fhttp"
 	tls_client "github.com/bogdanfinn/tls-client"
 	"github.com/bogdanfinn/tls-client/profiles"
+
+	"zrouterx/proxy/internal/proxy"
 )
 
 // geminiWebRotateTimeout bounds one rotation call. The endpoint answers in
@@ -57,11 +59,19 @@ var geminiWebTLSProfile = profiles.Chrome_150_PSK
 // would leave from the host IP while the dashboard showed it as proxied.
 func newGeminiWebStealthClient(reference *http.Client, origin, credential string) (*geminiWebStealthClient, error) {
 	options := []tls_client.HttpClientOption{
-		// The client's own overall timeout stays disabled: this provider streams,
+		// The timeout is deliberately long, not disabled: this provider streams,
 		// and the two clocks that matter — first byte and idle — are enforced by
 		// geminiWebLineReader, which can tell a slow answer from a stalled one.
-		// An overall deadline here would cut a legitimately long answer short.
-		tls_client.WithTimeoutSeconds(0),
+		// An overall deadline here would cut a legitimately long answer short,
+		// so the cap is one hour — effectively no cap for a real answer.
+		//
+		// It must not be 0: the library reuses this same value as the deadline
+		// for the proxy CONNECT handshake, so 0 makes every proxied request
+		// fail instantly with an i/o timeout on the CONNECT write, while
+		// direct requests keep working. That is exactly what happened here
+		// once the proxy was recovered (see geminiWebProxyFrom): the request
+		// died writing to the proxy before any byte reached the site.
+		tls_client.WithTimeoutSeconds(3600),
 		tls_client.WithClientProfile(geminiWebTLSProfile),
 		// Chrome shuffles its TLS extension order per connection; a fingerprint
 		// with a fixed order is itself distinctive.
@@ -96,26 +106,17 @@ func newGeminiWebStealthClient(reference *http.Client, origin, credential string
 // this reads it back rather than looking anything up: there is no second source
 // of truth to disagree with. An unproxied connection yields "" and the client
 // dials direct.
+//
+// The transport is unwrapped through proxy.ProxyURLForTransport, which sees
+// through the FallbackTransport / strict-pool wrappers the chat handler
+// installs. A direct *http.Transport assertion would miss the proxy those
+// wrappers carry, and the stealth client would dial direct instead — which the
+// sandbox answers with plaintext and fails the TLS handshake.
 func geminiWebProxyFrom(reference *http.Client) string {
 	if reference == nil {
 		return ""
 	}
-	transport, ok := reference.Transport.(*http.Transport)
-	if !ok || transport.Proxy == nil {
-		return ""
-	}
-	// The proxy function is asked for a URL to a fixed placeholder target. It
-	// resolves per scheme and host, and a pool's answer does not vary by the
-	// upstream it is relaying to.
-	target, err := url.Parse(geminiWebOrigin)
-	if err != nil {
-		return ""
-	}
-	proxyURL, err := transport.Proxy(&http.Request{URL: target})
-	if err != nil || proxyURL == nil {
-		return ""
-	}
-	return proxyURL.String()
+	return proxy.ProxyURLForTransport(reference.Transport)
 }
 
 // do issues one request through the stealth stack.

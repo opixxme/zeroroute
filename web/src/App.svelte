@@ -120,6 +120,11 @@
   let selectedMedia = $state<MediaProviderRoute | null>(
     typeof window !== 'undefined' ? parseMediaProvider(window.location.pathname) : null
   )
+  // Flips once the provider catalog has loaded. The media detail route
+  // resolves its provider from the catalog, so a deep link evaluated before
+  // this fetch landed kept its first (null) answer forever: the derived
+  // below reads this flag, which makes it re-resolve once the catalog is in.
+  let catalogReady = $state(false)
   // OAuth callback tab (provider redirect target): standalone page, no login
   // gate — it only hands the code over to the dashboard tab via storage.
   let isOAuthCallback = $state(
@@ -181,6 +186,7 @@
     } catch (err) {
       console.error('provider catalog failed to load', err)
     }
+    catalogReady = true
     try {
       const [connsRes, nodesRes, combosRes, keysRes, settingsRes] = await Promise.all([
         api.getConnections().catch(() => []),
@@ -342,7 +348,7 @@
     connections.filter((c) => c.isActive === 1 && !!c.lastError).length
   )
   let selectedMediaCatalogItem = $derived.by(() => {
-    if (!selectedMedia) return null
+    if (!selectedMedia || !catalogReady) return null
     return PROVIDER_CATALOG.find((p) => p.id === selectedMedia!.providerId) || null
   })
   let selectedProviderMeta = $derived.by(() => {

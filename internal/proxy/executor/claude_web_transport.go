@@ -89,7 +89,21 @@ var claudeTransportFactory = func() (claudeDoer, error) {
 		return &claudePlainDoer{}, nil
 	}
 	options := []tls_client.HttpClientOption{
-		tls_client.WithTimeoutSeconds(0),
+		// The timeout is deliberately long, not disabled: claude-web streams,
+		// and an overall deadline would cut a legitimately long answer short,
+		// so the cap is one hour — effectively no cap for a real answer.
+		//
+		// It must not be 0: the library reuses this same value as the deadline
+		// for the proxy CONNECT handshake, so 0 makes every proxied request
+		// fail instantly with an i/o timeout on the CONNECT write, while
+		// direct requests keep working.
+		//
+		// Note this client takes no proxy today: claudeTransportFactory is
+		// built without a reference client, so every request dials direct.
+		// The 0 here was latent rather than live — it only bites once a
+		// proxy is plumbed in — but the value is wrong either way, and
+		// fixing it now keeps the next change from re-discovering it.
+		tls_client.WithTimeoutSeconds(3600),
 		tls_client.WithClientProfile(claudeWebTLSProfile),
 		// Chrome shuffles its TLS extension order per connection; a fixed
 		// order is itself a fingerprint.

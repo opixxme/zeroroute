@@ -6,14 +6,22 @@ import (
 	json "encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
+	"sync"
 	"testing"
 
 	"zrouterx/proxy/internal/db"
 	"zrouterx/proxy/internal/providers"
 )
 
+var antigravityImageSessionUUIDRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+
 func TestHandleImage_Antigravity(t *testing.T) {
+	var (
+		mu         sync.Mutex
+		sessionIDs []string
+	)
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasSuffix(r.URL.Path, "/v1internal:generateContent") {
 			t.Errorf("expected path /v1internal:generateContent, got %s", r.URL.Path)
@@ -21,13 +29,26 @@ func TestHandleImage_Antigravity(t *testing.T) {
 		if auth := r.Header.Get("Authorization"); auth != "Bearer ag-token-img-123" {
 			t.Errorf("expected Bearer ag-token-img-123, got %q", auth)
 		}
+		// 9Router parity: the image path presents the IDE flavor UA (2.33.0)
+		// and sends no X-Client-* headers; the CLI flavor UA belongs to the
+		// chat path (Argon tiered models require it there).
+		if ua := r.Header.Get("User-Agent"); ua != "antigravity/2.33.0 darwin/arm64" {
+			t.Errorf("expected User-Agent antigravity/2.33.0 darwin/arm64, got %q", ua)
+		}
+		if v := r.Header.Get("X-Client-Name"); v != "" {
+			t.Errorf("expected no X-Client-Name header, got %q", v)
+		}
+		if v := r.Header.Get("X-Client-Version"); v != "" {
+			t.Errorf("expected no X-Client-Version header, got %q", v)
+		}
 
 		var reqBody struct {
 			Project     string `json:"project"`
 			Model       string `json:"model"`
 			RequestType string `json:"requestType"`
 			Request     struct {
-				Contents []struct {
+				SessionID string `json:"sessionId"`
+				Contents  []struct {
 					Role  string `json:"role"`
 					Parts []struct {
 						Text string `json:"text"`
@@ -51,6 +72,15 @@ func TestHandleImage_Antigravity(t *testing.T) {
 		if reqBody.Request.Contents[0].Parts[0].Text != "A cute cat wearing a hat" {
 			t.Errorf("expected prompt text, got %s", reqBody.Request.Contents[0].Parts[0].Text)
 		}
+		// The image sessionId must be a stable UUID per account, not a fresh
+		// random id per request (Google answers non-UUID sessionIds with a
+		// bare 500).
+		if !antigravityImageSessionUUIDRe.MatchString(reqBody.Request.SessionID) {
+			t.Errorf("sessionId %q is not a valid UUID v5", reqBody.Request.SessionID)
+		}
+		mu.Lock()
+		sessionIDs = append(sessionIDs, reqBody.Request.SessionID)
+		mu.Unlock()
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
@@ -96,11 +126,15 @@ func TestHandleImage_Antigravity(t *testing.T) {
 	handler := newTestMediaHandler(repo)
 
 	body := `{"model":"antigravity/gemini-3.1-flash-image","prompt":"A cute cat wearing a hat","n":1,"size":"auto"}`
-	req := httptest.NewRequest("POST", "/v1/images/generations", strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
+	runOnce := func() *httptest.ResponseRecorder {
+		req := httptest.NewRequest("POST", "/v1/images/generations", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		handler.HandleImages(rec, req)
+		return rec
+	}
 
-	handler.HandleImages(rec, req)
+	rec := runOnce()
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
@@ -122,5 +156,19 @@ func TestHandleImage_Antigravity(t *testing.T) {
 	}
 	if !strings.HasPrefix(resp.Data[0].B64JSON, "iVBORw0KGgo") {
 		t.Errorf("expected base64 PNG data, got %s", resp.Data[0].B64JSON)
+	}
+
+	// A second request on the same connection must reuse the same sessionId.
+	rec2 := runOnce()
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("second request: expected 200, got %d: %s", rec2.Code, rec2.Body.String())
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(sessionIDs) != 2 {
+		t.Fatalf("expected 2 upstream image requests, got %d", len(sessionIDs))
+	}
+	if sessionIDs[0] != sessionIDs[1] {
+		t.Errorf("sessionId not stable across requests: %q vs %q", sessionIDs[0], sessionIDs[1])
 	}
 }

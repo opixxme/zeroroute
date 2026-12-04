@@ -57,10 +57,17 @@ func Transport(profile string) (*http.Client, error) {
 // gemini_web_stealth.go) so the whole lane presents the same shape.
 func clientOptions(p Profile) []tls_client.HttpClientOption {
 	options := []tls_client.HttpClientOption{
-		// No overall timeout: the web lane streams, and the two clocks that
-		// matter — first byte and idle — are the caller's to enforce. A
-		// deadline here would cut a legitimately long answer short.
-		tls_client.WithTimeoutSeconds(0),
+		// The timeout is deliberately long, not disabled: the web lane streams,
+		// and the two clocks that matter — first byte and idle — are the
+		// caller's to enforce. An overall deadline would cut a legitimately
+		// long answer short, so the cap is one hour — effectively no cap for
+		// a real answer.
+		//
+		// It must not be 0: the library reuses this same value as the deadline
+		// for the proxy CONNECT handshake, so 0 makes every proxied request
+		// fail instantly with an i/o timeout on the CONNECT write, while
+		// direct requests keep working.
+		tls_client.WithTimeoutSeconds(3600),
 		tls_client.WithClientProfile(p.clientProfile),
 		tls_client.WithCookieJar(tls_client.NewCookieJar()),
 		tls_client.WithDialer(net.Dialer{

@@ -3,10 +3,13 @@
 package executor
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -21,6 +24,7 @@ import (
 	fhttp "github.com/bogdanfinn/fhttp"
 
 	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/proxy"
 )
 
 // geminiWebFakeUpstream is a gemini.google.com stand-in for one turn.
@@ -573,6 +577,103 @@ func TestGeminiWebCarriesTheConnectionProxyIntoTheTLSStack(t *testing.T) {
 		t.Errorf("geminiWebProxyFrom() = %q, want empty for a transport with no proxy", got)
 	}
 	_ = direct
+
+	// FallbackTransport wrapper (the chat handler's no-pool client) must not
+	// drop the ambient proxy: unwrapping it is what keeps the stealth client
+	// on the egress proxy instead of dialing gemini.google.com direct, which
+	// the sandbox answers with plaintext and fails the TLS handshake.
+	fallbackClient := &http.Client{
+		Transport: proxy.NewFallbackTransport(reference.Transport),
+	}
+	if got := geminiWebProxyFrom(fallbackClient); got != "http://proxy.example:8080" {
+		t.Errorf("geminiWebProxyFrom() through FallbackTransport = %q, want the assigned proxy", got)
+	}
+
+	// Strict-pool wrapper must keep the pool proxy for the same reason:
+	// dropping it would send a strict connection out over the direct IP.
+	strictClient := proxy.ForbidDirectReplay(reference)
+	if got := geminiWebProxyFrom(strictClient); got != "http://proxy.example:8080" {
+		t.Errorf("geminiWebProxyFrom() through ForbidDirectReplay = %q, want the assigned proxy", got)
+	}
+
+	// FallbackTransport over a plain base still dials direct.
+	plainFallbackClient := &http.Client{
+		Transport: proxy.NewFallbackTransport(&http.Transport{}),
+	}
+	if got := geminiWebProxyFrom(plainFallbackClient); got != "" {
+		t.Errorf("geminiWebProxyFrom() through FallbackTransport over plain base = %q, want empty", got)
+	}
+}
+
+// TestGeminiWebStealthClientProxyConnectCompletes proves a proxied request gets
+// past the CONNECT handshake.
+//
+// The client timeout doubles as the CONNECT deadline inside tls-client, so a
+// zero timeout made every proxied request fail instantly with an i/o timeout
+// on the CONNECT write — while direct requests kept working. This test builds
+// the stealth client against a local CONNECT proxy and asserts the proxy
+// actually receives the CONNECT: before the fix the proxy never saw a byte.
+func TestGeminiWebStealthClientProxyConnectCompletes(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen CONNECT proxy: %v", err)
+	}
+	defer ln.Close()
+
+	sawConnect := make(chan string, 1)
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		reader := bufio.NewReader(conn)
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			return
+		}
+		for {
+			header, err := reader.ReadString('\n')
+			if err != nil || header == "\r\n" || header == "\n" {
+				break
+			}
+		}
+		sawConnect <- strings.TrimSpace(line)
+		_, _ = fmt.Fprint(conn, "HTTP/1.1 200 Connection Established\r\n\r\n")
+	}()
+
+	proxyURL, err := url.Parse("http://" + ln.Addr().String())
+	if err != nil {
+		t.Fatalf("parse proxy url: %v", err)
+	}
+	// The chat handler wraps the connection's client in FallbackTransport, so
+	// the reference goes through the same wrapper as a live request.
+	reference := &http.Client{
+		Transport: proxy.NewFallbackTransport(&http.Transport{Proxy: http.ProxyURL(proxyURL)}),
+	}
+	stealth, err := newGeminiWebStealthClient(reference, geminiWebOrigin, "")
+	if err != nil {
+		t.Fatalf("newGeminiWebStealthClient() error = %v", err)
+	}
+	req, err := fhttp.NewRequest(http.MethodGet, geminiWebOrigin+"/app", nil)
+	if err != nil {
+		t.Fatalf("build request: %v", err)
+	}
+	// The request cannot complete: the stub proxy closes after the CONNECT, so
+	// the TLS handshake fails. That failure is expected — what matters is that
+	// the CONNECT itself went through instead of timing out on the write.
+	_, doErr := stealth.do(req)
+	if doErr != nil && strings.Contains(doErr.Error(), "i/o timeout") {
+		t.Errorf("request failed with i/o timeout, the CONNECT never completed: %v", doErr)
+	}
+	select {
+	case line := <-sawConnect:
+		if !strings.Contains(line, "CONNECT gemini.google.com:443") {
+			t.Errorf("proxy saw %q, want a CONNECT to gemini.google.com:443", line)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("proxy never received a CONNECT")
+	}
 }
 
 // TestGeminiWebRefusesAModelTheSessionCannotServe proves a model the session does

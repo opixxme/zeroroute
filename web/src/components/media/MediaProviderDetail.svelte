@@ -13,6 +13,7 @@
   import Badge from '../../lib/ui/Badge.svelte'
   import ProviderArtwork from '../providers/ProviderArtwork.svelte'
   import { type MediaKind, MEDIA_KIND_INFO } from './mediaTypes'
+  import { parseEmbeddingDimensions, truncateEmbeddingResponse, videoUrlFromResponse } from './mediaResponse'
   import NoAuthProxyCard from './NoAuthProxyCard.svelte'
   import TtsExampleCard from './TtsExampleCard.svelte'
   import SttExampleCard from './SttExampleCard.svelte'
@@ -377,6 +378,31 @@
   let isTestingExample = $state(false)
   let exampleResponse = $state<string | null>(null)
   let exampleLatency = $state<number | null>(null)
+  // Preview src for a generated image (data: URL from b64_json/blob, or the
+  // remote url from data[0].url). Null when the last test did not produce one.
+  let exampleImage = $state<string | null>(null)
+  // Preview src for a generated video (response.video.url or data[0].url).
+  // Null when the last test did not produce one.
+  let exampleVideo = $state<string | null>(null)
+  // Video image-to-video input: a URL, or a data URL after Upload. Sent as
+  // `image` in the video request; 9Router shows this field only when the
+  // provider has no video models or the selected model declares image input.
+  let exampleImageInput = $state('')
+  // Optional embedding dimensions; sent only when a finite number > 0.
+  // `string | number` on purpose: the input is type="number", and Svelte's
+  // bind:value on a number input hands back a number (NaN when cleared).
+  let embeddingDimensions = $state<string | number>('')
+
+  // The selected video model declares image input (its catalog params include
+  // "image"). Builtin models only — custom models carry no params, same as
+  // upstream, where the field then shows only for zero-model providers.
+  let selectedModelHasImageParam = $derived.by(() => {
+    if (kind !== 'video') return false
+    const model = rawModels.find((m) => m.id === selectedModelId)
+    const params = model?.params
+    return Array.isArray(params) && params.includes('image')
+  })
+  let showVideoImageField = $derived(kind === 'video' && (mediaModels.length === 0 || selectedModelHasImageParam))
   // Aborts an in-flight example request when the panel unmounts or a new test
   // starts, so a closed modal does not leave the fetch running.
   let exampleAbort: AbortController | null = null
@@ -435,13 +461,18 @@
     const qualifiedModel = resolveQualifiedModel(defaultModel)
 
     if (kind === 'video') {
-      return `curl -X POST ${origin}/v1/videos/generations \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${key}" \\\n  -d '{"model":"${qualifiedModel}","prompt":"${exampleInput || 'A serene lake at sunset'}"}'`
+      const body: Record<string, unknown> = { model: qualifiedModel, prompt: exampleInput || 'A serene lake at sunset' }
+      if (exampleImageInput) body.image = exampleImageInput
+      return `curl -X POST ${origin}/v1/videos/generations \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${key}" \\\n  -d '${JSON.stringify(body)}'`
     }
     if (kind === 'image') {
       return `curl -X POST ${origin}/v1/images/generations \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${key}" \\\n  -d '{"model":"${qualifiedModel}","prompt":"${exampleInput || 'A cute cat wearing a hat'}","n":1,"size":"auto","quality":"auto","background":"auto","image_detail":"high","output_format":"png"}'`
     }
     if (kind === 'embedding') {
-      return `curl -X POST ${origin}/v1/embeddings \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${key}" \\\n  -d '{"model":"${qualifiedModel}","input":"${exampleInput || 'The quick brown fox jumps over the lazy dog'}"}'`
+      const body: Record<string, unknown> = { model: qualifiedModel, input: exampleInput || 'The quick brown fox jumps over the lazy dog' }
+      const dims = parseEmbeddingDimensions(embeddingDimensions)
+      if (dims !== undefined) body.dimensions = dims
+      return `curl -X POST ${origin}/v1/embeddings \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${key}" \\\n  -d '${JSON.stringify(body)}'`
     }
     if (kind === 'tts') {
       return `curl -X POST ${origin}/v1/audio/speech \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${key}" \\\n  -d '{"model":"${qualifiedModel}/${selectedVoice || 'alloy'}","input":"${exampleInput || 'Hello, this is a text to speech test.'}"}' \\\n  --output speech.mp3`
@@ -472,7 +503,9 @@
         url: exampleInput,
         format: fetchFormat,
       }
-      if (fetchMaxChars > 0) reqObj.max_characters = fetchMaxChars
+      // 9Router always sends max_characters, even 0 — the body builder
+      // keeps zero-valued numbers, only empty strings are dropped.
+      reqObj.max_characters = fetchMaxChars
       return `curl -X POST ${origin}/v1/web/fetch \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${key}" \\\n  -d '${JSON.stringify(reqObj)}'`
     }
     return ''
@@ -486,13 +519,70 @@
     if (kind === 'embedding') return `{\n  "object": "list",\n  "data": [{\n    "object": "embedding",\n    "index": 0,\n    "embedding": [0.002301, -0.019212, 0.004815, ...]\n  }],\n  "model": "${selectedModelId || 'default'}",\n  "usage": { "prompt_tokens": 9, "total_tokens": 9 }\n}`
     if (kind === 'systemone') return `{\n  "model": "${selectedModelId || 'jev-1.13'}",\n  "answers": {\n    "is_urgent": { "type": "noul", "noul": 0.99 }\n  },\n  "usage": { "input_tokens": 312, "output_tokens": 48 }\n}`
     if (kind === 'webSearch') return `{\n  "results": [\n    { "title": "Example Domain", "url": "https://example.com", "snippet": "Hello world..." }\n  ]\n}`
-    return `{\n  "title": "Example Domain",\n  "text": "Hello world..."\n}`
+    return `{\n  "content": "...",\n  "title": "...",\n  "url": "..."\n}`
   })
 
   function copyCurl() {
     copyToClipboard(exampleCurl)
     copiedCurl = true
     setTimeout(() => { copiedCurl = false }, 2000)
+  }
+
+  // Long base64 payloads drown the response view, so 9Router shows them as
+  // "<N chars base64>" instead of the raw string. Applied as the
+  // JSON.stringify replacer for test responses.
+  function censorImageDataForDisplay(_key: string, value: unknown): unknown {
+    if (typeof value !== 'string' || value.length <= 100) return value
+    if (_key === 'b64_json' || _key === 'image') return `<${value.length} chars base64>`
+    if (value.startsWith('data:image/')) return `<${value.length} chars data URI>`
+    return value
+  }
+
+  // Detect the image type from the base64 magic bytes so the preview data URL
+  // decodes as the right format. Cloudflare returns JPEG even when the test
+  // asked for PNG, so the requested output_format cannot be trusted here.
+  function mimeTypeFromBase64(b64: string): string {
+    if (b64.startsWith('/9j/')) return 'image/jpeg'
+    if (b64.startsWith('iVBOR')) return 'image/png'
+    if (b64.startsWith('R0lGOD')) return 'image/gif'
+    if (b64.startsWith('UklGR')) return 'image/webp'
+    return 'image/png'
+  }
+
+  // The OpenAI images shape carries the picture as data[0].b64_json or
+  // data[0].url; return a src the <img> preview can use, or null.
+  function imagePreviewFromJSON(json: unknown): string | null {
+    if (typeof json !== 'object' || json === null) return null
+    const data = (json as { data?: unknown }).data
+    if (!Array.isArray(data) || data.length === 0) return null
+    const first = data[0] as { b64_json?: unknown; url?: unknown }
+    if (typeof first !== 'object' || first === null) return null
+    if (typeof first.url === 'string' && first.url) return first.url
+    if (typeof first.b64_json === 'string' && first.b64_json) {
+      return `data:${mimeTypeFromBase64(first.b64_json)};base64,${first.b64_json}`
+    }
+    return null
+  }
+
+  function blobToDataURL(blob: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result))
+      reader.onerror = () => reject(reader.error ?? new Error('failed to read image blob'))
+      reader.readAsDataURL(blob)
+    })
+  }
+
+  // Video Image field upload: read the picked file as a data URL, like
+  // 9Router's FileReader handler. The text input stays editable afterwards.
+  function handleVideoImageUpload(e: Event) {
+    const input = e.target as HTMLInputElement
+    const file = input.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => { exampleImageInput = String(reader.result) }
+    reader.readAsDataURL(file)
+    input.value = ''
   }
 
   async function handleTestExample() {
@@ -502,6 +592,8 @@
     const doFetch = (url: string, init: RequestInit = {}) => fetch(url, { ...init, signal: abort.signal })
     isTestingExample = true
     exampleResponse = null
+    exampleImage = null
+    exampleVideo = null
     const start = performance.now()
     try {
       const defaultModel = selectedModelId || mediaModels[0]?.id || ''
@@ -517,10 +609,12 @@
       let res: Response | null = null
       if (kind === 'video') {
         headers['Content-Type'] = 'application/json'
+        const body: Record<string, unknown> = { model: qualifiedModel, prompt: exampleInput }
+        if (exampleImageInput) body.image = exampleImageInput
         res = await doFetch('/v1/videos/generations', {
           method: 'POST',
           headers,
-          body: JSON.stringify({ model: qualifiedModel, prompt: exampleInput })
+          body: JSON.stringify(body)
         })
       } else if (kind === 'image') {
         headers['Content-Type'] = 'application/json'
@@ -554,10 +648,13 @@
         })
       } else if (kind === 'embedding') {
         headers['Content-Type'] = 'application/json'
+        const body: Record<string, unknown> = { model: qualifiedModel, input: exampleInput }
+        const dims = parseEmbeddingDimensions(embeddingDimensions)
+        if (dims !== undefined) body.dimensions = dims
         res = await doFetch('/v1/embeddings', {
           method: 'POST',
           headers,
-          body: JSON.stringify({ model: qualifiedModel, input: exampleInput })
+          body: JSON.stringify(body)
         })
       } else if (kind === 'systemone') {
         headers['Content-Type'] = 'application/json'
@@ -590,7 +687,7 @@
           url: exampleInput,
           format: fetchFormat,
         }
-        if (fetchMaxChars > 0) reqObj.max_characters = fetchMaxChars
+        reqObj.max_characters = fetchMaxChars
         res = await doFetch('/v1/web/fetch', {
           method: 'POST',
           headers,
@@ -607,7 +704,26 @@
       const cType = res.headers.get('content-type') || ''
       if (cType.includes('application/json')) {
         const json = await res.json()
-        exampleResponse = JSON.stringify(json, null, 2)
+        // 9Router truncates embedding vectors for display (first 4 values
+        // + "... (N dims)") instead of dumping thousands of floats.
+        if (kind === 'embedding') {
+          exampleResponse = JSON.stringify(truncateEmbeddingResponse(json), null, 2)
+        } else {
+          exampleResponse = JSON.stringify(json, censorImageDataForDisplay, 2)
+        }
+        if (kind === 'image') {
+          exampleImage = imagePreviewFromJSON(json)
+        }
+        if (kind === 'video') {
+          exampleVideo = videoUrlFromResponse(json)
+        }
+      } else if (kind === 'image' && cType.startsWith('image/')) {
+        // A raw image body (some vendors answer binary instead of JSON):
+        // turn it into a data URL for the preview instead of decoding it
+        // as UTF-8 text, which only produces mojibake.
+        const blob = await res.blob()
+        exampleImage = await blobToDataURL(blob)
+        exampleResponse = `// Received image: ${blob.type || 'image'} (${blob.size} bytes)`
       } else if (cType.includes('audio/') || cType.includes('octet-stream')) {
         const blob = await res.blob()
         exampleResponse = `// Received audio binary: ${blob.type || 'audio/mp3'} (${blob.size} bytes)`
@@ -950,6 +1066,19 @@
             </select>
           </div>
         </div>
+      {:else if kind === 'video' || kind === 'systemone'}
+        <!-- 9Router shows a free-text model input when the provider has no
+             models of the kind (image/video/music/imageToText/systemone). -->
+        <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+          <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">{t('Model')}</span>
+          <div class="w-full min-w-0 flex-1">
+            <input
+              bind:value={selectedModelId}
+              placeholder={t('Enter model id (provider-specific)')}
+              class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
+            />
+          </div>
+        </div>
       {/if}
 
       <!-- Endpoint -->
@@ -1012,6 +1141,26 @@
             {/if}
           </div>
         </div>
+        {#if showVideoImageField}
+          <!-- Image-to-video input: URL or upload, sent as `image` when set.
+               9Router shows it when the provider has no video models or the
+               selected model declares image input. -->
+          <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+            <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">{t('Image (URL or upload)')}</span>
+            <div class="w-full min-w-0 flex-1 flex items-center gap-2">
+              <input
+                bind:value={exampleImageInput}
+                placeholder="https://…"
+                class="w-full min-w-0 flex-1 px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
+              />
+              <label class="inline-flex shrink-0 items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-surface-2 hover:bg-surface-3 text-text-main border border-border cursor-pointer">
+                <span class="material-symbols-outlined text-[14px]">upload</span>
+                {t('Upload')}
+                <input type="file" accept="image/*" class="hidden" onchange={handleVideoImageUpload} />
+              </label>
+            </div>
+          </div>
+        {/if}
       {:else if kind === 'tts'}
         <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">{t('Voice')}</span>
@@ -1078,6 +1227,18 @@
                 <span class="material-symbols-outlined text-[14px]">close</span>
               </button>
             {/if}
+          </div>
+        </div>
+        <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+          <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">{t('Dimensions')}</span>
+          <div class="w-full min-w-0 flex-1">
+            <input
+              type="number"
+              min="1"
+              bind:value={embeddingDimensions}
+              placeholder={t('optional, e.g. 512, 1024 (leave empty for default)')}
+              class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
+            />
           </div>
         </div>
       {:else if kind === 'stt'}
@@ -1251,6 +1412,46 @@
             Response {exampleLatency ? `(${exampleLatency}ms)` : ''}
           </span>
         </div>
+        {#if kind === 'image' && exampleImage}
+          <div class="mb-2">
+            <img
+              src={exampleImage}
+              alt="Generated image"
+              class="max-w-full max-h-96 rounded-lg border border-border-subtle"
+            />
+            <div class="mt-1.5">
+              <a
+                href={exampleImage}
+                download={exampleImage.startsWith('data:') ? 'generated-image.png' : undefined}
+                target={exampleImage.startsWith('data:') ? undefined : '_blank'}
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
+              >
+                <span class="material-symbols-outlined text-[14px]">download</span>
+                Download
+              </a>
+            </div>
+          </div>
+        {/if}
+        {#if kind === 'video' && exampleVideo}
+          <div class="mb-2">
+            <div class="flex justify-end mb-1.5">
+              <a
+                href={exampleVideo}
+                download="video.mp4"
+                class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
+              >
+                <span class="material-symbols-outlined text-[14px]">download</span>
+                {t('Download')}
+              </a>
+            </div>
+            <video
+              controls
+              src={exampleVideo}
+              class="max-w-full rounded-lg border border-border-subtle"
+            ></video>
+          </div>
+        {/if}
         <pre class="bg-sidebar rounded-lg px-3 py-2.5 text-xs font-mono text-text-main overflow-x-auto whitespace-pre-wrap break-all opacity-70">{exampleResponse || defaultResponse}</pre>
       </div>
     </div>

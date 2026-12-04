@@ -45,4 +45,15 @@ const (
 	AntigravityIDEVersion   = "2.23.0"
 	AntigravityCLIUserAgent = "antigravity/cli/" + AntigravityCLIVersion + " (aidev_client; os_type=windows; arch=amd64; cl=1000494485; auth_method=consumer)"
 	AntigravityIDEUserAgent = AntigravityCLIUserAgent
+
+	// AntigravityImageIDEVersion is the IDE version the image path presents,
+	// matching the 9Router reference (ANTIGRAVITY_IDE_VERSION = "2.33.0").
+	// It is separate from AntigravityIDEVersion because the chat path
+	// deliberately keeps the CLI flavor (see above), while the reference
+	// image executor presents the IDE flavor.
+	AntigravityImageIDEVersion = "2.33.0"
+	// AntigravityImageUserAgent is the image-path User-Agent, built the same
+	// way as the reference buildAntigravityUserAgent:
+	// "antigravity/<version> darwin/arm64".
+	AntigravityImageUserAgent = "antigravity/" + AntigravityImageIDEVersion + " darwin/arm64"
 )

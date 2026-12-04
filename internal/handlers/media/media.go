@@ -1167,6 +1167,26 @@ func (h *MediaHandler) forwardMediaRequest(w http.ResponseWriter, r *http.Reques
 				continue
 			}
 			defer resp.Body.Close()
+			if isImageEndpoint(endpoint) && isCloudflareProvider(subInfo.Provider) {
+				// Upstream parity: Cloudflare Workers AI answers image
+				// generations in its own shapes (JSON {"result":{"image":...}}
+				// or raw image bytes), not the OpenAI images shape the
+				// /v1/images/* contract promises. Normalize here so every
+				// client sees data:[{b64_json}]; a member that cannot be
+				// normalized counts as failed and the combo rotates on.
+				normalized, err := normalizeCloudflareImageResponse(resp)
+				if err != nil {
+					log.Warn("media", "cloudflare image normalize failed", "endpoint", endpoint, "provider", subInfo.Provider, "model", subInfo.Model, "conn", conn.ID[:min(8, len(conn.ID))], "error", err)
+					lastErr = fmt.Sprintf("cloudflare image response could not be normalized: %v", err)
+					lastStatus = http.StatusBadGateway
+					continue
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(resp.StatusCode)
+				_, _ = w.Write(normalized)
+				h.Repo.UpdateConnectionLastUsed(conn.ID)
+				return
+			}
 			copyUpstreamHeaders(w.Header(), resp.Header)
 			w.WriteHeader(resp.StatusCode)
 			io.Copy(w, resp.Body)
@@ -1584,9 +1604,27 @@ func (h *MediaHandler) forwardMediaRequest(w http.ResponseWriter, r *http.Reques
 		resp.Body = io.NopCloser(bytes.NewReader(errBody))
 	}
 
-	copyUpstreamHeaders(w.Header(), resp.Header)
-	w.WriteHeader(resp.StatusCode)
-	io.Copy(w, resp.Body)
+	if isImageEndpoint(endpoint) && isCloudflareProvider(modelInfo.Provider) && resp.StatusCode < 400 {
+		// Upstream parity: Cloudflare Workers AI answers image generations
+		// in its own shapes (JSON {"result":{"image":...}} or raw image
+		// bytes), not the OpenAI images shape the /v1/images/* contract
+		// promises. Normalize here so every client sees data:[{b64_json}].
+		// Error bodies (>= 400) are untouched: they pass through verbatim
+		// in the branch above.
+		normalized, err := normalizeCloudflareImageResponse(resp)
+		if err != nil {
+			log.Warn("media", "cloudflare image normalize failed", "endpoint", endpoint, "provider", modelInfo.Provider, "model", modelInfo.Model, "conn", connIDStr, "error", err)
+			handlerutil.WriteJSONError(w, http.StatusBadGateway, fmt.Sprintf("cloudflare image response could not be normalized: %v", err))
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(resp.StatusCode)
+		_, _ = w.Write(normalized)
+	} else {
+		copyUpstreamHeaders(w.Header(), resp.Header)
+		w.WriteHeader(resp.StatusCode)
+		io.Copy(w, resp.Body)
+	}
 
 	if resp.StatusCode == http.StatusOK && conn != nil {
 		h.Repo.UpdateConnectionLastUsed(conn.ID)
@@ -1655,6 +1693,17 @@ func isVideoCreateEndpoint(endpoint string) bool {
 	case "/v1/videos/generations", "/videos/generations",
 		"/v1/videos/edits", "/videos/edits",
 		"/v1/videos/extensions", "/videos/extensions":
+		return true
+	}
+	return false
+}
+
+// isImageEndpoint reports whether the endpoint is an OpenAI images
+// generation/edits endpoint.
+func isImageEndpoint(endpoint string) bool {
+	switch endpoint {
+	case "/v1/images/generations", "/images/generations",
+		"/v1/images/edits", "/images/edits":
 		return true
 	}
 	return false

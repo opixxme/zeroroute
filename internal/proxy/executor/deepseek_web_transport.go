@@ -79,7 +79,15 @@ type deepSeekTransport struct {
 // host IP while the dashboard showed it as proxied.
 func newDeepSeekTransport(reference *http.Client, origin, cookie string) (*deepSeekTransport, error) {
 	options := []tls_client.HttpClientOption{
-		tls_client.WithTimeoutSeconds(0),
+		// The timeout is deliberately long, not disabled: this provider streams,
+		// and an overall deadline would cut a legitimately long answer short,
+		// so the cap is one hour — effectively no cap for a real answer.
+		//
+		// It must not be 0: the library reuses this same value as the deadline
+		// for the proxy CONNECT handshake, so 0 makes every proxied request
+		// fail instantly with an i/o timeout on the CONNECT write, while
+		// direct requests keep working.
+		tls_client.WithTimeoutSeconds(3600),
 		tls_client.WithClientProfile(deepSeekWebTLSProfile),
 		// Chrome shuffles its TLS extension order per connection; a
 		// fingerprint with a fixed order is itself distinctive.
@@ -93,7 +101,7 @@ func newDeepSeekTransport(reference *http.Client, origin, cookie string) (*deepS
 		// hide the real response behind a login page.
 		tls_client.WithNotFollowRedirects(),
 	}
-	if proxyURL := stealthProxyFrom(reference, origin); proxyURL != "" {
+	if proxyURL := stealthProxyFrom(reference); proxyURL != "" {
 		options = append(options, tls_client.WithProxyUrl(proxyURL))
 	}
 	client, err := tls_client.NewHttpClient(tls_client.NewNoopLogger(), options...)

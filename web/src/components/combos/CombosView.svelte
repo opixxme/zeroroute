@@ -2,7 +2,7 @@
 <!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { t } from '../../lib/i18n.svelte'
-  import { Layers, Search, X } from 'lucide-svelte'
+  import { Check, Layers, Search, X } from 'lucide-svelte'
   import { notifications } from '../../lib/notifications'
   import { api, type Combo, type ProviderConnection, type ProviderNode, type SmartRule } from '../../api/client'
   import {
@@ -32,6 +32,7 @@
   import CapacityAdapterSection from './CapacityAdapterSection.svelte'
   import ConfirmModal from '../../lib/ui/ConfirmModal.svelte'
   import { copyToClipboard } from '../../lib/clipboard'
+  import { pushEscapeHandler } from '../../lib/ui/escapeStack'
   interface Props {
     combos?: Combo[]
     connections?: ProviderConnection[]
@@ -428,6 +429,26 @@
   >([])
   let arenaError = $state('')
 
+  // Arena member picker popup: the inline pill list grew too tall with many
+  // combos, so selection moved behind a single button into one popup.
+  let showArenaPicker = $state(false)
+  let arenaSearch = $state('')
+
+  const filteredArenaCandidates = $derived.by(() => {
+    const q = arenaSearch.trim().toLowerCase()
+    if (!q) return arenaCandidates
+    return arenaCandidates.filter((c) => c.toLowerCase().includes(q))
+  })
+
+  // Escape closes only the arena picker; the shared stack keeps it from
+  // closing a dialog underneath (same pattern as ModelPickerModal).
+  $effect(() => {
+    if (!showArenaPicker) return
+    return pushEscapeHandler(() => {
+      showArenaPicker = false
+    })
+  })
+
   const arenaCandidates = $derived.by(() => {
     const seen = new Set<string>()
     const out: string[] = []
@@ -448,6 +469,8 @@
       arenaMembers = arenaMembers.filter((m) => m !== member)
     } else if (arenaMembers.length < 6) {
       arenaMembers = [...arenaMembers, member]
+    } else {
+      notifications.error(t('You can compare up to 6 members.'))
     }
   }
 
@@ -855,18 +878,36 @@
       {#if arenaCandidates.length === 0}
         <p class="text-xs text-text-muted">{t('Combo members appear here once a combo has models.')}</p>
       {:else}
-        <div class="flex flex-wrap gap-1.5">
-          {#each arenaCandidates as candidate (candidate)}
-            <button
-              type="button"
-              onclick={() => toggleArenaMember(candidate)}
-              class="rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer {arenaMembers.includes(candidate)
-                ? 'border-brand-500 bg-brand-500/10 text-brand-500'
-                : 'border-border text-text-muted hover:text-text-main'}"
-            >
-              {candidate}
-            </button>
-          {/each}
+        <div class="flex flex-wrap items-center gap-1.5">
+          <Button
+            variant="secondary"
+            size="sm"
+            onclick={() => {
+              arenaSearch = ''
+              showArenaPicker = true
+            }}
+          >
+            {t('Add models')}
+          </Button>
+          {#if arenaMembers.length > 0}
+            <span class="text-[11px] text-text-muted">{arenaMembers.length}/6 selected</span>
+            {#each arenaMembers as member (member)}
+              <span
+                class="inline-flex items-center gap-1 rounded-full border border-brand-500 bg-brand-500/10 py-0.5 pr-1 pl-2.5 text-[11px] font-medium text-brand-500"
+              >
+                <span class="max-w-56 truncate">{member}</span>
+                <button
+                  type="button"
+                  onclick={() => toggleArenaMember(member)}
+                  aria-label={t('Remove') + ' ' + member}
+                  title={t('Remove')}
+                  class="flex h-3.5 w-3.5 cursor-pointer items-center justify-center rounded-full hover:bg-brand-500/20"
+                >
+                  <X class="h-3 w-3" />
+                </button>
+              </span>
+            {/each}
+          {/if}
         </div>
       {/if}
       <div class="flex items-center gap-2">
@@ -878,9 +919,6 @@
         >
           {arenaRunning ? 'Running…' : `Run on ${arenaMembers.length} member${arenaMembers.length === 1 ? '' : 's'}`}
         </button>
-        {#if arenaMembers.length > 0}
-          <span class="text-[11px] text-text-muted">{arenaMembers.length}/6 selected</span>
-        {/if}
       </div>
       {#if arenaError}
         <p class="text-xs text-red-500" role="alert">{arenaError}</p>
@@ -1045,3 +1083,66 @@
   onClose={() => (confirmState = null)}
   onConfirm={handleDeleteCombos}
 />
+
+<!-- Arena member picker: one popup behind a single button, instead of the
+  inline pill list that grew too tall with many combos. -->
+{#if showArenaPicker}
+  <div class="fixed inset-0 z-[70] flex items-center justify-center p-4">
+    <div
+      class="absolute inset-0 bg-black/50 backdrop-blur-[2px] fade-in"
+      onclick={() => (showArenaPicker = false)}
+      aria-hidden="true"
+    ></div>
+    <div
+      class="relative z-10 flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-[14px] border border-border-subtle bg-surface p-4 shadow-[var(--shadow-elev)] fade-in"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('Select arena members')}
+    >
+      <div class="mb-3 flex items-center justify-between">
+        <h3 class="text-sm font-bold">{t('Select arena members')}</h3>
+        <button
+          type="button"
+          onclick={() => (showArenaPicker = false)}
+          aria-label={t('Close')}
+          title={t('Close')}
+          class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-text-muted hover:bg-black/5 hover:text-text-main dark:hover:bg-white/5"
+        >
+          <X class="h-4 w-4" />
+        </button>
+      </div>
+      <div class="relative mb-2">
+        <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
+        <input
+          type="text"
+          bind:value={arenaSearch}
+          placeholder={t('Search models…')}
+          aria-label={t('Search models')}
+          class="w-full rounded-[10px] border border-transparent bg-surface-2 py-2 pr-3 pl-9 text-sm text-text-main transition-all duration-150 ease-out placeholder-text-muted/70 focus:border-brand-500/40 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+        />
+      </div>
+      <p class="mb-2 text-[11px] text-text-muted">{arenaMembers.length}/6 selected</p>
+      <div class="min-h-0 flex-1 space-y-1 overflow-y-auto">
+        {#each filteredArenaCandidates as candidate (candidate)}
+          <button
+            type="button"
+            onclick={() => toggleArenaMember(candidate)}
+            class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors {arenaMembers.includes(candidate)
+              ? 'border-brand-500 bg-brand-500/10 text-brand-500'
+              : 'border-border text-text-muted hover:text-text-main'}"
+          >
+            <span class="min-w-0 flex-1 truncate">{candidate}</span>
+            {#if arenaMembers.includes(candidate)}
+              <Check class="h-4 w-4 shrink-0" />
+            {/if}
+          </button>
+        {:else}
+          <p class="py-2 text-xs text-text-muted">{t('No models match your filter.')}</p>
+        {/each}
+      </div>
+      <div class="mt-3 flex justify-end">
+        <Button onclick={() => (showArenaPicker = false)}>{t('Done')}</Button>
+      </div>
+    </div>
+  </div>
+{/if}

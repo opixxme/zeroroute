@@ -112,16 +112,23 @@ func (h *DashboardHandler) HandleArenaRun(w http.ResponseWriter, r *http.Request
 
 // arenaRunOne dispatches one member. The member spelling is the combo
 // member's "alias/model"; the alias resolves to an active connection whose
-// stored credential and base URL carry the call.
+// stored credential and base URL carry the call. The split is on the FIRST
+// slash, like the chat path (resolution.go): the alias is the provider and
+// the model keeps its own slashes, so "openrouter/liquid/lfm-3-1.7b:free"
+// looks up provider "openrouter" and dials model "liquid/lfm-3-1.7b:free".
+// Splitting on the last slash looked the provider up as
+// "openrouter/liquid", which never exists. The alias is resolved through
+// providers.ResolveAlias ("ag" -> "antigravity") before the lookup, so the
+// skip messages name the real provider.
 func (h *DashboardHandler) arenaRunOne(ctx context.Context, member, prompt string, maxTokens int) arenaResult {
 	res := arenaResult{Member: member}
-	slash := strings.LastIndex(member, "/")
-	if slash < 0 || slash == len(member)-1 {
+	parts := strings.SplitN(member, "/", 2)
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
 		res.Skipped = "member is not an alias/model pair"
 		return res
 	}
-	alias := member[:slash]
-	model := member[slash+1:]
+	alias := providers.ResolveAlias(parts[0])
+	model := parts[1]
 	res.Model = model
 
 	connections, err := h.Repo.GetProviderConnections(alias, true)

@@ -1,5 +1,5 @@
 {
-  "latestVersion": "1.5.73",
-  "releaseNotes": "ZRouterX 1.5.73: combo Test Models restored with colours, remove-inactive and stale-quota delete buttons, Sync Catalog, free-tier models in /v1/models, direct fallback on inactive pools, opencode TLS fix, quota display fixes, Stop button for model tests, account sorting.",
-  "releaseUrl": "https://github.com/zaiyin/zrouterx/releases/tag/v1.5.73"
+  "latestVersion": "1.5.74",
+  "releaseNotes": "ZRouterX 1.5.74: gemini-web and web-executor proxy/timeout fixes, Antigravity image identity fix, Cloudflare image normalization and preview, arena parsing fix and member picker, media-provider detail port, DANA donate QR, cookies JSON import tab, web-executor health check counting real connections.",
+  "releaseUrl": "https://github.com/zaiyin/zrouterx/releases/tag/v1.5.74"
 }

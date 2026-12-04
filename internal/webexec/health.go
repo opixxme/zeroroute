@@ -10,8 +10,11 @@ import (
 	"sync"
 	"time"
 
+	json "encoding/json/v2"
+
 	"zrouterx/proxy/internal/db"
 	"zrouterx/proxy/internal/log"
+	"zrouterx/proxy/internal/models"
 	"zrouterx/proxy/internal/sessionvault"
 )
 
@@ -36,14 +39,24 @@ type HealthRunner struct {
 	// status endpoint reads the same instance.
 	Pool *Pool
 	// Vault is the encrypted session storage the accounts are listed from.
+	// It is only one of the two account sources now: the vault is never
+	// written by production code, so the connections list is the primary
+	// source and the vault contributes only entries no connection covers.
 	Vault *sessionvault.Store
-	// Repo raises the session-expired notifications.
+	// Repo raises the session-expired notifications and lists the provider's
+	// connections — the accounts the operator actually manages.
 	Repo *db.Repo
 	// Validate decides whether one account's session still works. Never nil:
 	// NewHealthRunner substitutes the stored-session presence check below, so
 	// the infrastructure is exercised end to end until an executor registers
 	// its real per-provider probe.
 	Validate ValidateFunc
+	// validateIsCustom is true when the caller injected its own validator.
+	// Connection accounts are presence-validated from their stored
+	// credential first; only a custom validator is then handed the account,
+	// so registering a real probe keeps working for connection accounts
+	// exactly as it did for vault accounts.
+	validateIsCustom bool
 
 	interval time.Duration
 }
@@ -52,15 +65,17 @@ type HealthRunner struct {
 // default validator (a stored session must exist and be non-empty).
 func NewHealthRunner(repo *db.Repo, validate ValidateFunc) *HealthRunner {
 	store := sessionvault.New(repo)
+	custom := validate != nil
 	if validate == nil {
 		validate = presenceValidator(store)
 	}
 	return &HealthRunner{
-		Pool:     NewPool(WithMaxReqPerMin(maxReqPerMinFromSettings(repo))),
-		Vault:    store,
-		Repo:     repo,
-		Validate: validate,
-		interval: HealthInterval,
+		Pool:             NewPool(WithMaxReqPerMin(maxReqPerMinFromSettings(repo))),
+		Vault:            store,
+		Repo:             repo,
+		Validate:         validate,
+		validateIsCustom: custom,
+		interval:         HealthInterval,
 	}
 }
 
@@ -144,30 +159,137 @@ type CheckResult struct {
 	Failures []AccountCheck `json:"failures,omitempty"`
 }
 
-// CheckProvider validates every stored session of one provider. A failed
+// webSessionCredentialFields are the stored-session credential fields a
+// web-executor connection may carry: the cookie header gemini-web stores as
+// apiKey, claude-web's sessionKey, chatgpt-web's accessToken/sessionToken,
+// deepseek-web's deepSeekCookie, and the generic cookie field. They are read
+// at the top level of the connection data JSON and inside
+// providerSpecificData, the two places the executors and the dashboard's
+// cookie import read them from.
+var webSessionCredentialFields = []string{
+	"apiKey", "cookie", "sessionKey", "accessToken", "authToken", "sessionToken", "deepSeekCookie",
+}
+
+// connectionHasStoredCredential reports whether the connection's stored data
+// carries a non-empty session credential in any of the fields above. It is
+// the connection-side equivalent of presenceValidator: it proves a
+// credential was stored, not that the provider still accepts it.
+func connectionHasStoredCredential(data string) bool {
+	if strings.TrimSpace(data) == "" {
+		return false
+	}
+	var fields map[string]any
+	if err := json.Unmarshal([]byte(data), &fields); err != nil || fields == nil {
+		return false
+	}
+	if hasCredentialField(fields) {
+		return true
+	}
+	if psd, ok := fields["providerSpecificData"].(map[string]any); ok {
+		return hasCredentialField(psd)
+	}
+	return false
+}
+
+func hasCredentialField(fields map[string]any) bool {
+	for _, name := range webSessionCredentialFields {
+		if s, ok := fields[name].(string); ok && strings.TrimSpace(s) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// healthAccount is one account a pass validates, with the validator that
+// knows where its credential lives. inVault marks the vault-sourced
+// accounts, the only ones with a lastValidated stamp to update.
+type healthAccount struct {
+	id       string
+	validate ValidateFunc
+	inVault  bool
+}
+
+// connectionValidate builds the per-account validator for a connection: the
+// stored credential must be present and non-empty. A connection without one
+// fails with a clear reason instead of being silently skipped — the account
+// exists, it just cannot run. When a real per-provider probe was injected
+// at construction, a present credential is then handed to that probe.
+func (r *HealthRunner) connectionValidate(conn *models.ProviderConnection) ValidateFunc {
+	hasCredential := connectionHasStoredCredential(conn.Data)
+	return func(ctx context.Context, provider, accountID string) error {
+		if !hasCredential {
+			return errors.New("no stored session credential on this connection (no cookie or apiKey)")
+		}
+		if r.validateIsCustom && r.Validate != nil {
+			return r.Validate(ctx, provider, accountID)
+		}
+		return nil
+	}
+}
+
+// listAccounts unions the provider's accounts from both sources, deduped by
+// account id. Connections come first: they are the accounts the operator
+// manages, so a vault row for the same account id is covered by the
+// connection's check and counted once. Vault-only entries keep the old
+// path — the vault is never written by production code today, but an entry
+// there must still be checked if one appears.
+func (r *HealthRunner) listAccounts(ctx context.Context, provider string) ([]healthAccount, error) {
+	var accounts []healthAccount
+	seen := make(map[string]struct{})
+	if r.Repo != nil {
+		conns, err := r.Repo.GetProviderConnections(provider, true)
+		if err != nil {
+			return nil, fmt.Errorf("list provider connections: %w", err)
+		}
+		for _, conn := range conns {
+			seen[conn.ID] = struct{}{}
+			accounts = append(accounts, healthAccount{id: conn.ID, validate: r.connectionValidate(conn)})
+		}
+	}
+	if r.Vault != nil {
+		entries, err := r.Vault.ListByProvider(ctx, provider)
+		if err != nil {
+			return nil, fmt.Errorf("list stored sessions: %w", err)
+		}
+		for _, entry := range entries {
+			if _, dup := seen[entry.AccountID]; dup {
+				continue
+			}
+			seen[entry.AccountID] = struct{}{}
+			accounts = append(accounts, healthAccount{id: entry.AccountID, validate: r.Validate, inVault: true})
+		}
+	}
+	return accounts, nil
+}
+
+// CheckProvider validates every account of one provider: its active
+// connections first, plus any vault-only stored sessions. A failed
 // account cools the provider down, raises the deduped warning, and is
 // reported — it does not abort the pass, so one dead cookie does not hide
-// the state of the others.
+// the state of the others. Accounts is the number of accounts actually
+// checked.
 func (r *HealthRunner) CheckProvider(ctx context.Context, provider string) CheckResult {
-	entries, err := r.Vault.ListByProvider(ctx, provider)
+	accounts, err := r.listAccounts(ctx, provider)
 	if err != nil {
-		log.Warn("webexec", "could not list stored sessions", "provider", provider, "error", err)
+		log.Warn("webexec", "could not list accounts", "provider", provider, "error", err)
 		return CheckResult{Provider: provider}
 	}
-	result := CheckResult{Provider: provider, Accounts: len(entries), OK: true}
-	for _, entry := range entries {
+	result := CheckResult{Provider: provider, Accounts: len(accounts), OK: true}
+	for _, account := range accounts {
 		if ctx.Err() != nil {
 			return result
 		}
-		if err := r.Pool.HealthCheck(ctx, provider, entry.AccountID, r.Validate); err != nil {
+		if err := r.Pool.HealthCheck(ctx, provider, account.id, account.validate); err != nil {
 			result.OK = false
-			result.Failures = append(result.Failures, AccountCheck{AccountID: entry.AccountID, Error: err.Error()})
-			r.notifySessionExpired(ctx, provider, entry.AccountID, err)
+			result.Failures = append(result.Failures, AccountCheck{AccountID: account.id, Error: err.Error()})
+			r.notifySessionExpired(ctx, provider, account.id, err)
 			continue
 		}
-		if err := r.Vault.MarkValidated(ctx, provider, entry.AccountID); err != nil {
-			log.Warn("webexec", "could not stamp lastValidated", "provider", provider,
-				"account", entry.AccountID, "error", err)
+		if account.inVault {
+			if err := r.Vault.MarkValidated(ctx, provider, account.id); err != nil {
+				log.Warn("webexec", "could not stamp lastValidated", "provider", provider,
+					"account", account.id, "error", err)
+			}
 		}
 	}
 	return result

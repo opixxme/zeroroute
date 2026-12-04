@@ -3,6 +3,7 @@
 package executor
 
 import (
+	"context"
 	"encoding/base64"
 	"io"
 	"net/http"
@@ -11,6 +12,8 @@ import (
 	"testing"
 
 	json "encoding/json/v2"
+
+	"zrouterx/proxy/internal/proxy"
 )
 
 // grokTestEnv aims the executor at a fake conversations/new endpoint through
@@ -255,4 +258,31 @@ func TestForwardGrokWebNativeCard(t *testing.T) {
 	if !strings.Contains(body, `"finish_reason":"tool_calls"`) {
 		t.Errorf("finish_reason tool_calls missing:\n%s", body)
 	}
+}
+
+// TestGrokStealthClientProxyConnectCompletes proves a proxied request gets
+// past the CONNECT handshake.
+//
+// Same failure as deepseek-web: the client timeout doubles as the CONNECT
+// deadline inside tls-client, so a zero timeout made every proxied request
+// fail instantly with an i/o timeout on the CONNECT write, and the old
+// stealthProxyFrom returned "" through the chat handler's FallbackTransport
+// wrapper, so the client dialed direct instead of using the proxy at all.
+func TestGrokStealthClientProxyConnectCompletes(t *testing.T) {
+	proxyURL, sawConnect := newLocalConnectProxy(t)
+	// The chat handler wraps the connection's client in FallbackTransport, so
+	// the reference goes through the same wrapper as a live request.
+	reference := &http.Client{
+		Transport: proxy.NewFallbackTransport(&http.Transport{Proxy: http.ProxyURL(proxyURL)}),
+	}
+	doer, err := grokTransportFactory(reference, grokWebOrigin)
+	if err != nil {
+		t.Fatalf("grokTransportFactory() error = %v", err)
+	}
+	// The request cannot complete: the stub proxy closes after the CONNECT, so
+	// the TLS handshake fails. That failure is expected — what matters is that
+	// the CONNECT itself went through instead of timing out on the write.
+	_, doErr := doer.do(context.Background(), http.MethodGet, grokWebOrigin+"/", nil, nil)
+	assertNoConnectTimeout(t, doErr)
+	assertProxySawConnect(t, sawConnect, "grok.com:443")
 }

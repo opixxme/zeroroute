@@ -5,8 +5,11 @@ package dashboard
 import (
 	"bytes"
 	json "encoding/json/v2"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -125,6 +128,127 @@ func TestArenaRunSkipsNonAPIKeyMembers(t *testing.T) {
 	// cookie member must not.
 	if dialed != 1 {
 		t.Errorf("the arena dialed %d members, want exactly the API-key one", dialed)
+	}
+}
+
+// Multi-segment model IDs split on the FIRST slash, like the chat path,
+// and provider aliases resolve before the connection lookup. Before the
+// fix, "openrouter/liquid/lfm-3-1.7b:free" looked up provider
+// "openrouter/liquid" — which never exists — and was skipped even though an
+// active openrouter connection was there; "ag/..." never matched the
+// "antigravity" rows at all.
+func TestArenaRunResolvesMultiSegmentMembers(t *testing.T) {
+	type dial struct {
+		model string
+		auth  string
+	}
+	var (
+		mu    sync.Mutex
+		dials []dial
+	)
+	h, router, cleanup := arenaFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		var payload struct {
+			Model string `json:"model"`
+		}
+		_ = json.Unmarshal(body, &payload)
+		mu.Lock()
+		dials = append(dials, dial{model: payload.Model, auth: r.Header.Get("Authorization")})
+		mu.Unlock()
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"ok"}}],"usage":{"total_tokens":7}}`))
+	})
+	defer cleanup()
+
+	// Point the extra connections at the same fake upstream the fixture
+	// seeded for conn-arena.
+	seeded, err := h.Repo.GetProviderConnectionByID("conn-arena")
+	if err != nil {
+		t.Fatalf("seeded connection: %v", err)
+	}
+	raw, _ := decodeConnectionData(seeded.Data)
+	upstreamURL := psdStr(parseConnectionProbeData(raw).ProviderSpecificData, "baseUrl")
+	if upstreamURL == "" {
+		t.Fatal("seeded connection carries no baseUrl")
+	}
+	connData := func(credField, cred string) string {
+		payload, _ := json.Marshal(map[string]any{
+			credField:              cred,
+			"providerSpecificData": map[string]any{"baseUrl": upstreamURL},
+		})
+		return string(payload)
+	}
+	if err := h.Repo.CreateProviderConnectionFull("conn-openrouter", "openrouter", "apikey", "or", nil, connData("apiKey", "sk-openrouter")); err != nil {
+		t.Fatalf("create openrouter connection: %v", err)
+	}
+	if err := h.Repo.CreateProviderConnectionFull("conn-ag", "antigravity", "oauth", "ag", nil, connData("accessToken", "ya29-test")); err != nil {
+		t.Fatalf("create antigravity connection: %v", err)
+	}
+
+	res := arenaCall(t, router, map[string]any{
+		"prompt": "hi",
+		"members": []string{
+			"openrouter/liquid/lfm-3-1.7b:free",
+			"openrouter/openrouter/free",
+			"ag/gemini-2.5-flash-thinking",
+			"crowllm/caw/glm-5.3-flash-thinking:free",
+			"xingchiapi/gpt-6.1-sol",
+			"river/moonshotai/Kimi-K3.1-Pro",
+		},
+	})
+	results := res["results"].([]any)
+	if len(results) != 6 {
+		t.Fatalf("results = %d", len(results))
+	}
+	skipped := func(i int) string {
+		if s, ok := results[i].(map[string]any)["skipped"]; ok && s != nil {
+			return s.(string)
+		}
+		return ""
+	}
+	if got := skipped(0); got != "" {
+		t.Errorf("openrouter/liquid member skipped: %q", got)
+	}
+	if got := results[0].(map[string]any)["model"]; got != "liquid/lfm-3-1.7b:free" {
+		t.Errorf("openrouter/liquid model = %v, want liquid/lfm-3-1.7b:free", got)
+	}
+	if got := skipped(1); got != "" {
+		t.Errorf("openrouter/openrouter member skipped: %q", got)
+	}
+	if got := results[1].(map[string]any)["model"]; got != "openrouter/free" {
+		t.Errorf("openrouter/openrouter model = %v, want openrouter/free", got)
+	}
+	// "ag" resolves to "antigravity", whose only connection is OAuth — the
+	// arena v1 skips it honestly instead of reporting no connection.
+	if got := skipped(2); !strings.Contains(got, "oauth") || !strings.Contains(got, "antigravity") {
+		t.Errorf("ag member skipped = %q, want an oauth skip naming antigravity", got)
+	}
+	// Providers with no connection at all keep the no-connection skip, now
+	// naming the real provider instead of a wrongly split prefix.
+	if got := skipped(3); got != "no active connection for crowllm" {
+		t.Errorf("crowllm member skipped = %q, want no active connection for crowllm", got)
+	}
+	if got := skipped(4); got != "no active connection for xingchiapi" {
+		t.Errorf("xingchiapi member skipped = %q, want no active connection for xingchiapi", got)
+	}
+	if got := skipped(5); got != "no active connection for river" {
+		t.Errorf("river member skipped = %q, want no active connection for river", got)
+	}
+
+	// Exactly the two openrouter members were dialed, with the model the
+	// provider itself expects (its own vendor/model spelling preserved).
+	mu.Lock()
+	defer mu.Unlock()
+	if len(dials) != 2 {
+		t.Fatalf("dialed %d members, want 2: %v", len(dials), dials)
+	}
+	byModel := map[string]string{}
+	for _, d := range dials {
+		byModel[d.model] = d.auth
+	}
+	for _, want := range []string{"liquid/lfm-3-1.7b:free", "openrouter/free"} {
+		if got, ok := byModel[want]; !ok || got != "Bearer sk-openrouter" {
+			t.Errorf("no dial for model %q with the openrouter key: %v", want, byModel)
+		}
 	}
 }
 

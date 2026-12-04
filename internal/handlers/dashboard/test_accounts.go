@@ -311,12 +311,19 @@ func (h *DashboardHandler) HandleTestAccounts(w http.ResponseWriter, r *http.Req
 				if ctx.Err() != nil {
 					return
 				}
+				// The response writer is not safe for concurrent use:
+				// five workers writing NDJSON lines at once raced on
+				// the server's bufio and silently dropped most of the
+				// stream — the sweep ended HTTP 200 with no done line.
+				// Marshal, write and flush happen atomically under the
+				// mutex that also guards results, so only one worker
+				// ever touches the writer at a time.
 				mu.Lock()
 				results = append(results, res)
 				line, _ := json.Marshal(map[string]any{"result": res})
-				mu.Unlock()
 				_, _ = w.Write(append(line, '\n'))
 				flush()
+				mu.Unlock()
 			}
 		}()
 	}
@@ -341,8 +348,12 @@ feed:
 		"results": results,
 		"summary": summary,
 	})
+	// Same lock as the workers: the done line is the last write to the
+	// stream, so it goes through the same serialized path.
+	mu.Lock()
 	_, _ = w.Write(append(line, '\n'))
 	flush()
+	mu.Unlock()
 }
 
 // testOneAccount dials one connection with a minimal Chat Completions

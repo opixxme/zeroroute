@@ -3,6 +3,7 @@
 package dashboard
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -110,25 +111,12 @@ func TestClassifyTestAccountResult(t *testing.T) {
 	}
 }
 
-// testAccountsFixture boots a handler with three active API-key connections
-// on one node, each key steering the fake upstream to a different verdict.
-func testAccountsFixture(t *testing.T) (*DashboardHandler, chi.Router, func()) {
-	repo, cleanup := setupTestDB(t)
-	if _, err := repo.RawDB().Exec(`CREATE TABLE IF NOT EXISTS providerConnections (
-		id TEXT PRIMARY KEY,
-		provider TEXT,
-		authType TEXT,
-		name TEXT,
-		email TEXT,
-		priority INTEGER,
-		isActive INTEGER DEFAULT 1,
-		data TEXT NOT NULL,
-		createdAt TEXT NOT NULL,
-		updatedAt TEXT NOT NULL
-	);`); err != nil {
-		t.Fatalf("create providerConnections: %v", err)
-	}
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+// testAccountsUpstream starts a fake OpenAI-compatible upstream. The key
+// steers the verdict: sk-ok answers 200, sk-empty 403 insufficient_balance,
+// sk-bad 401.
+func testAccountsUpstream(t *testing.T) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/chat/completions" {
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
@@ -162,16 +150,44 @@ func testAccountsFixture(t *testing.T) (*DashboardHandler, chi.Router, func()) {
 			w.WriteHeader(http.StatusUnauthorized)
 		}
 	}))
+}
+
+// testAccountsHandler boots a handler + router against an empty test DB.
+// The caller seeds the connections it needs.
+func testAccountsHandler(t *testing.T) (*DashboardHandler, chi.Router, func()) {
+	t.Helper()
+	repo, cleanup := setupTestDB(t)
+	if _, err := repo.RawDB().Exec(`CREATE TABLE IF NOT EXISTS providerConnections (
+		id TEXT PRIMARY KEY,
+		provider TEXT,
+		authType TEXT,
+		name TEXT,
+		email TEXT,
+		priority INTEGER,
+		isActive INTEGER DEFAULT 1,
+		data TEXT NOT NULL,
+		createdAt TEXT NOT NULL,
+		updatedAt TEXT NOT NULL
+	);`); err != nil {
+		t.Fatalf("create providerConnections: %v", err)
+	}
 	h := NewDashboardHandler(repo)
 	router := chi.NewRouter()
 	RegisterRoutes(router, h)
+	return h, router, cleanup
+}
 
+// testAccountsFixture boots a handler with three active API-key connections
+// on one node, each key steering the fake upstream to a different verdict.
+func testAccountsFixture(t *testing.T) (*DashboardHandler, chi.Router, func()) {
+	upstream := testAccountsUpstream(t)
+	h, router, cleanup := testAccountsHandler(t)
 	seed := func(id, name, key string) {
 		data, _ := json.Marshal(map[string]any{
 			"apiKey":               key,
 			"providerSpecificData": map[string]any{"baseUrl": upstream.URL},
 		})
-		if err := repo.CreateProviderConnectionFull(id, "openai-compatible-test", "apikey", name, nil, string(data)); err != nil {
+		if err := h.Repo.CreateProviderConnectionFull(id, "openai-compatible-test", "apikey", name, nil, string(data)); err != nil {
 			t.Fatalf("create connection %s: %v", id, err)
 		}
 	}
@@ -306,5 +322,99 @@ func TestHandleTestAccountsInputGuards(t *testing.T) {
 	summary := done["summary"].(map[string]any)
 	if summary["ok"] != float64(0) || summary["empty"] != float64(0) {
 		t.Errorf("summary = %v, want all zeros", summary)
+	}
+}
+
+// The stream must deliver every result row plus the done line, even when
+// the five workers write concurrently. Regression test for the live bug:
+// with 70 accounts on dahl (950 on Gonka) the stream ended after 1-5
+// rows with no done line, because concurrent w.Write calls raced on the
+// server's bufio and the write errors were swallowed.
+//
+// This deliberately runs against httptest.NewServer, not a
+// ResponseRecorder: a recorder buffers the whole body behind a mutex and
+// never reproduces the race, while a real server hands the handler a
+// bufio-backed ResponseWriter exactly like production.
+func TestHandleTestAccountsStreamsEveryRow(t *testing.T) {
+	const n = 60
+	upstream := testAccountsUpstream(t)
+	h, router, cleanup := testAccountsHandler(t)
+	defer func() {
+		upstream.Close()
+		cleanup()
+	}()
+
+	keys := []string{"sk-ok", "sk-empty", "sk-bad"}
+	for i := 0; i < n; i++ {
+		data, _ := json.Marshal(map[string]any{
+			"apiKey":               keys[i%len(keys)],
+			"providerSpecificData": map[string]any{"baseUrl": upstream.URL},
+		})
+		id := fmt.Sprintf("conn-%03d", i)
+		if err := h.Repo.CreateProviderConnectionFull(id, "openai-compatible-test", "apikey", fmt.Sprintf("Key %03d", i), nil, string(data)); err != nil {
+			t.Fatalf("create connection %s: %v", id, err)
+		}
+	}
+
+	srv := httptest.NewServer(router)
+	defer srv.Close()
+
+	payload, _ := json.Marshal(map[string]any{"model": "probe-model"})
+	resp, err := http.Post(srv.URL+"/api/providers/openai-compatible-test/test-accounts", "application/json", bytes.NewReader(payload))
+	if err != nil {
+		t.Fatalf("POST test-accounts: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		t.Fatalf("test-accounts: %d %s", resp.StatusCode, body)
+	}
+	if ct := resp.Header.Get("Content-Type"); ct != "application/x-ndjson" {
+		t.Fatalf("content-type = %q, want application/x-ndjson", ct)
+	}
+
+	seen := map[string]bool{}
+	var done map[string]any
+	reader := bufio.NewReader(resp.Body)
+	for {
+		line, err := reader.ReadString('\n')
+		if strings.TrimSpace(line) != "" {
+			var parsed map[string]any
+			if jerr := json.Unmarshal([]byte(line), &parsed); jerr != nil {
+				t.Fatalf("unparsable NDJSON line %q: %v", line, jerr)
+			}
+			if parsed["done"] != nil {
+				done = parsed
+				continue
+			}
+			result, ok := parsed["result"].(map[string]any)
+			if !ok {
+				t.Fatalf("NDJSON line is neither a result nor done: %q", line)
+			}
+			seen[result["id"].(string)] = true
+		}
+		if err != nil {
+			if err == io.EOF {
+				break
+			}
+			t.Fatalf("reading stream: %v", err)
+		}
+	}
+	if len(seen) != n {
+		t.Errorf("streamed %d distinct result rows, want %d", len(seen), n)
+	}
+	if done == nil {
+		t.Fatal("stream ended without a done line")
+	}
+	results, ok := done["results"].([]any)
+	if !ok || len(results) != n {
+		t.Errorf("done line carries %d results, want %d", len(results), n)
+	}
+	summary, ok := done["summary"].(map[string]any)
+	if !ok {
+		t.Fatal("done line carries no summary")
+	}
+	if summary["ok"] != float64(n/3) || summary["empty"] != float64(n/3) || summary["invalid"] != float64(n/3) {
+		t.Errorf("summary = %v, want ok/empty/invalid = %d/%d/%d", summary, n/3, n/3, n/3)
 	}
 }

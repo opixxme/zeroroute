@@ -29,7 +29,6 @@ import (
 	"fmt"
 	"sort"
 	"strings"
-	"sync"
 )
 
 // workbuddySalt is generated once per process, exactly like the upstream
@@ -538,10 +537,7 @@ func workbuddyFitShape(s any, depth int) bool {
 	if !ok {
 		return false
 	}
-	changed := false
-	if workbuddyFitType(obj) {
-		changed = true
-	}
+	changed := workbuddyFitType(obj)
 	if workbuddyFitRequired(obj) {
 		changed = true
 	}
@@ -893,7 +889,3 @@ func workbuddyBuildRequest(raw []byte, baseHeaders map[string]string, session st
 	headers = withWorkbuddyHeaders(headers, sanitized, session)
 	return wire, headers, nil
 }
-
-// workbuddyHeaderCache guards against concurrent map writes when a caller
-// reuses a shared base header map (defensive; the executor builds a fresh map).
-var workbuddyHeaderCache sync.Map

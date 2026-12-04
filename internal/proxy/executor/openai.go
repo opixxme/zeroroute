@@ -137,8 +137,73 @@ func DowngradeJsonSchemaToJSONObject(body []byte) []byte {
 	return body
 }
 
-// ForwardOpenAI sends an OpenAI-format request and writes the response.
+func applyAIHordeRules(body []byte) []byte {
+	var response any
+	if err := json.Unmarshal(body, &response); err != nil || response == nil {
+		return body
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(body, &doc); err != nil || doc == nil {
+		return body
+	}
+	delete(doc, "tools")
+	delete(doc, "tool_choice")
+	delete(doc, "parallel_tool_calls")
+	for _, key := range []string{"max_tokens", "max_completion_tokens"} {
+		if value, ok := doc[key].(float64); ok && value < 16 {
+			doc[key] = 16
+			break
+		}
+	}
+	if messages, ok := doc["messages"].([]any); ok {
+		for _, raw := range messages {
+			message, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			parts, ok := message["content"].([]any)
+			if !ok || len(parts) != 1 {
+				continue
+			}
+			part, ok := parts[0].(map[string]any)
+			if !ok || part["type"] != "text" {
+				continue
+			}
+			if text, ok := part["text"].(string); ok {
+				message["content"] = text
+			}
+		}
+	}
+	out, err := json.Marshal(doc)
+	if err != nil {
+		return body
+	}
+	return out
+}
+
+func applyOVHRules(req *Request) error {
+	if req == nil || req.Config == nil {
+		return fmt.Errorf("ovh: missing request config")
+	}
+	if req.Provider != "ovh" {
+		return nil
+	}
+	return waitOVHModel(req.Ctx, req.ModelName)
+}
+
+func ForwardOVH(w http.ResponseWriter, req *Request) error {
+	return ForwardOpenAI(w, req)
+}
+
 func ForwardOpenAI(w http.ResponseWriter, req *Request) error {
+	if req.Provider == "aihorde" {
+		req.Body = applyAIHordeRules(req.Body)
+	}
+	if req.Provider == "ovh" {
+		if err := applyOVHRules(req); err != nil {
+			return err
+		}
+	}
 	// Provider-scoped param rules from upstream paramSupport strip unsupported
 	// params on the outgoing body (executors/default.js:91). The openai rule
 	// renames max_tokens because current OpenAI models answer 400 "Use

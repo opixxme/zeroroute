@@ -2692,15 +2692,20 @@ var KnownProviders = map[string]ProviderConfig{
 		AuthScheme:   "bearer",
 		AuthOptional: true,
 	},
+
 	// AI Horde crowdsourced inference: OpenAI-compatible chat over
 	// oai.aihorde.net; the documented anonymous key rides when a connection
-	// carries one, and NoAuth lets keyless requests through.
+	// carries one, and an anonymous API key is used unless operator supplies
+	// optional higher-priority credentials.
 	"aihorde": {
-		BaseURL:      "https://oai.aihorde.net/v1/chat/completions",
-		AuthHeader:   "Authorization",
-		AuthScheme:   "bearer",
-		AuthOptional: true,
+		BaseURL:        "https://oai.aihorde.net/v1/chat/completions",
+		AuthHeader:     "Authorization",
+		AuthScheme:     "bearer",
+		DefaultAPIKey:  "0000000000",
+		AuthOptional:   true,
+		StallTimeoutMs: 120000,
 	},
+
 	// arena.ai evaluation lane: the executor owns the wire protocol; the
 	// BaseURL only lets an operator repoint the endpoint.
 	"arena-ai": {

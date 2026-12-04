@@ -163,6 +163,7 @@ func RegisterAll() {
 	Register("openvecta", func() Executor { return ForwardOpenAI })
 	Register("v0-vercel", func() Executor { return ForwardOpenAI })
 	Register("kie", func() Executor { return ForwardOpenAI })
+	Register("ovh", func() Executor { return ForwardOVH })
 	Register("ovhcloud", func() Executor { return ForwardOpenAI })
 	Register("featherless-ai", func() Executor { return ForwardOpenAI })
 	Register("grokified", func() Executor { return ForwardOpenAI })

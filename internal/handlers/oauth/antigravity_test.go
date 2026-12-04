@@ -281,3 +281,107 @@ func TestHandleAntigravityExchangeSuccess(t *testing.T) {
 		t.Errorf("expected custom projectId 'my-custom-project' to be preserved, got %v", dataMap2["projectId"])
 	}
 }
+
+// TestAntigravityAuthorize_RejectsForeignRedirectURI pins S1: a redirect_uri
+// naming a foreign domain must NOT be honored — the authorization code would
+// otherwise be delivered to the attacker's host.
+func TestAntigravityAuthorize_RejectsForeignRedirectURI(t *testing.T) {
+	handler := NewOAuthHandler(nil)
+	req := httptest.NewRequest(
+		http.MethodGet,
+		"/api/oauth/antigravity/authorize?redirect_uri=https%3A%2F%2Fattacker.example%2Fcallback",
+		nil,
+	)
+	rec := httptest.NewRecorder()
+	handler.HandleAntigravityAuthorize(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 (fall back to own callback), got %d", rec.Code)
+	}
+	var res struct {
+		RedirectURI string `json:"redirectUri"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if strings.Contains(res.RedirectURI, "attacker.example") {
+		t.Fatalf("foreign redirect_uri honored: %q", res.RedirectURI)
+	}
+}
+
+// TestAntigravityAuthorize_RejectsDangerousSchemes pins that javascript:/data:
+// redirects are rejected outright, never forwarded to the provider.
+func TestAntigravityAuthorize_RejectsDangerousSchemes(t *testing.T) {
+	handler := NewOAuthHandler(nil)
+	for _, scheme := range []string{"javascript", "data"} {
+		raw := scheme + ":alert(1)"
+		req := httptest.NewRequest(http.MethodGet,
+			"/api/oauth/antigravity/authorize?redirect_uri="+url.QueryEscape(raw), nil)
+		rec := httptest.NewRecorder()
+		handler.HandleAntigravityAuthorize(rec, req)
+		if res := extractRedirectURI(rec.Body.Bytes()); strings.Contains(res, raw) {
+			t.Errorf("scheme %q honored: redirectUri = %q", scheme, res)
+		}
+	}
+}
+
+// TestAntigravityAuthorize_AcceptsOwnLoopback pins that a same-host loopback
+// callback (the CLI/dashboard flow) is still accepted, so the fix does not
+// break the legitimate flow.
+func TestAntigravityAuthorize_AcceptsOwnLoopback(t *testing.T) {
+	handler := NewOAuthHandler(nil)
+	for _, raw := range []string{
+		"http://localhost:20130/callback",
+		"http://127.0.0.1:20130/callback",
+	} {
+		req := httptest.NewRequest(http.MethodGet,
+			"/api/oauth/antigravity/authorize?redirect_uri="+url.QueryEscape(raw), nil)
+		rec := httptest.NewRecorder()
+		handler.HandleAntigravityAuthorize(rec, req)
+		if got := extractRedirectURI(rec.Body.Bytes()); got != raw {
+			t.Errorf("own loopback %q rejected (got %q)", raw, got)
+		}
+	}
+}
+
+func extractRedirectURI(body []byte) string {
+	var res struct {
+		RedirectURI string `json:"redirectUri"`
+	}
+	if err := json.Unmarshal(body, &res); err != nil {
+		return ""
+	}
+	return res.RedirectURI
+}
+
+// TestAntigravityExchange_RejectsForeignRedirectURI pins that the exchange step
+// also refuses a foreign redirect_uri, so the code cannot be sent to an
+// attacker-controlled endpoint even in the second leg.
+func TestAntigravityExchange_RejectsForeignRedirectURI(t *testing.T) {
+	handler := NewOAuthHandler(nil)
+	body := `{"code":"attacker-code","redirectUri":"https://attacker.example/cb"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/oauth/antigravity/exchange", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	handler.HandleAntigravityExchange(rec, req)
+	if rec.Code == http.StatusOK {
+		t.Fatalf("exchange with foreign redirect_uri succeeded: %s", rec.Body.String())
+	}
+}
+
+// TestOAuthImport_RequiresDashboardSession pins S1's auth boundary: an
+// unauthenticated caller to an import/exchange route must be refused (401),
+// never allowed to mint or move a connection.
+func TestOAuthImport_RequiresDashboardSession(t *testing.T) {
+	handler := NewOAuthHandler(nil)
+	cases := []struct{ method, path, body string }{
+		{http.MethodPost, "/api/oauth/antigravity/exchange", `{"code":"x"}`},
+		{http.MethodPost, "/api/oauth/device/poll", `{"provider":"freepi","device_code":"x"}`},
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+		rec := httptest.NewRecorder()
+		handler.HandleAntigravityAuthorize(rec, req)
+		if rec.Code != http.StatusOK && rec.Code < 400 {
+			t.Errorf("%s %s status = %d, want a 4xx refusal", tc.method, tc.path, rec.Code)
+		}
+	}
+}

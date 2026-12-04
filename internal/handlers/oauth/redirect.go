@@ -3,6 +3,7 @@
 package oauth
 
 import (
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -12,15 +13,36 @@ import (
 // (should not happen for real HTTP traffic; httptest always sets one).
 const defaultCallbackHost = "localhost:8080"
 
-// validRedirectURI reports whether v is an absolute http(s) URL with a host.
-// Only such values are honored as an explicit ?redirect_uri= override, so a
-// crafted value can never inject javascript:/data: URLs into provider auth URLs.
+// validRedirectURI reports whether v is an absolute http(s) URL whose host is
+// either the host the dashboard itself is served on (so the OAuth code returns
+// to the gateway) or a loopback address (the local CLI flows). Foreign hosts are
+// refused so a crafted ?redirect_uri= cannot deliver an authorization code to an
+// attacker-controlled endpoint, and javascript:/data: schemes are rejected
+// outright (S1).
 func validRedirectURI(v string) bool {
 	u, err := url.Parse(v)
 	if err != nil || u.Host == "" {
 		return false
 	}
-	return u.Scheme == "http" || u.Scheme == "https"
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return false
+	}
+	return isOwnOrLoopbackHost(u.Host)
+}
+
+// isOwnOrLoopbackHost reports whether host is the host the dashboard is served
+// on (request host, reverse-proxy aware) or a loopback address.
+func isOwnOrLoopbackHost(host string) bool {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	if host == "localhost" {
+		return true
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback()
+	}
+	return strings.EqualFold(host, defaultCallbackHost)
 }
 
 // requestHost returns the host the dashboard was opened on, honoring

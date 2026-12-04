@@ -60,11 +60,7 @@ func getAntigravityOAuthConfig() (clientID, clientSecret, tokenURL string) {
 }
 
 func getAntigravityRedirectURI(r *http.Request) string {
-	redirectURI := strings.TrimSpace(r.URL.Query().Get("redirect_uri"))
-	if validRedirectURI(redirectURI) {
-		return redirectURI
-	}
-	return "http://localhost:8080/callback"
+	return callbackRedirectURI(r)
 }
 
 // HandleAntigravityAuthorize returns the Google OAuth authorization URL for Antigravity.

@@ -53,7 +53,7 @@ export interface FreeTierRow {
 export const TOKENS_PER_REQUEST_ASSUMPTION = 4_000
 
 /** The day the figures were last read off their sources. */
-export const CATALOG_CURATED_AT = '2026-11-06'
+export const CATALOG_CURATED_AT = '2026-11-30'
 
 const DAY = 30 // steady-month convention: 30 days of the published daily cap
 
@@ -112,17 +112,6 @@ export const FREE_TIER_CATALOG: FreeTierRow[] = [
     tos: 'caution',
     notes: '50 req/day below $10 lifetime credits (1,000 req/day once crossed). Publishers of :free variants may train on prompts.',
     // evidence: public-page — openrouter.ai/docs/api-reference/limits
-  },
-  {
-    provider: 'GitHub Models',
-    poolKey: 'github-models',
-    providerId: 'github',
-    models: ['gpt-4.1-mini', 'llama-3.3-70b', 'phi-4'],
-    monthlyTokens: 150 * DAY * TOKENS_PER_REQUEST_ASSUMPTION,
-    freeType: 'recurring-daily',
-    tos: 'caution',
-    notes: 'Catalog free with a GitHub PAT: ~150 req/day on high-tier models at 15 RPM. TOS marks it non-production; inputs feed model testing.',
-    // evidence: public-page — docs.github.com/github-models rate-limit table
   },
   {
     provider: 'Cloudflare Workers AI',
@@ -188,6 +177,116 @@ export const FREE_TIER_CATALOG: FreeTierRow[] = [
     tos: 'avoid',
     notes: 'Cookie-session automation of consumer chat products. No published cap to cite, and automating the consumer UI sits outside provider TOS. ZRouterX ships these executors OFF.',
     // evidence: console-verified — this repo gates web executors behind ENABLE_WEB_EXECUTORS (executor/web_gate.go), off by default
+  },
+  {
+    provider: 'CheapLLM',
+    poolKey: 'cheapllm',
+    providerId: 'cheapllm',
+    models: ['deepseek-v4.1-flash-1017'],
+    monthlyTokens: 600000000,
+    freeType: 'recurring-daily',
+    tos: 'caution',
+    notes: 'At least 5,000 input + 1,000 output tokens per rolling hour after beta; reasoning model can queue instead of 429.',
+    // evidence: public-page — freellmapi/server/src/providers/index.ts:214-225
+  },
+  {
+    provider: 'PowerTokens',
+    poolKey: 'powertokens',
+    providerId: 'powertokens',
+    models: ['glm-4.7-flash'],
+    monthlyTokens: 0,
+    freeType: 'recurring-daily',
+    tos: 'caution',
+    notes: 'Free GLM-4.7-Flash route; keys may be restricted per model (403 token_model_forbidden). No published token cap.',
+    // evidence: public-page — freellmapi/server/src/providers/index.ts:197-210
+  },
+  {
+    provider: 'AMD Radeon',
+    poolKey: 'radeon',
+    providerId: 'radeon',
+    models: ['Qwen3.8-Flash-Next', 'DeepSeek-V4-Flash'],
+    monthlyTokens: 0,
+    freeType: 'recurring-daily',
+    tos: 'caution',
+    notes: 'Experimental AMD developer gateway; long reasoning up to ten minutes, parallel tool calls rejected. No published token cap.',
+    // evidence: public-page — freellmapi/server/src/providers/index.ts:249-257
+  },
+  {
+    provider: 'Pollinations Direct',
+    poolKey: 'pollinations-direct',
+    providerId: 'pollinations-direct',
+    models: ['openai/gpt-oss-120b'],
+    monthlyTokens: 96000,
+    freeType: 'recurring-daily',
+    tos: 'caution',
+    notes: 'One pollen per IP per hour on the official gen.pollinations.ai endpoint; separate from the g4f.space proxy lane.',
+    // evidence: public-page — freellmapi/server/src/providers/index.ts:395-401
+  },
+  {
+    provider: 'Kios API',
+    poolKey: 'kiosapi',
+    providerId: 'kiosapi',
+    models: ['meta/llama-3.1-8b', 'qwen/qwen3-30b'],
+    monthlyTokens: 6000000,
+    freeType: 'recurring-daily',
+    tos: 'caution',
+    notes: '50 shared free requests/day across the catalog.',
+    // evidence: public-page — freellmapi/server/src/providers/kiosapi.ts:30
+  },
+  {
+    provider: 'IteraCompute',
+    poolKey: 'iteracompute',
+    providerId: 'iteracompute',
+    models: ['qwen/qwen3.8-27b'],
+    monthlyTokens: 30000000,
+    freeType: 'recurring-monthly',
+    tos: 'caution',
+    notes: '30M tokens/month, 160,000 TPM, reset 00:00 UTC on the 1st.',
+    // evidence: public-page — freellmapi/server/src/providers/iteracompute.ts:8-10
+  },
+  {
+    provider: 'Silvr',
+    poolKey: 'silvr',
+    providerId: 'silvr',
+    models: [],
+    monthlyTokens: 0,
+    freeType: 'recurring-daily',
+    tos: 'caution',
+    notes: '$3.50/day shared across the catalog; no key validation, first completion establishes validity. No published token cap.',
+    // evidence: public-page — freellmapi/server/src/providers/silvr.ts:11
+  },
+  {
+    provider: 'Plugsky',
+    poolKey: 'plugsky',
+    providerId: 'plugsky',
+    models: [],
+    monthlyTokens: 0,
+    freeType: 'recurring-daily',
+    tos: 'caution',
+    notes: 'Permanent free aliases catalog-managed; /models public. No published token cap.',
+    // evidence: public-page — freellmapi/server/src/providers/plugsky.ts:6-12
+  },
+  {
+    provider: 'Outcrawl',
+    poolKey: 'outcrawl',
+    providerId: 'outcrawl',
+    models: [],
+    monthlyTokens: 4000000,
+    freeType: 'recurring-monthly',
+    tos: 'caution',
+    notes: '1,000 free search/fetch credits per month, no card.',
+    // evidence: public-page — freellmapi/server/src/providers/outcrawl.ts:7-9
+  },
+  {
+    provider: 'Meta Llama API',
+    poolKey: 'meta-llama',
+    providerId: 'meta-llama',
+    models: [],
+    monthlyTokens: 0,
+    freeType: 'recurring-daily',
+    tos: 'caution',
+    notes: 'Official Meta Llama API OpenAI-compatible endpoint. No published free-token cap in the source contract.',
+    // evidence: public-page — omniroute/open-sse/config/providers/registry/meta-llama/index.ts
   },
 ]
 

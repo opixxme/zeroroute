@@ -1,0 +1,85 @@
+{
+  "generated_from": "web/src/lib/freeTierCatalog.ts",
+  "rows": [
+    {
+      "providerId": "gemini",
+      "poolKey": "google-ai-studio"
+    },
+    {
+      "providerId": "groq",
+      "poolKey": "groq"
+    },
+    {
+      "providerId": "cerebras",
+      "poolKey": "cerebras"
+    },
+    {
+      "providerId": "mistral",
+      "poolKey": "mistral"
+    },
+    {
+      "providerId": "openrouter",
+      "poolKey": "openrouter-free"
+    },
+    {
+      "providerId": "cloudflare-ai",
+      "poolKey": "cloudflare-workers-ai"
+    },
+    {
+      "providerId": "nvidia",
+      "poolKey": "nvidia-nim"
+    },
+    {
+      "providerId": "huggingface",
+      "poolKey": "hf-inference-providers"
+    },
+    {
+      "providerId": "together",
+      "poolKey": "together"
+    },
+    {
+      "providerId": "glm",
+      "poolKey": "zai-glm-flash"
+    },
+    {
+      "providerId": "cheapllm",
+      "poolKey": "cheapllm"
+    },
+    {
+      "providerId": "powertokens",
+      "poolKey": "powertokens"
+    },
+    {
+      "providerId": "radeon",
+      "poolKey": "radeon"
+    },
+    {
+      "providerId": "pollinations-direct",
+      "poolKey": "pollinations-direct"
+    },
+    {
+      "providerId": "kiosapi",
+      "poolKey": "kiosapi"
+    },
+    {
+      "providerId": "iteracompute",
+      "poolKey": "iteracompute"
+    },
+    {
+      "providerId": "silvr",
+      "poolKey": "silvr"
+    },
+    {
+      "providerId": "plugsky",
+      "poolKey": "plugsky"
+    },
+    {
+      "providerId": "outcrawl",
+      "poolKey": "outcrawl"
+    },
+    {
+      "providerId": "meta-llama",
+      "poolKey": "meta-llama"
+    }
+  ]
+}

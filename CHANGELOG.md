@@ -14,6 +14,12 @@ Release history up to the fork point is archived in the upstream repo's
   the pending-fragment splice now lands under this Unreleased heading instead
   of above the file title.
 
+## [v1.5.76] - 2026-12-04
+
+### Fixed
+- **Model Arena no longer doubles the chat endpoint URL for providers whose base is already a full endpoint** — `arenaChatEndpoint` appended `/v1/chat/completions` unconditionally, so dahl's registry base (`https://inference.dahl.global/v1/chat/completions`) was dialed as `.../v1/chat/completions/v1/chat/completions` and answered 404 "invalid URL". A base already ending in `/chat/completions` is now used as-is (the same suffix check the executor lane uses when deriving a lane URL); a `/v1` base still gets just the path appended and a trailing slash is trimmed first. The same shape covers every other full-endpoint base in the registry (atria, bai, kenari, and the rest). Table-driven unit test covers bare host, `/v1`, `/v1/chat/completions`, `/chat/completions`, and trailing-slash bases.
+- **Model Arena no longer skips members whose prefix is a provider-node prefix** — `arenaRunOne` resolved the member prefix only through the alias map, which has no "gonka" entry, so `gonka/...` was skipped with "no active connection for gonka" even though 950 Gonka connections sit under the node id. The lookup now falls back to `GetProviderNodeByPrefix`, the same fallback the chat path's `resolvePrefixProvider` uses, and looks the connections up by node id; the skip message still names the member's own alias. The same fallback also rescues river (4 active connections) and xingchiapi (1 active connection), which were skipped for the same reason — not for lack of connections. A prefix with neither a node nor a connection keeps the no-connection skip, and the cookie-auth skip is unchanged.
+
 ## [v1.5.75] - 2026-12-04
 
 ### Fixed

@@ -119,7 +119,11 @@ func (h *DashboardHandler) HandleArenaRun(w http.ResponseWriter, r *http.Request
 // Splitting on the last slash looked the provider up as
 // "openrouter/liquid", which never exists. The alias is resolved through
 // providers.ResolveAlias ("ag" -> "antigravity") before the lookup, so the
-// skip messages name the real provider.
+// skip messages name the real provider. When the alias map knows nothing
+// about the prefix, the lookup falls back to the provider node row whose
+// data.prefix matches it ("gonka" -> the Gonka node id), the same fallback
+// the chat path's resolvePrefixProvider uses — aggregator connections are
+// stored under the node id, not the prefix.
 func (h *DashboardHandler) arenaRunOne(ctx context.Context, member, prompt string, maxTokens int) arenaResult {
 	res := arenaResult{Member: member}
 	parts := strings.SplitN(member, "/", 2)
@@ -132,6 +136,21 @@ func (h *DashboardHandler) arenaRunOne(ctx context.Context, member, prompt strin
 	res.Model = model
 
 	connections, err := h.Repo.GetProviderConnections(alias, true)
+	if (err != nil || len(connections) == 0) && h.Repo != nil {
+		// The alias map does not know every member prefix: aggregator
+		// nodes publish models under their node prefix ("gonka/..."),
+		// while their connections are stored under the node id
+		// ("openai-compatible-chat-6a7aa652-..."). The chat path
+		// (resolvePrefixProvider) resolves such a prefix through the
+		// node row first; mirror that fallback here so a member whose
+		// node exists is not skipped as connection-less. The skip
+		// message still names the member's own alias.
+		if node, _, nerr := h.Repo.GetProviderNodeByPrefix(parts[0]); nerr == nil && node != nil {
+			if conns, cerr := h.Repo.GetProviderConnections(node.ID, true); cerr == nil && len(conns) > 0 {
+				connections, err = conns, nil
+			}
+		}
+	}
 	if err != nil || len(connections) == 0 {
 		res.Skipped = "no active connection for " + alias
 		return res
@@ -254,10 +273,20 @@ func (h *DashboardHandler) arenaBaseURL(alias string, conn *models.ProviderConne
 	return strings.TrimSuffix(strings.TrimSpace(base), "/")
 }
 
-// arenaChatEndpoint derives the Chat Completions endpoint from a base, the
-// same /v1 handling the connection probe's URL derivation uses: a base that
-// already ends in /v1 gets just the path appended.
+// arenaChatEndpoint derives the Chat Completions endpoint from a base. A
+// base that already ends in /chat/completions is a complete endpoint —
+// the registry stores several that way (dahl, atria, bai, ...), and
+// appending the path again dials
+// .../v1/chat/completions/v1/chat/completions, which the upstream rejects
+// with 404 "invalid URL". The same /chat/completions suffix check is what
+// the executor lane uses when deriving a lane URL
+// (internal/proxy/executor/providers.go); a base ending in /v1 still gets
+// just the path appended, and a trailing slash is trimmed first.
 func arenaChatEndpoint(base string) string {
+	base = strings.TrimRight(base, "/")
+	if strings.HasSuffix(base, "/chat/completions") {
+		return base
+	}
 	if strings.HasSuffix(base, "/v1") {
 		return base + "/chat/completions"
 	}

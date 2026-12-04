@@ -14,6 +14,47 @@ Release history up to the fork point is archived in the upstream repo's
   the pending-fragment splice now lands under this Unreleased heading instead
   of above the file title.
 
+## [v1.5.78] - 2026-12-04
+
+Ports the upstream 9routerx additions since the v1.5.64 fork point (211 commits triaged: ported, already-present, or skipped — see below). No default-routing behaviour changes.
+
+### Added
+- **54 free providers from the FreeLLMAPI/9Router/OmniRoute batch** — MartLLM plus the free-provider batch (CheapLLM, Radeon, Moondream, Blockrun, Inferbase, Kenari, KiosAPI, LLMTr, Lucidity, Meldport, Novai, Silvr, Waterfall, IteraCompute, DreamPrompting, SimpleLLM, PowerTokens, Pollinations-direct and more) now appear in the provider registry, the static model catalog and the dashboard alias map, with their free-tier catalog rows and cross-language guards. The alias map dedup keeps the upstream short display prefixes (`clm`, `rmd`, `mood`, …) as the single entry per provider.
+- **Keenable web search and fetch provider** — the media handler (`internal/handlers/media/keenable_search.go`) serves `/v1/search` and `/v1/web/fetch` through Keenable, deriving the keyless `/public` URL from the keyed config URL when no API key is present, sending only the headers it builds itself (no caller-header relay, no redirect following, exact-host allowlist) and adapting the request/response shapes. The registry entry moved to the keyed lanes (`POST /v1/search`, `POST /v1/fetch`, title header `ZRouterX`); the old URL-helper file is deleted as unused.
+- **`/v1/models?q=` substring search (F-11)** — `GET /v1/models?q=<term>` keeps only models whose id contains the term, case-insensitively; an absent or empty `q` returns the whole catalog, so existing clients are unaffected.
+- **FreePI suggested-models lane (X-1, partial)** — the dashboard's suggested-models endpoint now serves `type=freepi`, reading the `/client-version` payload and returning only `free==true` rows. The FreePI device OAuth flow itself is NOT in this release (see below).
+- **FreePI provider artwork** — `web/public/providers/freepi.png` (32×32) ships, fixing the pre-existing `providers without artwork: freepi` dashboard test failure.
+- **WorkBuddy gateway compliance layer (W-1)** — the Tencent WorkBuddy lane now sends the headers the gateway requires (client headers, the X-Agent intent trio, conversation/turn tracking) and normalizes the body (system-first, tool fitting, anti-ban string replacements such as `Codex CLI` → `the assistant`). This is lane-scoped to `ForwardWorkbuddy` only; it makes a previously rejected lane work and does not change default routing. There is no opt-out knob upstream — ask if you want one.
+- **WorkBuddy catalogue served from live config (W-1) and Available Models populated after sync (W-5)** — the WorkBuddy provider list and its available-models rows now come from the live configuration/sync instead of a frozen snapshot.
+- **Tunnel boot resume + watchdog (T-1) and Tailscale on a bare machine (T-4)** — the tunnel lane resumes on boot under its watchdog, and the Tailscale lane now works without a pre-installed daemon (userspace fallback, install error surfaced through `normalizeLastError`).
+- **Free-tier catalog sync (T-1..T-5)** — the free-model catalogs now sync from source (`internal/db/freetier.go`, `freemodels.go`, `freeTierCatalog.ts`); the seed covers the full free catalog (43 providers) and keeps the curated monthly quotas for the 15 providers that had them.
+- **Connection and runtime optimizations (O-1..O-8)** — memory limit wiring, SSRF DNS cache, free-tier stall budget, Vite manual chunks, and the semantic-cache byte budget (oversized entries are now rejected instead of silently dropped; the local byte-budget variant was replaced by upstream's store).
+- **Stall regime + purge of connection-scoped caches (P-1)** — per-provider stall timeouts from the free regime, and deleting a connection now drops its Antigravity quota cache, project-no-cache verdict and related in-memory state so a reused id cannot inherit stale readings.
+- **`.gitattributes`** — `* text=auto eol=lf` so CRLF drift can no longer make whole-file conflicts out of small picks.
+
+### Fixed
+- **Model-test probes no longer read the caches (P-1)** — a probe repeats a byte-identical body, so the second run was served from the semantic or exact-prompt cache in ~0–1ms and reported a cached body as a fresh upstream answer. Probes now skip both cache layers; a probe refused before any upstream call is reported as “not tested” instead of a red dead row.
+- **Probes clear locks on success and surface lock state (L-1)** — a successful probe clears the model lock, and a green verdict now notes when another account for the same model is still cooling down (`locked`/`lockedUntil`).
+- **AI Horde, OpenCode and OVH contracts aligned (P-2)** — OVH is `AuthOptional`, AI Horde gains the documented anonymous key (`0000000000`) and a 120s stall timeout; the OpenCode server resolver keeps its catalog-refresh behaviour with the upstream seed-fallback and synthetic-model tests.
+- **Nous lane resilience and validation (N-1..N-4)** — probe admission refusals now report breaker-vs-semaphore reason plus `retry_after`, and the OAuth refresh error keeps the refresh-token redaction. `NousValidationModel` stays `upstage/solar-mini-4-5`.
+- **Devin CLI lane withdrawn (P-1)** — the unservable Devin lane is removed from the registry, catalog and dashboard; a test pins the withdrawal.
+- **Login hint, Telegram link and uiverse buttons repaired (L-1..L-4)**.
+- **Audit manual-clear endpoint and token UX (AUD-1, AUD-2, UI-1)**.
+- **Sticky-round-robin strategy honored (R-1)** — combo accounts are no longer parked by the strategy.
+- **Headroom compression committed when messages shrink (A-1)**.
+- **Chart usage scan anchored to UTC day buckets** — the usage-chart cutoff no longer straddles a day boundary.
+- **Free-chain tests no longer dial live api.groq.com** — the catalog-seeded `conn-1`/`conn-2` rows are dropped before the chain tests seed their own connections.
+- **OAuth `redirect_uri` restricted to own host or loopback (S-1)** — with the Antigravity loopback fallback kept so a Host-header redirect cannot escape.
+- **Wrapped upstream and canceled errors use `errors.As`/`Is` (Q-1)**; seven unreferenced functions/types deleted (Q-2).
+- **`rows.Err()` checked after every scan loop (S-2)** — truncated reads are now logged instead of silently returning partial rows.
+- **Pace tests run on a fake clock (C-1)** — the two real 30s sleeps are gone; the chat package tests run in ~1s instead of ~210s.
+- **Gemini-web registry fixture taught Auto, Hydrogen and Neon** — v1.5.77 added `auto`, `gemini-4-hydrogen`, `gemini-hydrogen` and `gemini-4-neon` to the catalog, but the frozen test registry predated those families so `TestGeminiWebCatalogueNamesAllResolve` failed; the fixture now carries Auto/Hydrogen/Neon entries so every catalogued name resolves.
+- **Conditional views lazy-load (D-1)** — `App.svelte` and `AnalyticsView.svelte` load their conditional views on demand.
+
+### Not ported / deferred
+- **FreePI device OAuth flow** — `freepi_device.go`, `freepi_handshake.go` and the `device.go` wiring were not ported: the handshake depends on upstream `freepi.go` version-management symbols this tree's executor lacks, and `freepi_affinity`/`freepi_queue` already live merged in `freepi_state.go` (taking the split files would duplicate symbols). Only the suggested-models lane and the artwork shipped.
+- **Upstream site/docs/release-only changes** — marketing site, README/wiki, SVG/a11y, `.changes/` fragments, release manifests, version bumps, CI retriggers and gofmt-only commits were not ported. The ratelimit lifetime-quota cache was already reverted upstream and was not ported either.
+
 ## [v1.5.77] - 2026-12-04
 
 ### Added

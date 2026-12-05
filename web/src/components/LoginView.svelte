@@ -231,7 +231,16 @@
   const DOCS_URL = 'https://github.com/zaiyin/zrouterx/wiki'
 </script>
 
-<div class="relative min-h-screen flex flex-col overflow-hidden bg-[var(--9x-bg)] text-[var(--9x-ink)]">
+<div class="login-theme relative min-h-screen flex flex-col overflow-hidden bg-[var(--9x-bg)] text-[var(--9x-ink)]">
+  <!--
+    Warm light wash: terracotta glow top-right, soft sky bottom-left.
+    Sits above the base color, below the ASCII map and gridlines.
+  -->
+  <div
+    class="absolute inset-0 pointer-events-none"
+    aria-hidden="true"
+    style="background: radial-gradient(720px 420px at 85% -10%, rgba(229, 106, 74, 0.14), transparent 70%), radial-gradient(640px 480px at -10% 110%, rgba(47, 91, 211, 0.10), transparent 70%);"
+  ></div>
   <!--
     ASCII routing-map background mount point (FASE UI-GLEPH, later commit).
     The background component slots into this layer — it sits behind the
@@ -443,20 +452,6 @@
               </div>
             {/if}
 
-            <!-- Telegram community link. Outside the form so it stays visible
-                 in password, TOTP, set-password and error states alike. -->
-            <a
-              href="https://t.me/aiclub_id"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="gl-uiverse mt-4 w-full"
-            >
-              <span class="gl-uiverse-shine" aria-hidden="true"></span>
-              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="#26A5E4" aria-hidden="true">
-                <path d="M21.8 3.2 18.1 20.3c-.3 1.1-1 1.4-2 .9l-5.4-4-2.6 2.5c-.3.3-.6.5-1.2.5l.4-5.7 9.8-8.9c.4-.4-.1-.6-.6-.3L6.6 12.6 1.5 11c-1.1-.3-1.1-1.1.2-1.6l18.6-7.2c.9-.3 1.6.2 1.5 1Z"/>
-              </svg>
-              <span>{t('Telegram — AICLUB')}</span>
-            </a>
             <!-- Mobile: pills move under the panel; neutral line instead of the keyboard hint -->
             <p class="md:hidden font-code text-[10px] text-[var(--9x-ink)]/40 text-center mt-4 tracking-[0.14em]">
               ZRouterX &middot; Native Go Gateway
@@ -483,6 +478,42 @@
   defined once in web/src/index.css and rebind per theme (:root / .dark).
 -->
 <style>
+  /*
+   * Login-only light theme. The dashboard default stays dark; this page
+   * pins the light glyph palette on its own root so it always renders
+   * bright, whatever the dashboard theme is. The accent is the terracotta
+   * brand color instead of the dashboard blue, giving the login its own
+   * warm identity. Custom properties inherit, so the ASCII background
+   * canvas (which resolves tokens from its own element) follows along.
+   */
+  .login-theme {
+    color-scheme: light;
+    --9x-bg: #f6f6f3;
+    --9x-ink: #16181d;
+    --9x-accent: #e56a4a;
+    --9x-accent-ink: #ffffff;
+    --9x-orange: #f97316;
+    --9x-line: rgba(22, 24, 29, 0.1);
+    --9x-glass: rgba(255, 255, 255, 0.82);
+    --9x-glass-strong: rgba(255, 255, 255, 0.94);
+    --9x-btn: #eceef2;
+    --9x-btn-ink: #0e0f11;
+    --9x-btn-hover: #e0e3e9;
+    --9x-ok: #256743;
+    --9x-err: #b3362b;
+    --9x-wait: #84560c;
+    --9x-gridline: rgba(22, 24, 29, 0.045);
+    --9x-cell: 12px;
+    --9x-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --9x-transition: 180ms var(--9x-ease);
+    --9x-inset-rest: inset 0 1px 2px rgba(22, 24, 29, 0.07);
+    --9x-ring: 0 0 0 3px color-mix(in srgb, var(--9x-accent) 24%, transparent);
+    --9x-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset,
+      0 10px 40px rgba(22, 24, 29, 0.08);
+    --9x-shadow-sm: 0 1px 2px rgba(22, 24, 29, 0.06), 0 1px 1px rgba(22, 24, 29, 0.04);
+    --9x-shadow-md: 0 1px 0 rgba(255, 255, 255, 0.6) inset,
+      0 2px 6px -1px rgba(22, 24, 29, 0.08), 0 8px 20px -6px rgba(22, 24, 29, 0.1);
+  }
   /*
    * Button treatment ported from uiverse.io/elijahgummer/bright-chicken-11
    * (MIT license, attribution to elijahgummer). Colours are rebound to
@@ -534,19 +565,21 @@
     .gl-uiverse, .gl-uiverse-shine { transition: none; }
     .gl-uiverse-shine { display: none; }
   }
-  /* Frosted glass panel over the ASCII background */
+  /* Frosted glass panel over the ASCII background: near-white, soft deep
+     shadow, generous radius — the card is the bright center of the page. */
   .gl-panel {
-    background: var(--9x-glass);
+    background: var(--9x-glass-strong);
     -webkit-backdrop-filter: blur(18px);
     backdrop-filter: blur(18px);
     border: 1px solid var(--9x-line);
-    border-radius: 16px;
-    box-shadow: var(--9x-shadow);
+    border-radius: 20px;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset,
+      0 24px 60px -12px rgba(22, 24, 29, 0.18);
     padding: 24px;
   }
   @media (min-width: 768px) {
     .gl-panel {
-      border-radius: 18px;
+      border-radius: 20px;
       padding: 32px;
     }
   }
@@ -583,7 +616,7 @@
     outline-offset: 2px;
   }
 
-  /* Input: dark surface, hairline border, mono — 16px font prevents iOS zoom.
+  /* Input: white surface, hairline border, mono — 16px font prevents iOS zoom.
      Depth (polish pass): a quiet inset recess at rest, and the accent halo +
      accent border on focus instead of the flat outline. */
   .gl-input {
@@ -593,7 +626,7 @@
     font-size: 16px;
     font-family: var(--font-code);
     color: var(--9x-ink);
-    background: var(--9x-btn);
+    background: #ffffff;
     border: 1px solid var(--9x-line);
     border-radius: 12px;
     outline: none;
@@ -613,8 +646,9 @@
     box-shadow: var(--9x-ring), var(--9x-inset-rest);
   }
 
-  /* Primary button: btn surface, hover brightens and lifts 1px with the shadow
-     growing a step; active presses it back down (transform/shadow only). */
+  /* Primary button: solid terracotta brand accent with white ink; hover
+     darkens it a step and lifts 1px with the shadow growing a step; active
+     presses it back down (transform/shadow only). */
   .gl-btn {
     display: flex;
     align-items: center;
@@ -626,9 +660,9 @@
     font-family: var(--font-headline);
     font-weight: 500;
     font-size: 14px;
-    color: var(--9x-btn-ink);
-    background: var(--9x-btn);
-    border: 1px solid var(--9x-line);
+    color: #ffffff;
+    background: var(--9x-accent);
+    border: 1px solid transparent;
     border-radius: 12px;
     cursor: pointer;
     transition: background-color var(--9x-transition), transform var(--9x-transition),
@@ -636,7 +670,7 @@
   }
   @media (hover: hover) {
     .gl-btn:hover:not(:disabled) {
-      background: var(--9x-btn-hover);
+      background: color-mix(in srgb, var(--9x-accent) 88%, black);
       transform: translateY(-1px);
       box-shadow: var(--9x-shadow-md);
     }

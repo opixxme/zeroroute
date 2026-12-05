@@ -14,6 +14,33 @@ Release history up to the fork point is archived in the upstream repo's
   the pending-fragment splice now lands under this Unreleased heading instead
   of above the file title.
 
+## [v1.5.83] - 2026-12-05
+
+All Telegram buttons and links are gone from the dashboard, and the login
+page gets a bright new look that no longer follows the dashboard theme.
+
+### Removed
+- **Telegram Group card** from the TopBar resources menu, and the
+  **Telegram — AICLUB link** from the login page — no Telegram button or
+  link is left anywhere in the dashboard UI. Unused locale keys
+  ("Telegram Group", "Telegram — AICLUB", "Release notes, questions,
+  provider issues") are removed from the id/zh dictionaries.
+- The `telegram` webhook notification channel is deliberately kept: it is a
+  functional notification target, not a button or link. Provenance header
+  comments (`t.me/aiclub_id`) are untouched canaries.
+
+### Changed
+- **Login page redesign** — the page now pins its own light theme on its
+  root (warm off-white background with a terracotta glow, white glass
+  card, terracotta solid sign-in button, white inputs), so it always
+  renders bright regardless of the dashboard's dark/light setting. The
+  dashboard default theme is unchanged (still dark). All login function is
+  preserved: password + show/hide, TOTP, forced password change, SSO
+  buttons, error/lockout/reset-hint messages, and the docs/github pills.
+  The ASCII routing background now resolves its palette from its own
+  element, so it follows the pinned login palette instead of the document
+  theme.
+
 ## [v1.5.82] - 2026-12-05
 
 Database restore is now fail-safe: a wrong-format file is refused before

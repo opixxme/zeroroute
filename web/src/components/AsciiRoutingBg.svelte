@@ -319,8 +319,13 @@
     pointer: ['rgba(236,238,242,0.35)', 'rgba(236,238,242,0.18)', 'rgba(236,238,242,0.08)'],
   }
 
+  // Tokens resolve from this canvas element, not the document root: custom
+  // properties inherit, so a host that pins its own palette on an ancestor
+  // (the login page pins a light theme on its root) is honoured, while
+  // everywhere else the values are the document's own — identical behaviour.
   function token(name: string, fallback: string): string {
-    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+    const el = canvas ?? document.documentElement
+    const v = getComputedStyle(el).getPropertyValue(name).trim()
     return v || fallback
   }
 

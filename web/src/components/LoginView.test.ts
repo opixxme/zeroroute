@@ -1,8 +1,8 @@
 // 9RouterX — port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
 // Login presentation guards. The login view has no testable module of its own:
-// the acceptance is about markup (a Telegram link present in every panel
-// state, docs/github anchors keeping their new class, the mobile caption
-// staying mobile-only), so the guard reads the component source directly.
+// the acceptance is about markup (no Telegram link anywhere, docs/github
+// anchors keeping their new class, the mobile caption staying mobile-only),
+// so the guard reads the component source directly.
 // This is the same "source is the contract" pattern the sitegen tests use.
 import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
@@ -10,9 +10,13 @@ import { readFileSync } from 'node:fs'
 const source = readFileSync(new URL('./LoginView.svelte', import.meta.url), 'utf8')
 
 describe('LoginView presentation contract', () => {
-  it('ships the Telegram link to aiclub_id', () => {
-    expect(source).toContain('href="https://t.me/aiclub_id"')
-    expect(source).toContain('noopener noreferrer')
+  it('ships no Telegram link or button', () => {
+    // Markup only: line 1 is the provenance header comment (t.me/aiclub_id),
+    // a canary that must stay untouched — it is not a UI link.
+    const markup = source.slice(source.indexOf('</script>') + '</script>'.length)
+    expect(markup).not.toContain('t.me')
+    expect(markup).not.toContain('Telegram')
+    expect(source).not.toContain("t('Telegram")
   })
 
   it('keeps docs and github anchors with the uiverse class', () => {
@@ -34,10 +38,15 @@ describe('LoginView presentation contract', () => {
     expect(source).toContain('prefers-reduced-motion: reduce')
   })
 
-  it('has i18n keys in both id and zh dictionaries', () => {
+  it('has no Telegram keys left in the id and zh dictionaries', () => {
     const id = readFileSync(new URL('../locales/id.json', import.meta.url), 'utf8')
     const zh = readFileSync(new URL('../locales/zh.json', import.meta.url), 'utf8')
-    expect(id).toContain('"Telegram — AICLUB"')
-    expect(zh).toContain('"Telegram — AICLUB"')
+    expect(id).not.toContain('"Telegram')
+    expect(zh).not.toContain('"Telegram')
+  })
+
+  it('keeps the login page bright regardless of dashboard theme', () => {
+    expect(source).toContain('login-theme')
+    expect(source).toContain('--9x-accent: #e56a4a')
   })
 })

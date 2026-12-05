@@ -35,8 +35,6 @@
     onOpenSearch?: () => void
   } = $props()
 
-  const TELEGRAM_GROUP_URL = 'https://t.me/aiclub_id'
-
   // Theme state — the mode + accent live in lib/themePrefs (same keys the
   // index.html pre-paint script reads); this toggle only flips the mode.
   let isDark = $state(true)
@@ -417,21 +415,6 @@
               Releases & Updates
             </div>
             <div class="text-xs text-text-muted">Latest releases & changelog</div>
-          </div>
-        </a>
-
-        <a
-          href={TELEGRAM_GROUP_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="flex items-center gap-3 p-3.5 rounded-xl border border-border-subtle bg-surface-2 hover:border-sky-600/50 dark:hover:border-sky-400/50 transition-colors group"
-        >
-          <div class="size-10 rounded-full flex items-center justify-center bg-sky-500/10 text-sky-600 dark:text-sky-400">
-            <span class="material-symbols-outlined text-[22px]">send</span>
-          </div>
-          <div class="min-w-0">
-            <div class="text-sm font-semibold text-text-main group-hover:text-sky-700 dark:group-hover:text-sky-400 transition-colors">{t('Telegram Group')}</div>
-            <div class="text-xs text-text-muted">{t('Release notes, questions, provider issues')}</div>
           </div>
         </a>
       </div>

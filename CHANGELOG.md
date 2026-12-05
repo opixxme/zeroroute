@@ -14,6 +14,39 @@ Release history up to the fork point is archived in the upstream repo's
   the pending-fragment splice now lands under this Unreleased heading instead
   of above the file title.
 
+## [v1.5.82] - 2026-12-05
+
+Database restore is now fail-safe: a wrong-format file is refused before
+anything is wiped, and every real restore first snapshots the live database
+so it can always be undone. This closes the hole that emptied a live gateway
+when a DreamPress pool file (`accounts` + `router` keys, no backup
+collections) was restored through Settings > Database.
+
+### Added
+- **Pre-restore backup** — every real (non-dry-run) database restore first
+  snapshots the live SQLite database to a `pre-restore-YYYYMMDD-HHMMSS.sqlite`
+  file next to it, using the same `VACUUM INTO` pass as the pre-migration
+  backup, so the snapshot holds the WAL's recent writes too. The snapshot
+  path is reported in the import result (`preRestoreBackup`) so the dashboard
+  can show the operator how to undo the restore. A dry run writes no
+  snapshot, and a snapshot that cannot be written refuses the import rather
+  than wiping without a way back.
+- **`Repo.BackupDatabase`, `Repo.DatabaseFilePath`, `db.PreRestoreBackupPath`**
+  — the exported helpers behind the snapshot: the `VACUUM INTO` pass, the
+  live file resolved from the connection itself (`PRAGMA database_list`),
+  and the stamped snapshot name mirroring `pre-vault-`.
+
+### Fixed
+- **Restore format validation** — the import now rejects a payload that is
+  not a ZRouterX database backup before the wipe transaction starts, on the
+  JSON lane, the zip lane, and the CLI JSON importer alike. A genuine export
+  always carries the collection keys (`providerConnections`, `providerNodes`,
+  `proxyPools`, `apiKeys`, `combos`), even when empty, so the check tests
+  for their presence — not their row count — and rejects a present key
+  whose value is not an array. A refused file names the keys it found
+  (e.g. `not a ZRouterX database backup: ... (file has: accounts, router)`),
+  and no table is touched.
+
 ## [v1.5.81] - 2026-12-05
 
 Light mode + accent color choice. Dark stays the default; the dashboard can

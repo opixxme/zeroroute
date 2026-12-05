@@ -267,7 +267,14 @@ func TestG05ImportWarnsOnIncompatibleHeaderLimit(t *testing.T) {
 			},
 		},
 	}
-	payload := map[string]any{"settings": settings}
+	payload := map[string]any{
+		"settings":            settings,
+		"providerConnections": []any{},
+		"providerNodes":       []any{},
+		"proxyPools":          []any{},
+		"apiKeys":             []any{},
+		"combos":              []any{},
+	}
 	body, _ := json.Marshal(payload)
 	req := httptest.NewRequest(http.MethodPost, "/api/settings/database?dryRun=1", bytes.NewReader(body))
 	req.Header.Set(cliTokenHeader, auth.CLIToken())

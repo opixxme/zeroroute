@@ -17,7 +17,9 @@ package db
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -120,4 +122,48 @@ func preMigrationBackupPath(dbPath string) string {
 		return ""
 	}
 	return fmt.Sprintf("%s/pre-vault-%s.sqlite", filepath.Dir(dbPath), time.Now().UTC().Format("20060102-150405"))
+}
+
+// BackupDatabase snapshots the live database to target with the same
+// VACUUM INTO pass the pre-migration backup uses, so a WAL sidecar can
+// never make the snapshot miss recent writes. It is the restore path's
+// pre-wipe safety net: call it before the wipe transaction, never inside
+// one — VACUUM cannot run inside a transaction.
+func (r *Repo) BackupDatabase(ctx context.Context, target string) error {
+	return r.backupDatabase(ctx, target)
+}
+
+// PreRestoreBackupPath names the snapshot file a database restore writes
+// before wiping anything, mirroring preMigrationBackupPath: same
+// directory, same UTC second-resolution stamp, a `pre-restore-` prefix
+// instead of `pre-vault-`. When the stamped name already exists — a
+// second restore inside the same second — the name gains a -2, -3, ...
+// suffix, so a repeated restore never fails on an existing file.
+func PreRestoreBackupPath(dbPath string) string {
+	if dbPath == "" {
+		return ""
+	}
+	dir := filepath.Dir(dbPath)
+	stamp := time.Now().UTC().Format("20060102-150405")
+	target := filepath.Join(dir, "pre-restore-"+stamp+".sqlite")
+	for i := 2; i < 100; i++ {
+		if _, err := os.Stat(target); os.IsNotExist(err) {
+			return target
+		}
+		target = filepath.Join(dir, fmt.Sprintf("pre-restore-%s-%d.sqlite", stamp, i))
+	}
+	return target
+}
+
+// DatabaseFilePath returns the filesystem path of the database this Repo
+// reads and writes, or "" when it is in-memory. It asks the live
+// connection (PRAGMA database_list) rather than trusting a configured
+// path, so a handler built from any Repo — boot, CLI restore, tests —
+// resolves the same file the queries actually hit.
+func (r *Repo) DatabaseFilePath(ctx context.Context) (string, error) {
+	var file sql.NullString
+	if err := r.db.QueryRowContext(ctx, `SELECT file FROM pragma_database_list WHERE name = 'main'`).Scan(&file); err != nil {
+		return "", fmt.Errorf("database file path: %w", err)
+	}
+	return file.String, nil
 }

@@ -231,3 +231,71 @@ func TestMigratePlaintextCredentialsTakesBackup(t *testing.T) {
 		t.Error("backup was taken after sealing; it cannot restore the original credential")
 	}
 }
+
+// PreRestoreBackupPath names the snapshot a restore writes before wiping:
+// same directory as the live database, a pre-restore- prefix, and a
+// second-resolution UTC stamp — with a -2, -3, ... suffix when the stamped
+// name is already taken, so two restores in one second never collide.
+func TestPreRestoreBackupPath(t *testing.T) {
+	if got := PreRestoreBackupPath(""); got != "" {
+		t.Errorf("empty path = %q, want empty", got)
+	}
+	dir := t.TempDir()
+	first := PreRestoreBackupPath(filepath.Join(dir, "data.sqlite"))
+	if filepath.Dir(first) != dir {
+		t.Errorf("backup dir = %q, want %q", filepath.Dir(first), dir)
+	}
+	if base := filepath.Base(first); !strings.HasPrefix(base, "pre-restore-") || !strings.HasSuffix(base, ".sqlite") {
+		t.Errorf("backup name = %q, want pre-restore-<stamp>.sqlite", base)
+	}
+	// Occupy each name as it is handed out: the next call must mint a new
+	// one instead of reusing an existing file. Names are compared as a set,
+	// so a second boundary crossed mid-test cannot fail it.
+	seen := map[string]bool{first: true}
+	if err := os.WriteFile(first, []byte("x"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		next := PreRestoreBackupPath(filepath.Join(dir, "data.sqlite"))
+		if seen[next] {
+			t.Fatalf("backup path reused %q", next)
+		}
+		seen[next] = true
+		if err := os.WriteFile(next, []byte("x"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// DatabaseFilePath resolves the same file the Repo reads and writes, and
+// BackupDatabase snapshots it with VACUUM INTO — the snapshot must hold
+// the rows present before the call, WAL writes included.
+func TestBackupDatabaseSnapshotsLiveRows(t *testing.T) {
+	repo, path := migrationEnv(t)
+	seedPlaintextConn(t, repo, "conn-a", "sk-secret-a")
+
+	file, err := repo.DatabaseFilePath(context.Background())
+	if err != nil {
+		t.Fatalf("database file path: %v", err)
+	}
+	if file != path {
+		t.Fatalf("database file path = %q, want %q", file, path)
+	}
+
+	target := PreRestoreBackupPath(path)
+	if err := repo.BackupDatabase(context.Background(), target); err != nil {
+		t.Fatalf("backup: %v", err)
+	}
+	backup, err := OpenDatabase(target)
+	if err != nil {
+		t.Fatalf("open backup: %v", err)
+	}
+	defer backup.Close()
+	var n int
+	if err := backup.QueryRow(`SELECT COUNT(*) FROM providerConnections`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Errorf("backup connections = %d, want 1", n)
+	}
+}

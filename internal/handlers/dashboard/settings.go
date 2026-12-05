@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
@@ -300,7 +301,8 @@ func (h *DashboardHandler) HandleImportDatabase(w http.ResponseWriter, r *http.R
 		handlerutil.WriteJSON(w, http.StatusOK, report)
 		return
 	}
-	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{"success": true})
+	report["success"] = true
+	handlerutil.WriteJSON(w, http.StatusOK, report)
 }
 
 // HandleProxyTest handles POST /api/settings/proxy-test: HEAD a test URL
@@ -762,14 +764,102 @@ func getSettingsRawTx(ctx context.Context, tx *sql.Tx) (map[string]any, error) {
 	return raw, nil
 }
 
+// importCollectionKeys are the collection keys a genuine ZRouterX database
+// export always carries. exportDatabase initialises every one of them —
+// even when a table is empty — so their presence, not their row count, is
+// what marks a real backup. A file without a single one (a foreign pool
+// file, a settings-only dump) is not a backup and must never reach the
+// wipe below.
+var importCollectionKeys = []string{"providerConnections", "providerNodes", "proxyPools", "apiKeys", "combos"}
+
+// validateImportPayload rejects a payload that is not a ZRouterX database
+// backup, before anything is wiped. It runs on every import path — the
+// dashboard JSON and zip lanes and the CLI JSON importer all funnel
+// through importDatabase — so a wrong-format file is refused with a plain
+// message instead of emptying every table and restoring zero rows.
+func validateImportPayload(payload map[string]any) error {
+	present := 0
+	for _, key := range importCollectionKeys {
+		value, ok := payload[key]
+		if !ok {
+			continue
+		}
+		if _, ok := value.([]any); !ok {
+			return fmt.Errorf("invalid database backup: %q must be an array, got %T", key, value)
+		}
+		present++
+	}
+	if present == 0 {
+		keys := make([]string, 0, len(payload))
+		for k := range payload {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		found := strings.Join(keys, ", ")
+		if found == "" {
+			found = "no top-level keys"
+		}
+		return fmt.Errorf("not a ZRouterX database backup: none of %s found (file has: %s)",
+			strings.Join(importCollectionKeys, ", "), found)
+	}
+	return nil
+}
+
+// writePreRestoreBackup snapshots the live database to a pre-restore-*
+// file next to it, before the wipe transaction starts. It uses the same
+// VACUUM INTO pass as the pre-migration backup, so the snapshot holds the
+// WAL's recent writes too — a plain file copy would miss them. A snapshot
+// that cannot be written is a hard error: the import is refused rather
+// than wiping without a way back. An in-memory database has nothing
+// durable to snapshot and is skipped.
+func (h *DashboardHandler) writePreRestoreBackup(ctx context.Context) (string, error) {
+	dbPath, err := h.Repo.DatabaseFilePath(ctx)
+	if err != nil {
+		return "", fmt.Errorf("restore backup: resolve database path: %w", err)
+	}
+	if dbPath == "" {
+		return "", nil
+	}
+	target := db.PreRestoreBackupPath(dbPath)
+	if err := h.Repo.BackupDatabase(ctx, target); err != nil {
+		return "", fmt.Errorf("restore backup: %w", err)
+	}
+	log.Info("settings", "pre-restore backup written", "path", target)
+	return target, nil
+}
+
 // importDatabase wipes the dashboard tables and restores a backup payload,
 // matching Next's importDb transaction.
 //
-// A dry run walks the identical transaction and rolls it back, so the report
-// describes what a real import would do without writing anything. Rolling back
+// The payload is validated before anything is touched: the transaction
+// below deletes every dashboard table first and only then refills them
+// from the payload, so a payload without the backup keys would commit an
+// empty database. A real (non-dry-run) import first snapshots the live
+// database to a pre-restore-* file, so a restore can always be undone;
+// the snapshot path is reported in the returned report. A dry run walks
+// the identical transaction and rolls it back, so the report describes
+// what a real import would do without writing anything. Rolling back
 // is what makes that true: every statement runs, so a payload that would fail
 // halfway fails here too instead of looking clean.
 func (h *DashboardHandler) importDatabase(ctx context.Context, payload map[string]any, dryRun bool) (map[string]any, error) {
+	// A wrong-format file must be refused before the wipe, not after: the
+	// transaction below deletes every dashboard table first and only then
+	// refills them from the payload, so a payload without the backup keys
+	// would commit an empty database.
+	if err := validateImportPayload(payload); err != nil {
+		return nil, err
+	}
+	// Snapshot first, wipe second. A dry run writes no snapshot: nothing
+	// is wiped either, so there is nothing to roll back to.
+	var backupPath string
+	if !dryRun {
+		var err error
+		backupPath, err = h.writePreRestoreBackup(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	rawDB := h.Repo.RawDB()
 	tx, err := rawDB.BeginTx(ctx, nil)
 	if err != nil {
@@ -983,6 +1073,9 @@ func (h *DashboardHandler) importDatabase(ctx context.Context, payload map[strin
 
 	report := importReport(payload)
 	report["warnings"] = headerLimitWarnings(payload)
+	if backupPath != "" {
+		report["preRestoreBackup"] = backupPath
+	}
 	if dryRun {
 		// Roll back rather than commit: the deferred Rollback above is what
 		// undoes every statement, so the report describes real work that was

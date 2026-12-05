@@ -209,6 +209,11 @@ func (r *Repo) DeleteProviderNode(ctx context.Context, id string) error {
 	if _, err := tx.ExecContext(ctx, "DELETE FROM providerNodes WHERE id = ?", id); err != nil {
 		return fmt.Errorf("delete provider node %s: %w", id, err)
 	}
+	// Health windows of the node's accounts go with them (the subquery must
+	// run before the connections themselves are deleted).
+	if _, err := tx.ExecContext(ctx, "DELETE FROM kv WHERE scope = ? AND key IN (SELECT id FROM providerConnections WHERE provider = ?)", accountHealthScope, id); err != nil {
+		return fmt.Errorf("delete provider node %s: delete account health: %w", id, err)
+	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM providerConnections WHERE provider = ?", id); err != nil {
 		return fmt.Errorf("delete provider node %s: delete connections: %w", id, err)
 	}

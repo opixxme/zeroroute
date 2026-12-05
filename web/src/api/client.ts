@@ -30,6 +30,10 @@ export interface ProviderConnection {
   /** Credential-failure marking from the auto-prune path (F13). */
   disabledReason?: string
   disabledAt?: string
+  /** Cooldown end (RFC3339) from the last rate-limit lock; absent when not cooling down. */
+  rateLimitedUntil?: string | null
+  errorCode?: number | null
+  expiresAt?: string | null
   data: string // JSON string
   createdAt: string
   updatedAt: string
@@ -530,6 +534,8 @@ export interface Settings {
   customPrompt?: string
   /** Request-side loop-guard hint (port of VansRouter loopGuard). */
   loopGuardHintEnabled?: boolean
+  /** Auto-disable an Antigravity account whose Sonnet 4.6 quota reads 0% (port of n9router autoDisableAccountIfSonnetQuotaZero). Off by default. */
+  antigravitySonnetZeroAutoDisable?: boolean
   headroomEnabled?: boolean
   headroomUrl?: string
   headroomTimeoutMs?: number
@@ -1041,6 +1047,23 @@ export interface ConnectionUsageResponse {
   plan?: string
   quotas?: Record<string, ConnectionQuotaInfo> | ConnectionQuotaInfo[]
   error?: string
+}
+
+// Per-account health monitor: one recorded chat outcome per call, last 100.
+export type AccountHealthOutcome = 'success' | 'retry' | 'failure'
+export interface AccountHealthEntry {
+  /** Unix seconds of the call. */
+  t: number
+  /** Outcome of the call. */
+  o: AccountHealthOutcome
+}
+export interface AccountHealth {
+  entries: AccountHealthEntry[]
+  success: number
+  retry: number
+  failure: number
+  /** Unix seconds of the last recorded outcome. */
+  updatedAt: number
 }
 
 // Usage dashboard (Details section): heatmap cells, lifetime cards, node health.
@@ -2155,12 +2178,23 @@ export const api = {
    * Clears a key's spent token budget (#365). The server stamps the usage mark
    * the budget is measured from, so the key starts over while its history stays
    * intact, and the response carries the spend it now has (0).
+   * The optional window selects which budget is cleared (port of n9router's
+   * per-window usage reset): 'tokens' (default), 'requests' (per-interval
+   * request counter), or 'all' (both). No window means no body, the old call.
    */
-  resetApiKeyQuota: (id: string) =>
-    request<{ status: string; id: string; usedTokens: number; tokenQuota: number; quotaResetId: number }>(
-      `/api/keys/${encodeURIComponent(id)}/reset-quota`,
-      { method: 'POST' },
-    ),
+  resetApiKeyQuota: (id: string, window?: 'tokens' | 'requests' | 'all') =>
+    request<{
+      status: string
+      id: string
+      window?: string
+      usedTokens: number
+      usedRequests?: number
+      tokenQuota: number
+      quotaResetId: number
+    }>(`/api/keys/${encodeURIComponent(id)}/reset-quota`, {
+      method: 'POST',
+      body: window ? JSON.stringify({ window }) : undefined,
+    }),
   setApiKeyActive: (id: string, isActive: boolean) =>
     request<{ status: string; id: string; isActive: boolean }>(
       `/api/keys/${encodeURIComponent(id)}/toggle`,
@@ -2956,6 +2990,14 @@ export const api = {
       { signal },
     )
   },
+  // Per-account health monitor (port of n9router account-health.json): the
+  // last 100 chat outcomes per connection, stored in the kv scope
+  // accountHealth. One batched read for the visible page, never per row.
+  getAccountHealth: (connectionIds: string[], signal?: AbortSignal) =>
+    request<{ health: Record<string, AccountHealth> }>(
+      `/api/quota/health?ids=${connectionIds.map(encodeURIComponent).join(',')}`,
+      { signal },
+    ),
   // Codex reset credits. The list is fetched when the user opens the chooser
   // rather than with the quota poll, so the button stays cheap until it is used.
   listCodexResetCredits: (connectionId: string) =>

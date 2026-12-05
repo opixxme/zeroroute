@@ -72,6 +72,10 @@ func (r *Repo) DeleteProviderConnection(id string) error {
 	if err != nil {
 		return fmt.Errorf("delete provider connection %s: %w", id, err)
 	}
+	// A deleted account leaves no health window behind.
+	if err := r.DeleteAccountHealth(id); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -443,8 +447,7 @@ func (r *Repo) SetApiKeyName(keyID, name string) error {
 }
 
 // GetKVScope retrieves all key-value pairs for a given scope.
-func (r *Repo) GetKVScope(scope string) (map[string]string, error) {
-	rows, err := r.db.Query(`SELECT key, value FROM kv WHERE scope = ?`, scope)
+func (r *Repo) GetKVScope(scope string) (map[string]string, error) {	rows, err := r.db.Query(`SELECT key, value FROM kv WHERE scope = ?`, scope)
 	if err != nil {
 		return nil, fmt.Errorf("get kv scope %s: %w", scope, err)
 	}
@@ -462,6 +465,20 @@ func (r *Repo) GetKVScope(scope string) (map[string]string, error) {
 		return nil, fmt.Errorf("iterate kv scope %s: %w", scope, err)
 	}
 	return result, nil
+}
+
+// GetKV retrieves one key-value pair for a given scope: one indexed
+// point-read, for callers that must not pay for the whole scope.
+func (r *Repo) GetKV(scope, key string) (string, bool, error) {
+	var val string
+	err := r.db.QueryRow(`SELECT value FROM kv WHERE scope = ? AND key = ?`, scope, key).Scan(&val)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("get kv [%s] %s: %w", scope, key, err)
+	}
+	return val, true, nil
 }
 
 // SetKV inserts or updates a key-value pair for a given scope.

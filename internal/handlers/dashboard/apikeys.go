@@ -11,12 +11,14 @@ import (
 
 	"github.com/google/uuid"
 
+	"zrouterx/proxy/internal/auth"
 	"zrouterx/proxy/internal/db"
 	"zrouterx/proxy/internal/handlerutil"
 	"zrouterx/proxy/internal/keikey"
 	"zrouterx/proxy/internal/log"
 	"zrouterx/proxy/internal/middleware"
 	"zrouterx/proxy/internal/models"
+	"zrouterx/proxy/internal/securitylog"
 )
 
 // HandleGetApiKeys handles GET /api/keys.
@@ -359,10 +361,35 @@ func (h *DashboardHandler) HandleRotateApiKey(w http.ResponseWriter, r *http.Req
 // reset stamp forward, so analytics keep every row while the limiter starts the
 // key at zero on its next request. The response carries the spend the key now
 // has, which is what the dashboard renders as an empty progress bar.
+//
+// The optional body selects which window resets (port of n9router's
+// per-window usage reset): {"window": "tokens"} is the default and the old
+// behavior; "requests" zeroes the per-interval request counter and restarts
+// its window now; "all" does both. Every reset is written to the security
+// log, which is the reset history the dashboard's Security panel shows.
 func (h *DashboardHandler) HandleResetApiKeyQuota(w http.ResponseWriter, r *http.Request) {
 	id := getURLParam(r, "id")
 	if id == "" {
 		handlerutil.WriteJSONError(w, http.StatusBadRequest, "missing apiKey id")
+		return
+	}
+	window := "tokens"
+	if raw, err := io.ReadAll(r.Body); err == nil && len(raw) > 0 {
+		var body struct {
+			Window string `json:"window"`
+		}
+		if err := json.Unmarshal(raw, &body); err != nil {
+			handlerutil.WriteJSONError(w, http.StatusBadRequest, "invalid request body")
+			return
+		}
+		if body.Window != "" {
+			window = strings.ToLower(strings.TrimSpace(body.Window))
+		}
+	}
+	switch window {
+	case "tokens", "requests", "all":
+	default:
+		handlerutil.WriteJSONError(w, http.StatusBadRequest, "unknown window: use tokens, requests or all")
 		return
 	}
 	existing, err := h.Repo.GetApiKeyByID(id)
@@ -375,11 +402,21 @@ func (h *DashboardHandler) HandleResetApiKeyQuota(w http.ResponseWriter, r *http
 		return
 	}
 
-	mark, err := h.Repo.ResetApiKeyQuota(r.Context(), id)
-	if err != nil {
-		log.Error("apikeys", "quota reset failed", "error", err, "apiKeyId", id)
-		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-		return
+	mark := 0
+	if window == "tokens" || window == "all" {
+		mark, err = h.Repo.ResetApiKeyQuota(r.Context(), id)
+		if err != nil {
+			log.Error("apikeys", "quota reset failed", "error", err, "apiKeyId", id)
+			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	if window == "requests" || window == "all" {
+		if err := h.Repo.ResetApiKeyRequests(r.Context(), id); err != nil {
+			log.Error("apikeys", "requests reset failed", "error", err, "apiKeyId", id)
+			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
 	}
 
 	used, err := h.Repo.GetApiKeyTokenUsageByID(r.Context(), id)
@@ -389,12 +426,36 @@ func (h *DashboardHandler) HandleResetApiKeyQuota(w http.ResponseWriter, r *http
 		log.Warn("apikeys", "quota reset: usage read failed", "error", err, "apiKeyId", id)
 		used = 0
 	}
+	usedRequests := int64(0)
+	if after, err := h.Repo.GetApiKeyByID(id); err == nil && after != nil {
+		usedRequests = after.UsedRequests
+	}
+
+	// Reset history: one security-log entry per reset, naming the window, so
+	// the operator can see who cleared what and when.
+	name := id
+	if existing.Name != nil && *existing.Name != "" {
+		name = *existing.Name
+	}
+	detail := "API key " + name + " usage reset (" + window + ")"
+	securitylog.Record(securitylog.Entry{
+		Type:     "api_key_usage_reset",
+		Severity: "info",
+		IP:       auth.LoginClientIP(r),
+		Actor:    "dashboard",
+		Method:   "POST",
+		Path:     r.URL.Path,
+		Status:   http.StatusOK,
+		Detail:   detail,
+	})
 
 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
-		"status":     "ok",
-		"id":         id,
-		"usedTokens": used,
-		"tokenQuota": intOrZero(existing.TokenQuota),
+		"status":       "ok",
+		"id":           id,
+		"window":       window,
+		"usedTokens":   used,
+		"usedRequests": usedRequests,
+		"tokenQuota":   intOrZero(existing.TokenQuota),
 		// The mark is a usageHistory row id, so it is reported as one: a
 		// timestamp here would invite callers to compare it with the
 		// second-precision stamp in the history and get the boundary wrong.

@@ -140,6 +140,7 @@ func (h *DashboardHandler) HandleUpdateSettings(w http.ResponseWriter, r *http.R
 	applySessionAffinityUpdate(updates)
 	applyAccountsBlacklistTTLUpdate(updates)
 	applyKeysAutopruneTTLUpdate(updates)
+	applyAntigravitySonnetZeroAutoDisableUpdate(updates)
 	applyToolLoopWatchUpdate(updates)
 
 	// Auto-ping schedules are merged against the stored value rather than
@@ -1616,10 +1617,18 @@ func applyBudgetBreachModeUpdate(updates map[string]any) {
 	budget.SetBreachMode(mode)
 }
 
+// applyAntigravitySonnetZeroAutoDisableUpdate applies the Sonnet 4.6
+// auto-disable switch live. A non-bool value leaves the current state
+// alone; the stored row keeps whatever the client sent.
+func applyAntigravitySonnetZeroAutoDisableUpdate(updates map[string]any) {
+	if v, ok := updates["antigravitySonnetZeroAutoDisable"].(bool); ok {
+		chat.SetAntigravitySonnetZeroAutoDisable(v)
+	}
+}
+
 // applyAccountsBlacklistTTLUpdate normalizes accounts.blacklist_ttl (minutes;
 // 0 = the classification cooldown alone) and applies it live.
-func applyAccountsBlacklistTTLUpdate(updates map[string]any) {
-	raw, present := updates["accounts"]
+func applyAccountsBlacklistTTLUpdate(updates map[string]any) {	raw, present := updates["accounts"]
 	if !present {
 		return
 	}

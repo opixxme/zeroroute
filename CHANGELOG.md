@@ -32,7 +32,10 @@ socket after 502, and a free proxy-list import from VansRouter; a Smart
 Router model picker from MIBP; and eight 9capn items (11128
 classification, Codex CLI 0.167.1, SenseNova-intl, thinking levels in
 /v1/models, ClinePass quotas, GPT Image 2.6, refresh-token dedup, and
-skipping maxed-out backoff accounts).
+skipping maxed-out backoff accounts). Three n9router features close the
+release: a Sonnet 4.6 auto-disable (off by default), a per-account health
+monitor with a cooldown countdown in Quota Tracker, and per-window usage
+resets with colour-coded quota badges for API keys.
 
 ### Added
 - **LoopGuard sequence + text-loop detection (port of VansRouter)** — the
@@ -316,6 +319,36 @@ skipping maxed-out backoff accounts).
   upstream's own and is served as-is. 503/504 are deliberately not
   retried: they are the upstream's own verdict, and a silent replay
   would double the attempts the combo seat budget accounts for.
+- **Sonnet 4.6 auto-disable (port of n9router)** — an Antigravity account
+  whose Claude Sonnet 4.6 quota reads 0% can now be deactivated
+  automatically (`isActive=0`, reason `sonnet_4_6_quota_zero`) so rotation
+  stops dialing a dead account. The switch is **off by default** and lives
+  in Quota Tracker; it only fires on a genuine cached 0% reading for an
+  account whose roster serves Sonnet 4.6 — a 0% written by the optimistic
+  strike-breaker never disables. Re-enable is the manual account toggle,
+  as usual.
+- **Per-account health monitor + cooldown countdown (port of n9router)** —
+  the Quota Tracker now shows the last 100 chat outcomes per account as
+  6×6px squares (green = first-try success, amber = retry success, red =
+  failed) with live counts, polled every 10s, plus a mm:ss countdown
+  beside the badge while the account sits in a rate-limit cooldown. The
+  history is stored in the `accountHealth` kv scope, so it survives
+  restarts, and is deleted with the connection. Only account-attributed
+  outcomes are recorded: node-state refusals, retired models, and
+  free-tier egress refusals never paint an account red.
+- **Usage Reports: custom windows + per-window reset + quota badges (port
+  of n9router v0.4.26)** — the key policy editor now offers reset-window
+  presets (15m / 1h / 6h / 12h / 24h / 7d / 30d) beside the free number
+  input (the limiter already enforced any interval); the key menu offers
+  Reset token quota, Reset request window, and Reset all usage
+  (`POST /api/keys/{id}/reset-quota` takes an optional
+  `{"window": "tokens" | "requests" | "all"}`, default `tokens` — the old
+  call is unchanged), and every reset is written to the security log as
+  reset history; quota badges in the keys table are now colour-coded
+  (green <70%, amber 70–99%, red at the cap) for the token, cost, and
+  request budgets. The Usage Reports tab itself (periods incl. Today and
+  custom `<n>d` / `<n>h` windows, breakdowns by API key / model /
+  provider / endpoint) already existed and needed no new work.
 
 ### Removed
 - **Telegram Group card** from the TopBar resources menu, and the

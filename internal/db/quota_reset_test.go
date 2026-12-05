@@ -5,6 +5,7 @@ package db
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"zrouterx/proxy/internal/handlerutil"
 )
@@ -202,5 +203,74 @@ func TestTokenUsageAttributesSpendToTheClientKey(t *testing.T) {
 	// ...while it does land on the client that spent it.
 	if used, err := r.GetApiKeyTokenUsage(otherClient); err != nil || used != 1000 {
 		t.Errorf("other client usage = (%d, %v), want (1000, nil)", used, err)
+	}
+}
+
+// TestResetApiKeyRequests proves a requests-window reset zeroes the counter
+// and restarts the window at now, without touching the token budget or the
+// interval the operator chose.
+func TestResetApiKeyRequests(t *testing.T) {
+	r := openEphemeralSchemaDB(t)
+
+	if err := r.CreateApiKey("kr-req", "sk-test-requests-reset", "requests key", "m"); err != nil {
+		t.Fatalf("CreateApiKey: %v", err)
+	}
+	if err := r.SetApiKeyRequestLimit("kr-req", 10, 60); err != nil {
+		t.Fatalf("SetApiKeyRequestLimit: %v", err)
+	}
+	for i := 0; i < 3; i++ {
+		if err := r.BumpApiKeyRequests("kr-req", time.Now()); err != nil {
+			t.Fatalf("BumpApiKeyRequests %d: %v", i, err)
+		}
+	}
+	key, err := r.GetApiKeyByID("kr-req")
+	if err != nil {
+		t.Fatalf("GetApiKeyByID: %v", err)
+	}
+	if key.UsedRequests != 3 {
+		t.Fatalf("usedRequests before reset = %d, want 3", key.UsedRequests)
+	}
+
+	if err := r.ResetApiKeyRequests(t.Context(), "kr-req"); err != nil {
+		t.Fatalf("ResetApiKeyRequests: %v", err)
+	}
+	key, err = r.GetApiKeyByID("kr-req")
+	if err != nil {
+		t.Fatalf("GetApiKeyByID after reset: %v", err)
+	}
+	if key.UsedRequests != 0 {
+		t.Errorf("usedRequests after reset = %d, want 0", key.UsedRequests)
+	}
+	if key.RequestResetAt == "" {
+		t.Errorf("requestResetAt after reset is empty, want a fresh stamp")
+	}
+	// The stamp must be a fresh RFC3339 time (second precision, so it can
+	// legitimately equal the pre-reset stamp when both land in one second).
+	if stamp, err := time.Parse(time.RFC3339, key.RequestResetAt); err != nil {
+		t.Errorf("requestResetAt %q does not parse: %v", key.RequestResetAt, err)
+	} else if time.Since(stamp) > 10*time.Second || time.Since(stamp) < -10*time.Second {
+		t.Errorf("requestResetAt %q is not recent", key.RequestResetAt)
+	}
+	if key.RequestLimit != 10 || key.RequestResetInterval != 60 {
+		t.Errorf("limit/interval after reset = %d/%d, want 10/60 (unchanged)", key.RequestLimit, key.RequestResetInterval)
+	}
+	// A request after the reset counts as 1 in the new window.
+	if err := r.BumpApiKeyRequests("kr-req", time.Now()); err != nil {
+		t.Fatalf("BumpApiKeyRequests after reset: %v", err)
+	}
+	key, err = r.GetApiKeyByID("kr-req")
+	if err != nil {
+		t.Fatalf("GetApiKeyByID after bump: %v", err)
+	}
+	if key.UsedRequests != 1 {
+		t.Errorf("usedRequests after one post-reset request = %d, want 1", key.UsedRequests)
+	}
+
+	// Unknown key and empty id are errors, not silent 200s.
+	if err := r.ResetApiKeyRequests(t.Context(), "kr-nope"); !errors.Is(err, errNoSuchApiKey) {
+		t.Errorf("ResetApiKeyRequests(unknown) = %v, want errNoSuchApiKey", err)
+	}
+	if err := r.ResetApiKeyRequests(t.Context(), ""); err == nil {
+		t.Errorf("ResetApiKeyRequests(\"\") must fail")
 	}
 }

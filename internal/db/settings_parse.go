@@ -23,6 +23,7 @@ func parseSettings(rawData string) (*SettingsData, bool) {
 	applyRTKSettings(s, raw)
 	applyPromptSettings(s, raw)
 	applyLoopGuardHintSettings(s, raw)
+	applyAntigravitySonnetZeroAutoDisableSettings(s, raw)
 	applyTokenSaverExclusions(s, raw)
 	applyHeadroomSettings(s, raw)
 	applyCacheSettings(s, raw)
@@ -212,6 +213,15 @@ func applyPromptSettings(s *SettingsData, raw map[string]any) {
 func applyLoopGuardHintSettings(s *SettingsData, raw map[string]any) {
 	if v, ok := raw["loopGuardHintEnabled"].(bool); ok {
 		s.LoopGuardHintEnabled = v
+	}
+}
+
+// applyAntigravitySonnetZeroAutoDisableSettings reads the Sonnet 4.6
+// auto-disable switch. Absent or wrongly typed means off: a hand-edited
+// settings blob must never auto-disable an account on its own.
+func applyAntigravitySonnetZeroAutoDisableSettings(s *SettingsData, raw map[string]any) {
+	if v, ok := raw["antigravitySonnetZeroAutoDisable"].(bool); ok {
+		s.AntigravitySonnetZeroAutoDisable = v
 	}
 }
 

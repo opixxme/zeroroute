@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"fmt"
 	"strings"
+	"time"
 
 	"zrouterx/proxy/internal/handlerutil"
 	"zrouterx/proxy/internal/models"
@@ -84,6 +85,30 @@ func (r *Repo) ResetApiKeyQuota(ctx context.Context, keyID string) (int, error) 
 		return 0, fmt.Errorf("reset api key quota %s: commit: %w", keyID, err)
 	}
 	return int(watermark), nil
+}
+
+// ResetApiKeyRequests zeroes a key's per-interval request counter and restarts
+// its window at now (port of n9router's per-window usage reset). The next
+// request counts as 1 in the new window; the interval the operator chose
+// (15m … 30d) is untouched, and the token budget is untouched — the caller
+// resets the token quota separately when it wants both.
+func (r *Repo) ResetApiKeyRequests(ctx context.Context, keyID string) error {
+	if r == nil || r.db == nil {
+		return fmt.Errorf("reset api key requests: nil repo")
+	}
+	if keyID == "" {
+		return fmt.Errorf("reset api key requests: empty apiKey id")
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE apiKeys SET usedRequests = 0, requestResetAt = ? WHERE id = ?`, now, keyID)
+	if err != nil {
+		return fmt.Errorf("reset api key requests %s: %w", keyID, err)
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		return errNoSuchApiKey
+	}
+	return nil
 }
 
 // QuotaResetID returns the usageHistory row id a key's budget is measured from,

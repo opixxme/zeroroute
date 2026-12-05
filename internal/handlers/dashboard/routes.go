@@ -190,6 +190,10 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		r.Delete("/keys/{id}", h.HandleDeleteApiKey)
 		r.Put("/keys/{id}/toggle", h.HandleToggleApiKey)
 		r.Post("/keys/{id}/rotate", h.HandleRotateApiKey)
+		// Per-window usage reset (#365). Registered here as well as in
+		// internal/handlers/router.go (the real server): the tests-only
+		// table alone would 404 the handler in tests.
+		r.Post("/keys/{id}/reset-quota", h.HandleResetApiKeyQuota)
 		r.Get("/keys/{id}/models", h.HandleGetApiKeyModels)
 		r.Put("/keys/{id}/models", h.HandleSetApiKeyModels)
 		// FASE 10.3 model visibility: the per-key hide list. One segment beside
@@ -311,6 +315,8 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		// Usage & Quotas
 		r.Get("/usage/providers", h.HandleGetUsageProviders)
 		r.Get("/usage/{connectionId}", h.HandleGetConnectionUsage)
+		// Per-account health monitor (last 100 chat outcomes per connection).
+		r.Get("/quota/health", h.HandleGetAccountHealth)
 		// Codex reset credits. These sit one segment deeper than the
 		// per-connection usage route, so chi matches them without the static
 		// before-parameter ordering that /usage/providers needs.

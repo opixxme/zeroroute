@@ -271,6 +271,9 @@ func (h *ChatHandler) handleAccountFallback(
 	// of burning a healthy account.
 	excludedPools := map[string]bool{}
 	var lastErr error
+	// hadFailure tracks whether this request already failed on an earlier
+	// candidate: a later success is a retry success in the health monitor.
+	hadFailure := false
 	for _, c := range allConns {
 		if slices.Contains(excludeIDs, c.ID) {
 			continue
@@ -334,6 +337,9 @@ func (h *ChatHandler) handleAccountFallback(
 			IsStream: isStream, TranslateResponse: translateResponse, Endpoint: endpoint,
 		}); err == nil {
 			RecordAttemptFromContext(ctx, connObj.ID, connObjName(connObj), provider, model, 200, nil, time.Since(attemptStart).Milliseconds())
+			// Health monitor: a success after an earlier candidate failed is
+			// a retry success (orange), otherwise a first-try success.
+			h.recordAccountHealthSuccess(connObj.ID, hadFailure)
 			// Free-tier resilience: a success feeds the health score and
 			// lifts any provider-level cooldown early (smart recovery).
 			h.recordFreeResilienceOutcome(provider, model, nil, time.Since(attemptStart).Milliseconds())
@@ -482,6 +488,13 @@ func (h *ChatHandler) handleAccountFallback(
 				}
 				h.getSessionAffinity().EvictConnection(connObj.ID)
 			}
+			// Health monitor: the account itself was locked for this failure,
+			// so it counts. (The continues above — node-state refusal,
+			// retired model, free-tier egress refusal, probe context —
+			// return before this point on purpose: none of them is the
+			// account's fault.)
+			h.recordAccountHealthOutcome(connObj.ID, db.AccountHealthFailure)
+			hadFailure = true
 			log.Warn("fallback", "connection locked", append([]any{
 				"conn", connObj.ID, "provider", provider, "model", model,
 				"lockKey", lockKey, "status", ue.StatusCode, "cooldown_s", cooldownSec,
@@ -489,6 +502,10 @@ func (h *ChatHandler) handleAccountFallback(
 			excludeIDs = append(excludeIDs, connObj.ID)
 			continue
 		}
+		// A non-retryable error returns without trying the next candidate:
+		// the failure belongs to this account (a 401 here is an invalid key,
+		// a transport error is an unreachable account).
+		h.recordAccountHealthOutcome(connObj.ID, db.AccountHealthFailure)
 		return lastErr
 	}
 	if lastErr != nil {

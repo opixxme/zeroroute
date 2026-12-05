@@ -12,6 +12,7 @@
   import { notifications } from '../lib/notifications'
   import {
     api,
+    type AccountHealth,
     type CodexResetCredit,
     type ConnectionUsageResponse,
     type GLMResetCard,
@@ -74,6 +75,13 @@
     runQuotaFetchCycle,
     type QuotaFetchTarget,
   } from './quota/fetch'
+  import {
+    HEALTH_OUTCOME_CLASS,
+    cooldownRemainingMs,
+    formatCooldown,
+    healthCounts,
+    healthEntryTitle,
+  } from './quota/health'
 
   const CONNECTIONS_PAGE_SIZE = 20
 
@@ -111,6 +119,21 @@
   let deletingId = $state<string | null>(null)
   let togglingId = $state<string | null>(null)
   let bulkToggling = $state(false)
+
+  // Per-account health monitor (port of n9router account-health.json): the
+  // last 100 chat outcomes per connection, read in one batched call for the
+  // visible page and polled every 10s while auto-refresh runs.
+  let accountHealth = $state<Record<string, AccountHealth>>({})
+  // Wall clock for the cooldown countdown. Ticks every second while the view
+  // is mounted, independent of auto-refresh: a cooldown elapses in real time
+  // whether or not the quota data is being refetched.
+  let nowMs = $state(Date.now())
+  // Sonnet 4.6 auto-off switch (port of n9router
+  // autoDisableAccountIfSonnetQuotaZero). Off by default; loaded from
+  // settings so a reload cannot show the wrong state.
+  let sonnetZeroAutoDisable = $state(false)
+  let sonnetZeroAutoDisableLoaded = $state(false)
+  let sonnetZeroSaving = $state(false)
 
   // Filters
   let providerFilter = $state('all')
@@ -205,6 +228,8 @@
   // Timers
   let intervalTimer: ReturnType<typeof setInterval> | null = null
   let countdownTimer: ReturnType<typeof setInterval> | null = null
+  let healthTimer: ReturnType<typeof setInterval> | null = null
+  let clockTimer: ReturnType<typeof setInterval> | null = null
   let tickCount = 0
   let initialLoadDone = false
 
@@ -646,6 +671,9 @@
       pagination = getSafePagination(data.pagination, pageSize)
       totals = getSafeTotals(data.totals, connectionList.length, pagination.total)
       page = data.pagination?.page || targetPage
+      // The health strip follows the page: a page change refetches it at
+      // once instead of waiting for the next 10s poll.
+      void loadAccountHealth(connectionList.map((c) => c.id))
       return connectionList
     } catch (error) {
       console.error('Error fetching connections:', error)
@@ -654,6 +682,40 @@
       pagination = { page: 1, pageSize, total: 0, totalPages: 1 }
       totals = { eligibleConnections: 0, providerFilteredConnections: 0 }
       return []
+    }
+  }
+
+  // Reads the health window for the given connections in one batched call.
+  // Best-effort: a failed read leaves the previous strip in place instead of
+  // blanking the card, and a superseded read drops its late answer.
+  let healthController: AbortController | null = null
+  async function loadAccountHealth(ids: string[]): Promise<void> {
+    const targets = [...new Set(ids)].filter(Boolean).slice(0, 200)
+    if (targets.length === 0) return
+    healthController?.abort()
+    const controller = new AbortController()
+    healthController = controller
+    try {
+      const res = await api.getAccountHealth(targets, controller.signal)
+      if (controller.signal.aborted) return
+      accountHealth = { ...accountHealth, ...res.health }
+    } catch {
+      // Health is a monitor, not the page: keep the last strip.
+    }
+  }
+
+  // Sonnet 4.6 auto-off switch: optimistic toggle, reverted on a failed
+  // save so the switch never claims a state the server did not store.
+  async function toggleSonnetZeroAutoDisable(next: boolean): Promise<void> {
+    const prev = sonnetZeroAutoDisable
+    sonnetZeroAutoDisable = next
+    sonnetZeroSaving = true
+    try {
+      await api.updateSettings({ antigravitySonnetZeroAutoDisable: next })
+    } catch {
+      sonnetZeroAutoDisable = prev
+    } finally {
+      sonnetZeroSaving = false
     }
   }
 
@@ -882,6 +944,10 @@
       clearInterval(countdownTimer)
       countdownTimer = null
     }
+    if (healthTimer) {
+      clearInterval(healthTimer)
+      healthTimer = null
+    }
   }
 
   function startTimers(): void {
@@ -892,6 +958,11 @@
     countdownTimer = setInterval(() => {
       countdown = countdown <= 1 ? REFRESH_INTERVAL_MS / 1000 : countdown - 1
     }, 1000)
+    // Health poll (n9router polls every 10s): one batched read for the
+    // visible page, so the strip follows live traffic without a refresh.
+    healthTimer = setInterval(() => {
+      void loadAccountHealth(sortedConnections.map((c) => c.id))
+    }, 10_000)
   }
 
   // Persist auto-refresh preference
@@ -972,6 +1043,9 @@
       .then((s) => {
         const raw = s as unknown as Record<string, unknown>
         quotaVisibility = (raw?.quotaVisibility as QuotaVisibility) || {}
+        // Sonnet 4.6 auto-off switch (default off when the key is absent).
+        sonnetZeroAutoDisable = raw?.antigravitySonnetZeroAutoDisable === true
+        sonnetZeroAutoDisableLoaded = true
         // Nested shape from the server (Node parity): the settings key holds
         // two independent halves — the connections switch and the schedule map.
         const claudeConfig = raw?.claudeAutoPing as AutoPingSettings | undefined
@@ -987,6 +1061,12 @@
         }
       })
       .catch(() => {})
+
+    // Wall clock for the cooldown countdown: ticks while the view is
+    // mounted, independent of auto-refresh.
+    clockTimer = setInterval(() => {
+      nowMs = Date.now()
+    }, 1000)
 
     // Initial data load
     void (async () => {
@@ -1030,6 +1110,10 @@
 
     return () => {
       stopTimers()
+      if (clockTimer) {
+        clearInterval(clockTimer)
+        clockTimer = null
+      }
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       document.removeEventListener('click', handleDocClick)
       window.removeEventListener('resize', repositionProviderPanel)
@@ -1233,6 +1317,26 @@
           onSelect={() => refreshAll(true)}
         />
       </Menu>
+    </div>
+  </div>
+
+  <!-- Sonnet 4.6 auto-off (port of n9router autoDisableAccountIfSonnetQuotaZero).
+       Default off: the switch must be turned on before any account can be
+       auto-disabled. Re-enable is the manual account toggle. -->
+  <div class="flex flex-wrap items-center gap-3 rounded-xl border border-border-subtle bg-surface-2/60 px-3 py-2">
+    <Toggle
+      size="sm"
+      checked={sonnetZeroAutoDisable}
+      disabled={!sonnetZeroAutoDisableLoaded || sonnetZeroSaving}
+      onChange={(next) => void toggleSonnetZeroAutoDisable(next)}
+    />
+    <div class="min-w-0 flex-1">
+      <p class="text-xs font-semibold text-text-main">
+        {t('Auto-disable Antigravity account when Sonnet 4.6 quota hits 0%')}
+      </p>
+      <p class="text-[11px] text-text-muted">
+        {t('Off by default. When on, an Antigravity account whose Sonnet 4.6 quota reads 0% is deactivated so rotation stops dialing it. Re-enable it from the account toggle.')}
+      </p>
     </div>
   </div>
 
@@ -1498,6 +1602,44 @@
                 <p class="text-xs text-text-muted">{quota.message}</p>
               </div>
             {:else}
+              <!-- Per-account health (port of n9router account-health.json):
+                   last 100 chat outcomes as squares + live counts. The strip
+                   only renders once the account has recorded calls, so a
+                   fresh account shows no empty row. -->
+              {@const health = accountHealth[conn.id]}
+              {@const counts = healthCounts(health)}
+              {@const cooldownMs = cooldownRemainingMs(conn.rateLimitedUntil, nowMs)}
+              {#if counts.total > 0 || cooldownMs !== null}
+                <div class="mb-2 flex flex-wrap items-center gap-2 px-1">
+                  {#if counts.total > 0}
+                    <div
+                      class="flex flex-wrap items-center gap-[2px]"
+                      title={t('Last 100 calls: green = success, amber = retry success, red = failed')}
+                      role="img"
+                      aria-label={`Health: ${counts.success} success, ${counts.retry} retry success, ${counts.failure} failed (last ${counts.total} calls)`}
+                    >
+                      {#each health?.entries ?? [] as entry, i (i)}
+                        <span
+                          class="inline-block h-[6px] w-[6px] rounded-[1px] {HEALTH_OUTCOME_CLASS[entry.o] ?? 'bg-gray-400'}"
+                          title={healthEntryTitle(entry)}
+                        ></span>
+                      {/each}
+                    </div>
+                    <span class="text-[11px] text-text-muted tabular-nums">
+                      {counts.success} ok · {counts.retry} retry · {counts.failure} fail
+                    </span>
+                  {/if}
+                  {#if cooldownMs !== null}
+                    <span
+                      class="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400"
+                      title={t('Cooldown until the account is tried again')}
+                    >
+                      <span class="material-symbols-outlined text-[12px]">timer</span>
+                      {formatCooldown(cooldownMs)}
+                    </span>
+                  {/if}
+                </div>
+              {/if}
               <QuotaTable
                 quotas={visibleQuotas}
                 compact

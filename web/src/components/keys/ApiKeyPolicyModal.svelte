@@ -32,6 +32,18 @@
   let dailyCostLimit = $state(apiKey.dailyCostLimit ?? 0)
   let requestLimit = $state(apiKey.requestLimit ?? 0)
   let requestResetInterval = $state(apiKey.requestResetInterval ?? 0)
+  // Custom reset windows (port of n9router CustomWindowsEditor): the presets
+  // cover the intervals the rate limiter already enforces; the number input
+  // stays for anything else.
+  const REQUEST_WINDOW_PRESETS = [
+    { label: '15m', minutes: 15 },
+    { label: '1h', minutes: 60 },
+    { label: '6h', minutes: 360 },
+    { label: '12h', minutes: 720 },
+    { label: '24h', minutes: 1440 },
+    { label: '7d', minutes: 10080 },
+    { label: '30d', minutes: 43200 },
+  ] as const
   // limitKind names the single budget the key is measured by
   // (port(serenhope)): tokens, cost or requests. "" is a real fourth
   // state — "not chosen": the key keeps the legacy behaviour where every
@@ -598,6 +610,21 @@
               disabled={limitKind !== '' && limitKind !== 'requests'}
               class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main x9-field disabled:opacity-50"
             />
+            <div class="mt-2 flex flex-wrap gap-1">
+              {#each REQUEST_WINDOW_PRESETS as preset (preset.minutes)}
+                <button
+                  type="button"
+                  onclick={() => (requestResetInterval = preset.minutes)}
+                  disabled={limitKind !== '' && limitKind !== 'requests'}
+                  class="rounded-md border px-2 py-0.5 text-[11px] transition cursor-pointer disabled:opacity-50 {requestResetInterval ===
+                  preset.minutes
+                    ? 'border-brand-500/50 bg-brand-500/10 text-brand-500'
+                    : 'border-border bg-surface text-text-muted hover:border-brand-500/40'}"
+                >
+                  {preset.label}
+                </button>
+              {/each}
+            </div>
             <p class="text-text-subtle mt-1">{t('0 = lifetime cap that never rolls.')}</p>
           </div>
         </div>

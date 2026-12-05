@@ -132,6 +132,12 @@ type SettingsData struct {
 	// of burning another turn. Off by default; the response-side watchdog
 	// (chat.tool_loop_watch) is untouched.
 	LoopGuardHintEnabled bool `json:"loopGuardHintEnabled"`
+	// AntigravitySonnetZeroAutoDisable arms the n9router-style auto-off: an
+	// Antigravity account whose Claude Sonnet 4.6 quota reads 0% is
+	// deactivated (isActive=0, reason sonnet_4_6_quota_zero) so rotation
+	// stops dialing a dead account. OFF by default — the operator must opt
+	// in; re-enable is the manual account toggle, as usual.
+	AntigravitySonnetZeroAutoDisable bool `json:"antigravitySonnetZeroAutoDisable"`
 	SystemPromptEnabled     bool            `json:"systemPromptEnabled"`
 	SystemPromptPrefix      string          `json:"systemPromptPrefix,omitempty"`
 	SystemPromptSuffix      string          `json:"systemPromptSuffix,omitempty"`

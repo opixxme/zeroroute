@@ -1030,6 +1030,11 @@ func (h *ChatHandler) handleComboFallbackWithVisited(ctx context.Context, cw *co
 						}
 						if providers.RetryableStatusCodes[ue.StatusCode] {
 							h.comboLockRetryable(ctx, &excludeIDs, connID, modelInfo.Provider, modelInfo.Model, ue)
+							// Health monitor: the account was locked for this
+							// failure, so it counts (the breaks above — model
+							// deprecation, model too small, provider limit,
+							// guardrail — return before this point on purpose).
+							h.recordAccountHealthOutcome(connID, db.AccountHealthFailure)
 						}
 						if ue.StatusCode == http.StatusServiceUnavailable || ue.StatusCode == http.StatusBadGateway || ue.StatusCode == http.StatusGatewayTimeout {
 							// In combo loops, fail over immediately to the next connection/model without blocking the client turn
@@ -1042,6 +1047,10 @@ func (h *ChatHandler) handleComboFallbackWithVisited(ctx context.Context, cw *co
 						}
 						continue
 					}
+					// A failure with no upstream error shape (transport error,
+					// local failure) still means the account could not serve
+					// this request: it counts in the health monitor.
+					h.recordAccountHealthOutcome(connID, db.AccountHealthFailure)
 					lastErr = &upstreamError{StatusCode: http.StatusBadGateway, Body: upstreamErrorBody(fmt.Sprintf("upstream error: %v", fwdErr))}
 					if isKnownNoAuth {
 						break
@@ -1049,6 +1058,9 @@ func (h *ChatHandler) handleComboFallbackWithVisited(ctx context.Context, cw *co
 					continue
 				}
 
+				// Health monitor: the serving account gets a success, or a
+				// retry success when an earlier candidate failed in this turn.
+				h.recordAccountHealthSuccess(connID, len(tried) > 0)
 				entrySuccess = true
 				break
 			}
@@ -1441,6 +1453,11 @@ func (h *ChatHandler) handleMessagesComboFallbackWithVisited(ctx context.Context
 						}
 						if providers.RetryableStatusCodes[ue.StatusCode] {
 							h.comboLockRetryable(ctx, &excludeIDs, connID, modelInfo.Provider, modelInfo.Model, ue)
+							// Health monitor: the account was locked for this
+							// failure, so it counts (the breaks above — model
+							// deprecation, model too small, provider limit,
+							// guardrail — return before this point on purpose).
+							h.recordAccountHealthOutcome(connID, db.AccountHealthFailure)
 						}
 						if ue.StatusCode == http.StatusServiceUnavailable || ue.StatusCode == http.StatusBadGateway || ue.StatusCode == http.StatusGatewayTimeout {
 							// In combo loops, fail over immediately to the next connection/model without blocking the client turn
@@ -1453,6 +1470,10 @@ func (h *ChatHandler) handleMessagesComboFallbackWithVisited(ctx context.Context
 						}
 						continue
 					}
+					// A failure with no upstream error shape (transport error,
+					// local failure) still means the account could not serve
+					// this request: it counts in the health monitor.
+					h.recordAccountHealthOutcome(connID, db.AccountHealthFailure)
 					lastErr = &upstreamError{StatusCode: http.StatusBadGateway, Body: upstreamErrorBody(fmt.Sprintf("upstream error: %v", fwdErr))}
 					if isKnownNoAuth {
 						break
@@ -1460,6 +1481,9 @@ func (h *ChatHandler) handleMessagesComboFallbackWithVisited(ctx context.Context
 					continue
 				}
 
+				// Health monitor: the serving account gets a success, or a
+				// retry success when an earlier candidate failed in this turn.
+				h.recordAccountHealthSuccess(connID, len(tried) > 0)
 				entrySuccess = true
 				break
 			}

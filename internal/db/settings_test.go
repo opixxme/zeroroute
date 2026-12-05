@@ -470,8 +470,7 @@ func TestSetComboAndProviderStrategy_PreservesExistingSettings(t *testing.T) {
 	}
 }
 
-func TestSettings_ADHD(t *testing.T) {
-	database, cleanup := setupTestDB(t)
+func TestSettings_ADHD(t *testing.T) {	database, cleanup := setupTestDB(t)
 	defer cleanup()
 
 	repo := NewRepo(database)
@@ -596,5 +595,48 @@ func TestGetSettings_UpdateCheckEnabledDefaultOn(t *testing.T) {
 	}
 	if !s.UpdateCheckEnabled {
 		t.Error("explicit updateCheckEnabled=true must read as ON")
+	}
+}
+
+// TestSettings_AntigravitySonnetZeroAutoDisable pins the n9router Sonnet 4.6
+// auto-off switch to default-off: an absent key must never arm it, and a
+// stored true must survive a round trip.
+func TestSettings_AntigravitySonnetZeroAutoDisable(t *testing.T) {
+	database, cleanup := setupTestDB(t)
+	defer cleanup()
+
+	repo := NewRepo(database)
+
+	if defaults := DefaultSettings(); defaults.AntigravitySonnetZeroAutoDisable {
+		t.Errorf("expected default AntigravitySonnetZeroAutoDisable=false, got true")
+	}
+
+	if err := repo.UpdateSettingsRaw(map[string]any{
+		"antigravitySonnetZeroAutoDisable": true,
+	}); err != nil {
+		t.Fatalf("UpdateSettingsRaw failed: %v", err)
+	}
+
+	settings, err := repo.GetSettings()
+	if err != nil {
+		t.Fatalf("GetSettings failed: %v", err)
+	}
+	if !settings.AntigravitySonnetZeroAutoDisable {
+		t.Errorf("expected AntigravitySonnetZeroAutoDisable=true, got false")
+	}
+
+	// A wrongly typed value must not arm the switch: parse ignores non-bool
+	// values, so the stored string falls back to the default (off).
+	if err := repo.UpdateSettingsRaw(map[string]any{
+		"antigravitySonnetZeroAutoDisable": "yes",
+	}); err != nil {
+		t.Fatalf("UpdateSettingsRaw failed: %v", err)
+	}
+	settings, err = repo.GetSettings()
+	if err != nil {
+		t.Fatalf("GetSettings failed: %v", err)
+	}
+	if settings.AntigravitySonnetZeroAutoDisable {
+		t.Errorf("expected AntigravitySonnetZeroAutoDisable=false after a wrongly typed write, got true")
 	}
 }

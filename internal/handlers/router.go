@@ -230,6 +230,10 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	r.Get("/api/usage/providers", dashH.HandleGetUsageProviders)
 	r.Get("/api/usage/provider-error-rates", dashH.HandleGetProviderErrorRates)
 	r.Get("/api/usage/{connectionId}", dashH.HandleGetConnectionUsage)
+	// Per-account health monitor (last 100 chat outcomes per connection).
+	// Registered here as well as in dashboard.RegisterRoutes (a tests-only
+	// table): a route registered there alone 404s on the real server.
+	r.Get("/api/quota/health", dashH.HandleGetAccountHealth)
 
 	r.Get("/api/usage/{connectionId}/reset-credits", dashH.HandleListCodexResetCredits)
 	r.Post("/api/usage/{connectionId}/reset-credits/consume", dashH.HandleConsumeCodexResetCredit)

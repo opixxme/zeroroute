@@ -149,6 +149,18 @@ func (h *ChatHandler) forwardGeminiNativeRequest(
 					Status: uErr.StatusCode, Model: modelName, AccessToken: apiKey,
 					ProjectID: projectID, ErrorMessage: string(uErr.Body),
 				})
+				// Sonnet 4.6 auto-off (port of n9router
+				// autoDisableAccountIfSonnetQuotaZero): only when the
+				// operator opted in (default off), only for Antigravity,
+				// and only on a genuine cached 0% reading — a strike-block
+				// 0% never disables. Re-enable is the manual toggle.
+				if provider == "antigravity" && h.Repo != nil && antigravitySonnetZeroAutoDisableEnabled() && IsAntigravitySonnetQuotaZero(connectionID) {
+					if err := h.Repo.MarkConnectionDisabledReason(connectionID, "Auto-disabled: Sonnet 4.6 quota 0% (sonnet_4_6_quota_zero)", time.Now()); err != nil {
+						log.Warn("gemini", "sonnet 4.6 auto-disable failed", "connection", shortConnID(connectionID), "error", err)
+					} else {
+						log.Warn("gemini", "sonnet 4.6 quota 0%: account auto-disabled", "connection", shortConnID(connectionID))
+					}
+				}
 			}
 		}
 		return fmt.Errorf("ForwardGemini (%s/%s): %w", provider, modelName, err)

@@ -354,8 +354,19 @@
   // Status, policy and creation date share one multi-line cell rather than
   // three columns: an operator reads them as facts about the same key, and the
   // separate columns made the table wider than the row content justified.
-  function policyBadges(k: APIKey): { label: string; tone: 'info' | 'danger' }[] {
-    const badges: { label: string; tone: 'info' | 'danger' }[] = []
+  type PolicyBadgeTone = 'info' | 'success' | 'warn' | 'danger'
+
+  // Quota badge colour (port of n9router's colour-coded quota badges): green
+  // while the budget is comfortable, amber once it is 70% spent, red at or
+  // past the cap. A cap of 0 is unlimited and never gets a budget badge.
+  function quotaTone(used: number, cap: number): PolicyBadgeTone {
+    if (used >= cap) return 'danger'
+    if (cap > 0 && used / cap >= 0.7) return 'warn'
+    return 'success'
+  }
+
+  function policyBadges(k: APIKey): { label: string; tone: PolicyBadgeTone }[] {
+    const badges: { label: string; tone: PolicyBadgeTone }[] = []
     if ((k.rateLimitRpm ?? 0) > 0) badges.push({ label: `${k.rateLimitRpm}/min`, tone: 'info' })
     if ((k.rateLimitTpm ?? 0) > 0) {
       badges.push({ label: `${(k.rateLimitTpm ?? 0).toLocaleString()} tok/min`, tone: 'info' })
@@ -377,7 +388,7 @@
       const used = k.usedTokens ?? 0
       badges.push({
         label: `${compactTokens(used)} / ${compactTokens(quota)} tok`,
-        tone: used >= quota ? 'danger' : 'info',
+        tone: quotaTone(used, quota),
       })
     }
     if ((k.expiresAt ?? '') !== '') {
@@ -392,7 +403,7 @@
       const spent = k.costDay === new Date().toISOString().slice(0, 10) ? k.costSpent ?? 0 : 0
       badges.push({
         label: `$${(Math.round(spent * 100) / 100).toFixed(2)} / $${cap} day`,
-        tone: spent >= cap ? 'danger' : 'info',
+        tone: quotaTone(spent, cap),
       })
     }
     if ((kind === '' || kind === 'requests') && (k.requestLimit ?? 0) > 0) {
@@ -401,7 +412,7 @@
       const used = k.usedRequests ?? 0
       badges.push({
         label: `${used} / ${cap} req${iv > 0 ? `/${iv}m` : ''}`,
-        tone: used >= cap ? 'danger' : 'info',
+        tone: quotaTone(used, cap),
       })
     }
     const ipList = (k.ipWhitelist ?? '').trim()
@@ -413,13 +424,19 @@
 
   // Clearing a spent budget is the recoverable direction — the usage history
   // stays, the key just stops being charged for it — so it runs without a
-  // confirmation, unlike a rotate or a delete.
-  function handleResetQuota(k: APIKey) {
+  // confirmation, unlike a rotate or a delete. The window selects which
+  // budget is cleared (port of n9router's per-window usage reset): token
+  // quota, request window, or both.
+  function handleResetQuota(k: APIKey, window: 'tokens' | 'requests' | 'all' = 'tokens') {
     return runExclusive(k.id, async () => {
-      const res = await api.resetApiKeyQuota(k.id)
-      notifications.success(
-        `Token budget reset for "${keyLabel(k)}": ${compactTokens(res.usedTokens)} of ${compactTokens(res.tokenQuota)} spent.`,
-      )
+      const res = await api.resetApiKeyQuota(k.id, window)
+      const message =
+        window === 'requests'
+          ? `Request window reset for "${keyLabel(k)}": ${res.usedRequests ?? 0} requests used in the new window.`
+          : window === 'all'
+            ? `Usage reset for "${keyLabel(k)}": token budget and request window cleared.`
+            : `Token budget reset for "${keyLabel(k)}": ${compactTokens(res.usedTokens)} of ${compactTokens(res.tokenQuota)} spent.`
+      notifications.success(message)
       onRefresh?.()
     })
   }
@@ -770,18 +787,39 @@
           onSelect={() => handleRotate(k)}
         />
 
-        {#if (k.tokenQuota ?? 0) > 0}
+        {#if (k.tokenQuota ?? 0) > 0 || (k.requestLimit ?? 0) > 0}
           <!-- Metered keys get a reset (#365), and it is offered whether or not
                the budget is spent: an operator raising a ceiling for next month
                wants the same control as one clearing an exhausted key. The note
-               says what will be cleared. -->
-          <MenuItem
-            label={t('Reset token quota')}
-            icon="restart_alt"
-            note={compactTokens(k.usedTokens ?? 0)}
-            disabled={busyId !== null}
-            onSelect={() => handleResetQuota(k)}
-          />
+               says what will be cleared. The window is per budget (port of
+               n9router's per-window usage reset): token quota, request window,
+               or both at once. -->
+          {#if (k.tokenQuota ?? 0) > 0}
+            <MenuItem
+              label={t('Reset token quota')}
+              icon="restart_alt"
+              note={compactTokens(k.usedTokens ?? 0)}
+              disabled={busyId !== null}
+              onSelect={() => handleResetQuota(k, 'tokens')}
+            />
+          {/if}
+          {#if (k.requestLimit ?? 0) > 0}
+            <MenuItem
+              label={t('Reset request window')}
+              icon="restart_alt"
+              note={String(k.usedRequests ?? 0)}
+              disabled={busyId !== null}
+              onSelect={() => handleResetQuota(k, 'requests')}
+            />
+          {/if}
+          {#if (k.tokenQuota ?? 0) > 0 && (k.requestLimit ?? 0) > 0}
+            <MenuItem
+              label={t('Reset all usage')}
+              icon="restart_alt"
+              disabled={busyId !== null}
+              onSelect={() => handleResetQuota(k, 'all')}
+            />
+          {/if}
         {/if}
 
         <div class="my-1 border-t border-border-subtle" role="separator"></div>
@@ -907,7 +945,11 @@
             <span
               class="px-1.5 py-0.5 rounded text-[10px] border {badge.tone === 'danger'
                 ? 'bg-danger/10 text-danger border-danger/20'
-                : 'bg-info/10 text-info border-info/20'}"
+                : badge.tone === 'warn'
+                  ? 'bg-warning/10 text-warning border-warning/20'
+                  : badge.tone === 'success'
+                    ? 'bg-success/10 text-success border-success/20'
+                    : 'bg-info/10 text-info border-info/20'}"
             >
               {badge.label}
             </span>

@@ -1555,5 +1555,11 @@
   "Orange": "Oranye",
   "Pink": "Merah muda",
   "Dark is the default. Light is a bright paper theme — same layout, same content.": "Gelap adalah default. Terang adalah tema kertas yang cerah — tata letak dan isi sama.",
-  "Primary buttons, links and highlights, in both themes. Default follows the theme.": "Tombol utama, tautan, dan highlight, di kedua tema. Default mengikuti tema."
+  "Primary buttons, links and highlights, in both themes. Default follows the theme.": "Tombol utama, tautan, dan highlight, di kedua tema. Default mengikuti tema.",
+  "Auto-disable Antigravity account when Sonnet 4.6 quota hits 0%": "Nonaktifkan otomatis akun Antigravity saat kuota Sonnet 4.6 habis (0%)",
+  "Off by default. When on, an Antigravity account whose Sonnet 4.6 quota reads 0% is deactivated so rotation stops dialing it. Re-enable it from the account toggle.": "Mati secara default. Saat aktif, akun Antigravity yang kuota Sonnet 4.6-nya 0% akan dinonaktifkan supaya rotasi berhenti mencoba akun itu. Aktifkan lagi lewat toggle akun.",
+  "Last 100 calls: green = success, amber = retry success, red = failed": "100 panggilan terakhir: hijau = sukses, kuning = sukses setelah retry, merah = gagal",
+  "Cooldown until the account is tried again": "Cooldown sampai akun dicoba lagi",
+  "Reset request window": "Reset jendela request",
+  "Reset all usage": "Reset semua usage"
 }

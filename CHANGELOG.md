@@ -14,7 +14,7 @@ Release history up to the fork point is archived in the upstream repo's
   the pending-fragment splice now lands under this Unreleased heading instead
   of above the file title.
 
-## [v1.5.83] - 2026-12-05
+## [v1.5.83] - 2026-12-06
 
 All Telegram buttons and links are gone from the dashboard, and the login
 page gets a bright new look that no longer follows the dashboard theme.

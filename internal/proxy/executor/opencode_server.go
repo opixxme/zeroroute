@@ -27,7 +27,8 @@ func ForwardOpenCodeServer(w http.ResponseWriter, req *Request) error {
 	if err != nil {
 		return err
 	}
-	if err := opencodeServerCheckHealth(ctx, client, base); err != nil {
+	auth := opencodeServerAuthFrom(req)
+	if err := opencodeServerCheckHealth(ctx, client, base, auth); err != nil {
 		return err
 	}
 	input, ctx, err := opencodeServerInputFrom(ctx, req)
@@ -38,7 +39,7 @@ func ForwardOpenCodeServer(w http.ResponseWriter, req *Request) error {
 	if model == "" {
 		model = input.model
 	}
-	resolved, err := opencodeServerResolveModel(ctx, client, base, model)
+	resolved, err := opencodeServerResolveModel(ctx, client, base, model, auth)
 	if err != nil {
 		return err
 	}
@@ -48,15 +49,15 @@ func ForwardOpenCodeServer(w http.ResponseWriter, req *Request) error {
 		Tools:  map[string]any{},
 		Parts:  input.parts,
 	}
-	sessionID, err := opencodeServerCreateSession(ctx, client, base, input.title)
+	sessionID, err := opencodeServerCreateSession(ctx, client, base, input.title, auth)
 	if err != nil {
 		return err
 	}
-	defer opencodeServerCleanup(client, base, sessionID)
+	defer opencodeServerCleanup(client, base, sessionID, auth)
 	if req.IsStream {
-		return opencodeServerStream(ctx, w, req, client, base, sessionID, model, body)
+		return opencodeServerStream(ctx, w, req, client, base, sessionID, model, body, auth)
 	}
-	result, err := opencodeServerBlockingMessage(ctx, client, base, sessionID, body)
+	result, err := opencodeServerBlockingMessage(ctx, client, base, sessionID, body, auth)
 	if err != nil {
 		return err
 	}
@@ -72,7 +73,7 @@ type opencodeServerStreamState struct {
 	model         string
 }
 
-func opencodeServerStream(ctx context.Context, w http.ResponseWriter, req *Request, client *http.Client, base, sessionID, model string, body opencodeServerMessageBody) error {
+func opencodeServerStream(ctx context.Context, w http.ResponseWriter, req *Request, client *http.Client, base, sessionID, model string, body opencodeServerMessageBody, auth opencodeServerAuth) error {
 	sub, err := opencodeServerSubscribe(ctx, client, base)
 	if err != nil {
 		return err
@@ -92,7 +93,7 @@ func opencodeServerStream(ctx context.Context, w http.ResponseWriter, req *Reque
 	if err := state.role(); err != nil {
 		return err
 	}
-	if err := opencodeServerPromptAsync(ctx, client, base, sessionID, body); err != nil {
+	if err := opencodeServerPromptAsync(ctx, client, base, sessionID, body, auth); err != nil {
 		return state.failure(err)
 	}
 	return opencodeServerPump(ctx, state, sub, sessionID)

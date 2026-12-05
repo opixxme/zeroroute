@@ -3409,6 +3409,75 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  // OpenCode CLI daemon (serenhope port): one managed `opencode serve`
+  // on 127.0.0.1:8772 for the opencode-server lane. Off by default; the
+  // daemon holds ~310 MB RSS while it runs.
+  getOpencodeDaemon: () =>
+    request<{
+      enabled: boolean
+      running: boolean
+      managed: boolean
+      pid: number
+      port: number
+      url: string
+      binary: string
+      version: string
+      startedAt?: string
+      uptimeSeconds: number
+      lastError?: string
+    }>('/api/opencode-daemon'),
+  controlOpencodeDaemon: (payload: { action: 'start' | 'stop' | 'restart' | 'configure'; enabled?: boolean; port?: number }) =>
+    request<{
+      success: boolean
+      message?: string
+      enabled: boolean
+      running: boolean
+      managed: boolean
+      pid: number
+      port: number
+      url: string
+      binary: string
+      version: string
+      startedAt?: string
+      uptimeSeconds: number
+      lastError?: string
+    }>('/api/opencode-daemon', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  // OpenCode console account (serenhope port): device-flow sign-in whose
+  // token the opencode-server lane sends as bearer + x-opencode-org-id.
+  getOpencodeAccount: () =>
+    request<{
+      connected: boolean
+      orgId?: string
+      email?: string
+      expiresAt?: string
+      connectedAt?: string
+      expired: boolean
+    }>('/api/opencode-account'),
+  opencodeAccountStart: () =>
+    request<{
+      device_code: string
+      user_code: string
+      verification_uri: string
+      verification_uri_complete: string
+      expires_in: number
+      interval: number
+    }>('/api/opencode-account', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'start' }),
+    }),
+  opencodeAccountPoll: (deviceCode: string) =>
+    request<{ status: string; connectionId?: string; email?: string; orgId?: string; error?: string; interval?: number }>(
+      '/api/opencode-account',
+      { method: 'POST', body: JSON.stringify({ action: 'poll', device_code: deviceCode }) }
+    ),
+  opencodeAccountLogout: () =>
+    request<{ status: string }>('/api/opencode-account', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'logout' }),
+    }),
   deployVercelRelay: (payload: { vercelToken: string; projectName?: string }) =>
     request<{ success?: boolean; proxyUrl?: string; deployUrl?: string; error?: string }>('/api/proxy-pools/vercel-deploy', {
       method: 'POST',

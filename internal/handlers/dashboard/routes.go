@@ -180,6 +180,10 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		// configure (mirrored in the real router).
 		r.Get("/proxy-pools/harvester", h.HandleGetProxyHarvester)
 		r.Post("/proxy-pools/harvester", h.HandlePostProxyHarvester)
+		// OpenCode CLI daemon (serenhope port): status, start/stop/
+		// restart/configure (mirrored in the real router).
+		r.Get("/opencode-daemon", h.HandleGetOpencodeDaemon)
+		r.Post("/opencode-daemon", h.HandlePostOpencodeDaemon)
 		// N14: bulk ingest + probe (mirrored in the real router — a route
 		// added to one table alone 404s on the other).
 		r.Post("/proxy-pools/{id}/harvest", h.HandleHarvestProxyPool)

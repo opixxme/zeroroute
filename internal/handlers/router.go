@@ -367,6 +367,9 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	// Proxy harvester daemon (serenhope port): status + start/stop/configure.
 	r.Get("/api/proxy-pools/harvester", dashH.HandleGetProxyHarvester)
 	r.Post("/api/proxy-pools/harvester", dashH.HandlePostProxyHarvester)
+	// OpenCode CLI daemon (serenhope port): status + start/stop/restart/configure.
+	r.Get("/api/opencode-daemon", dashH.HandleGetOpencodeDaemon)
+	r.Post("/api/opencode-daemon", dashH.HandlePostOpencodeDaemon)
 	// N14: bulk ingest + probe, keeping the alive entries.
 	r.Post("/api/proxy-pools/{id}/harvest", dashH.HandleHarvestProxyPool)
 	// Free proxy list import: pull a public list into the pool.
@@ -638,6 +641,9 @@ func mountOAuthRoutes(r interface {
 	r.Post("/api/oauth/zed/exchange", oauthH.HandleZedExchange)
 	r.Post("/api/oauth/device/start", oauthH.HandleDeviceStart)
 	r.Post("/api/oauth/device/poll", oauthH.HandleDevicePoll)
+	// OpenCode console account (serenhope port): device flow + status/logout.
+	r.Get("/api/opencode-account", oauthH.HandleOpencodeAccount)
+	r.Post("/api/opencode-account", oauthH.HandleOpencodeAccount)
 	r.Get("/api/oauth/{provider}/lease-status", oauthH.HandleMinimaxLeaseStatus)
 	r.Post("/api/oauth/{provider}/lease-connect", oauthH.HandleMinimaxLeaseConnect)
 	r.Post("/api/oauth/cursor/import", oauthH.HandleCursorImport)

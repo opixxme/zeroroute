@@ -54,6 +54,10 @@ type opencodeServerSubscription struct {
 }
 
 func opencodeServerSubscribe(ctx context.Context, client *http.Client, base string) (*opencodeServerSubscription, error) {
+	// The event bus is shared across requests for one base URL, so it
+	// stays unauthenticated by design: the account token only rides the
+	// per-session calls (create/message/prompt_async), never the shared
+	// server-wide event feed.
 	opencodeServerBusMu.Lock()
 	bus := opencodeServerBuses[base]
 	if bus == nil {

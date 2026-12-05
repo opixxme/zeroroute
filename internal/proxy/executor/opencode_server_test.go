@@ -80,11 +80,11 @@ func TestOpenCodeServerCatalogAndUnknownModel(t *testing.T) {
 	t.Run("catalog is cached for 60s", func(t *testing.T) {
 		f := newOpenCodeServerFixture(t)
 		client := f.server.Client()
-		if _, err := opencodeServerCatalog(context.Background(), client, f.server.URL); err != nil {
+		if _, err := opencodeServerCatalog(context.Background(), client, f.server.URL, opencodeServerAuth{}); err != nil {
 			t.Fatalf("catalog: %v", err)
 		}
 		f.catalog = []byte(`{"providers":[]}`)
-		if _, err := opencodeServerCatalog(context.Background(), client, f.server.URL); err != nil {
+		if _, err := opencodeServerCatalog(context.Background(), client, f.server.URL, opencodeServerAuth{}); err != nil {
 			t.Fatalf("cached catalog: %v", err)
 		}
 		if got := len(f.calls("/config/providers")); got != 1 {
@@ -93,7 +93,7 @@ func TestOpenCodeServerCatalogAndUnknownModel(t *testing.T) {
 	})
 	t.Run("unknown model is delegated after catalog refresh", func(t *testing.T) {
 		f := newOpenCodeServerFixture(t)
-		got, err := opencodeServerResolveModel(t.Context(), f.server.Client(), f.server.URL, "new-provider/model-new")
+		got, err := opencodeServerResolveModel(t.Context(), f.server.Client(), f.server.URL, "new-provider/model-new", opencodeServerAuth{})
 		if err != nil || got.ID != "model-new" || got.ProviderID != "new-provider" {
 			t.Fatalf("model = %+v, error = %v", got, err)
 		}
@@ -106,11 +106,11 @@ func TestOpenCodeServerCatalogAndUnknownModel(t *testing.T) {
 
 		f := newOpenCodeServerFixture(t)
 		f.catalog = []byte(`{"providers":[]}`)
-		if _, err := opencodeServerCatalog(context.Background(), f.server.Client(), f.server.URL); err != nil {
+		if _, err := opencodeServerCatalog(context.Background(), f.server.Client(), f.server.URL, opencodeServerAuth{}); err != nil {
 			t.Fatal(err)
 		}
 		f.catalog = []byte(`{"providers":[{"id":"fresh","models":{"model-new":{"id":"model-new"}}}]}`)
-		resolved, err := opencodeServerResolveModel(context.Background(), f.server.Client(), f.server.URL, "model-new")
+		resolved, err := opencodeServerResolveModel(context.Background(), f.server.Client(), f.server.URL, "model-new", opencodeServerAuth{})
 		if err != nil {
 			t.Fatalf("resolve refreshed model: %v", err)
 		}
@@ -121,7 +121,7 @@ func TestOpenCodeServerCatalogAndUnknownModel(t *testing.T) {
 
 	t.Run("synthetic model is used when id is unknown", func(t *testing.T) {
 		f := newOpenCodeServerFixture(t)
-		resolved, err := opencodeServerResolveModel(context.Background(), f.server.Client(), f.server.URL, "new-provider/model-new")
+		resolved, err := opencodeServerResolveModel(context.Background(), f.server.Client(), f.server.URL, "new-provider/model-new", opencodeServerAuth{})
 		if err != nil {
 			t.Fatalf("resolve synthetic model: %v", err)
 		}

@@ -221,6 +221,7 @@
         clearInterval(freebuffPollTimer)
         freebuffPollTimer = null
       }
+      stopOpencodePoll()
     }
   })
 
@@ -1079,8 +1080,118 @@
       if (isFreebuff) {
         loadFreebuffSession()
       }
+      if (providerId === 'opencode-server') {
+        loadOpencodeDaemon()
+      }
     } catch (err) {
       console.error('Failed to load provider details:', err)
+    }
+  }
+
+  // OpenCode CLI daemon + console account (serenhope port). Only the
+  // opencode-server page shows this: the provider is NoAuth, so the
+  // Connections card is hidden and the account has nowhere else to live.
+  type OpencodeDaemonStatus = Awaited<ReturnType<typeof api.getOpencodeDaemon>>
+  type OpencodeAccountStatus = Awaited<ReturnType<typeof api.getOpencodeAccount>>
+  let opencodeDaemon = $state<OpencodeDaemonStatus | null>(null)
+  let opencodeDaemonBusy = $state(false)
+  let opencodeAccount = $state<OpencodeAccountStatus | null>(null)
+  let opencodeDeviceCode = $state('')
+  let opencodeUserCode = $state('')
+  let opencodeVerifyUrl = $state('')
+  let opencodePollTimer: ReturnType<typeof setInterval> | null = $state(null)
+  let opencodeConnecting = $state(false)
+
+  function opencodeUptime(totalSeconds: number) {
+    const s = Math.max(0, Math.floor(totalSeconds || 0))
+    const h = Math.floor(s / 3600)
+    const m = Math.floor((s % 3600) / 60)
+    if (h > 0) return `${h}h ${m}m`
+    if (m > 0) return `${m}m ${s % 60}s`
+    return `${s}s`
+  }
+
+  async function loadOpencodeDaemon() {
+    try {
+      const [daemon, account] = await Promise.all([
+        api.getOpencodeDaemon().catch(() => null),
+        api.getOpencodeAccount().catch(() => null),
+      ])
+      if (daemon) opencodeDaemon = daemon
+      if (account) opencodeAccount = account
+    } catch {
+      // The card keeps its last state; the daemon endpoints are optional.
+    }
+  }
+
+  async function controlOpencodeDaemon(action: 'start' | 'stop' | 'restart' | 'configure', extra?: { enabled?: boolean; port?: number }) {
+    opencodeDaemonBusy = true
+    try {
+      const res = await api.controlOpencodeDaemon({ action, ...extra })
+      opencodeDaemon = res
+      if (res.message) notifications.success(res.message)
+    } catch (err) {
+      notifications.error(`Daemon ${action} failed: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      opencodeDaemonBusy = false
+    }
+  }
+
+  function stopOpencodePoll() {
+    if (opencodePollTimer) {
+      clearInterval(opencodePollTimer)
+      opencodePollTimer = null
+    }
+  }
+
+  async function startOpencodeAccount() {
+    opencodeConnecting = true
+    try {
+      const res = await api.opencodeAccountStart()
+      opencodeDeviceCode = res.device_code || ''
+      opencodeUserCode = res.user_code || ''
+      opencodeVerifyUrl = res.verification_uri_complete || res.verification_uri || ''
+      if (typeof window !== 'undefined' && opencodeVerifyUrl) {
+        window.open(opencodeVerifyUrl, '_blank')
+      }
+      const interval = res.interval && res.interval > 0 ? res.interval : 5
+      stopOpencodePoll()
+      opencodePollTimer = setInterval(pollOpencodeAccountOnce, interval * 1000)
+      await pollOpencodeAccountOnce()
+    } catch (err) {
+      notifications.error(`OpenCode sign-in failed: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      opencodeConnecting = false
+    }
+  }
+
+  async function pollOpencodeAccountOnce() {
+    if (!opencodeDeviceCode) return
+    try {
+      const res = await api.opencodeAccountPoll(opencodeDeviceCode)
+      if (res.status === 'authorized') {
+        stopOpencodePoll()
+        opencodeDeviceCode = ''
+        opencodeUserCode = ''
+        opencodeVerifyUrl = ''
+        notifications.success('OpenCode account connected')
+        await loadOpencodeDaemon()
+      } else if (res.status === 'error') {
+        stopOpencodePoll()
+        notifications.error(`OpenCode sign-in failed: ${res.error || 'unknown error'}`)
+      }
+    } catch {
+      // A failed tick is not a failed login; the next tick retries.
+    }
+  }
+
+  async function logoutOpencodeAccount() {
+    try {
+      await api.opencodeAccountLogout()
+      notifications.success('OpenCode account disconnected')
+      await loadOpencodeDaemon()
+    } catch (err) {
+      notifications.error(`OpenCode sign-out failed: ${err instanceof Error ? err.message : String(err)}`)
     }
   }
 
@@ -4089,6 +4200,129 @@
         {/if}
       </div>
     </div>
+
+    {#if providerId === 'opencode-server'}
+      <!-- OpenCode CLI daemon + console account (serenhope port) -->
+      <div class="bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-soft)] p-6 flex flex-col gap-4">
+        <div class="flex items-start gap-3">
+          <span class="material-symbols-outlined text-[20px] text-primary mt-0.5">terminal</span>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-text-main">OpenCode CLI daemon</p>
+            <p class="text-xs text-text-muted mt-0.5">
+              One managed <span class="font-mono">opencode serve</span> on 127.0.0.1:{opencodeDaemon?.port ?? 8772}. The opencode-server lane uses it when no server URL is configured; a manual server keeps working when the daemon is off.
+            </p>
+          </div>
+          {#if opencodeDaemon}
+            {#if opencodeDaemon.running}
+              <span class="px-2 py-0.5 rounded text-xs bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">Running</span>
+            {:else}
+              <span class="px-2 py-0.5 rounded text-xs bg-surface-2 text-text-muted border border-border">Stopped</span>
+            {/if}
+          {/if}
+        </div>
+
+        {#if opencodeDaemon}
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div class="rounded-lg bg-surface-2 px-3 py-2">
+              <p class="text-text-subtle">PID</p>
+              <p class="font-mono text-text-main mt-0.5">{opencodeDaemon.pid ? opencodeDaemon.pid : '—'}{opencodeDaemon.running && !opencodeDaemon.managed ? ' (external)' : ''}</p>
+            </div>
+            <div class="rounded-lg bg-surface-2 px-3 py-2">
+              <p class="text-text-subtle">Port</p>
+              <p class="font-mono text-text-main mt-0.5">{opencodeDaemon.port}</p>
+            </div>
+            <div class="rounded-lg bg-surface-2 px-3 py-2">
+              <p class="text-text-subtle">Version</p>
+              <p class="font-mono text-text-main mt-0.5">{opencodeDaemon.version || '—'}</p>
+            </div>
+            <div class="rounded-lg bg-surface-2 px-3 py-2">
+              <p class="text-text-subtle">Uptime</p>
+              <p class="font-mono text-text-main mt-0.5">{opencodeDaemon.running ? opencodeUptime(opencodeDaemon.uptimeSeconds) : '—'}</p>
+            </div>
+          </div>
+          {#if opencodeDaemon.binary}
+            <p class="text-xs text-text-muted font-mono truncate" title={opencodeDaemon.binary}>{opencodeDaemon.binary}</p>
+          {/if}
+          {#if opencodeDaemon.lastError}
+            <p class="text-xs text-red-600 dark:text-red-400">{opencodeDaemon.lastError}</p>
+          {/if}
+        {/if}
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onclick={() => controlOpencodeDaemon('start')}
+            disabled={opencodeDaemonBusy || opencodeDaemon?.running}
+            class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed bg-primary text-white border-primary"
+          >Start</button>
+          <button
+            type="button"
+            onclick={() => controlOpencodeDaemon('stop')}
+            disabled={opencodeDaemonBusy || !opencodeDaemon?.running}
+            class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed bg-surface-2 text-text-main border-border hover:bg-surface-3"
+          >Stop</button>
+          <button
+            type="button"
+            onclick={() => controlOpencodeDaemon('restart')}
+            disabled={opencodeDaemonBusy}
+            class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed bg-surface-2 text-text-main border-border hover:bg-surface-3"
+          >Restart</button>
+          <label class="flex cursor-pointer items-center gap-1.5 text-xs text-text-muted ml-1">
+            <input
+              type="checkbox"
+              checked={opencodeDaemon?.enabled ?? false}
+              disabled={opencodeDaemonBusy}
+              onchange={(e) => controlOpencodeDaemon('configure', { enabled: e.currentTarget.checked })}
+              class="h-3.5 w-3.5 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
+            />Enable (auto-start on boot)
+          </label>
+        </div>
+        <p class="text-xs text-text-muted">~310 MB RSS while the daemon runs; stop it when not in use.</p>
+
+        <!-- Console account -->
+        <div class="border-t border-border-subtle pt-4 flex flex-col gap-3">
+          <p class="text-sm font-medium text-text-main">OpenCode account</p>
+          {#if opencodeAccount?.connected}
+            <div class="flex flex-wrap items-center gap-2 text-xs text-text-muted">
+              <span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">Connected</span>
+              {#if opencodeAccount.email}<span>{opencodeAccount.email}</span>{/if}
+              {#if opencodeAccount.orgId}<span class="font-mono">org {opencodeAccount.orgId}</span>{/if}
+              {#if opencodeAccount.expiresAt}<span>expires {new Date(opencodeAccount.expiresAt).toLocaleString()}</span>{/if}
+              {#if opencodeAccount.expired}<span class="text-amber-600 dark:text-amber-400">expired — refresh on next request</span>{/if}
+            </div>
+            <div>
+              <button
+                type="button"
+                onclick={logoutOpencodeAccount}
+                class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer bg-surface-2 text-text-main border-border hover:bg-surface-3"
+              >Logout</button>
+            </div>
+          {:else if opencodeUserCode}
+            <p class="text-xs text-text-muted">Open this link and enter the code:</p>
+            <p class="text-lg font-mono font-semibold tracking-widest text-text-main">{opencodeUserCode}</p>
+            <a href={opencodeVerifyUrl} target="_blank" rel="noreferrer" class="text-xs text-primary underline break-all">{opencodeVerifyUrl}</a>
+            <p class="text-xs text-text-muted">Waiting for approval… this closes automatically once you approve.</p>
+            <div>
+              <button
+                type="button"
+                onclick={stopOpencodePoll}
+                class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer bg-surface-2 text-text-main border-border hover:bg-surface-3"
+              >Cancel</button>
+            </div>
+          {:else}
+            <p class="text-xs text-text-muted">Sign in to opencode.ai to send the account token with opencode-server requests (bearer + org id). No token is sent without an account.</p>
+            <div>
+              <button
+                type="button"
+                onclick={startOpencodeAccount}
+                disabled={opencodeConnecting}
+                class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed bg-primary text-white border-primary"
+              >{opencodeConnecting ? 'Starting…' : 'Connect OpenCode account'}</button>
+            </div>
+          {/if}
+        </div>
+      </div>
+    {/if}
   {:else}
   <!-- 3. Connections Card -->
   <div class="bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-soft)] p-6">

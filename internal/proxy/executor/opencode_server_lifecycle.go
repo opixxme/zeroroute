@@ -48,8 +48,8 @@ func opencodeServerSessionPath(sessionID, suffix string) string {
 	return path
 }
 
-func opencodeServerCreateSession(ctx context.Context, client *http.Client, base, title string) (string, error) {
-	body, status, err := opencodeServerDo(ctx, client, http.MethodPost, base+"/session", map[string]string{"title": title})
+func opencodeServerCreateSession(ctx context.Context, client *http.Client, base, title string, auth opencodeServerAuth) (string, error) {
+	body, status, err := opencodeServerDo(ctx, client, http.MethodPost, base+"/session", map[string]string{"title": title}, auth)
 	if err != nil {
 		return "", proxy.UpstreamFailure(http.StatusBadGateway, err.Error())
 	}
@@ -65,9 +65,9 @@ func opencodeServerCreateSession(ctx context.Context, client *http.Client, base,
 	return created.ID, nil
 }
 
-func opencodeServerBlockingMessage(ctx context.Context, client *http.Client, base, sessionID string, body opencodeServerMessageBody) (opencodeServerMessageResponse, error) {
+func opencodeServerBlockingMessage(ctx context.Context, client *http.Client, base, sessionID string, body opencodeServerMessageBody, auth opencodeServerAuth) (opencodeServerMessageResponse, error) {
 	var result opencodeServerMessageResponse
-	raw, status, err := opencodeServerDo(ctx, client, http.MethodPost, base+opencodeServerSessionPath(sessionID, "message"), body)
+	raw, status, err := opencodeServerDo(ctx, client, http.MethodPost, base+opencodeServerSessionPath(sessionID, "message"), body, auth)
 	if err != nil {
 		return result, proxy.UpstreamFailure(http.StatusBadGateway, err.Error())
 	}
@@ -80,8 +80,8 @@ func opencodeServerBlockingMessage(ctx context.Context, client *http.Client, bas
 	return result, nil
 }
 
-func opencodeServerPromptAsync(ctx context.Context, client *http.Client, base, sessionID string, body opencodeServerMessageBody) error {
-	_, status, err := opencodeServerDo(ctx, client, http.MethodPost, base+opencodeServerSessionPath(sessionID, "prompt_async"), body)
+func opencodeServerPromptAsync(ctx context.Context, client *http.Client, base, sessionID string, body opencodeServerMessageBody, auth opencodeServerAuth) error {
+	_, status, err := opencodeServerDo(ctx, client, http.MethodPost, base+opencodeServerSessionPath(sessionID, "prompt_async"), body, auth)
 	if err != nil {
 		return proxy.UpstreamFailure(http.StatusBadGateway, err.Error())
 	}
@@ -94,9 +94,9 @@ func opencodeServerPromptAsync(ctx context.Context, client *http.Client, base, s
 // opencodeServerCleanup is best effort: an aborted or deleted session must not
 // leave work running on the local CLI server, but a cleanup failure never
 // replaces the answer already on its way to the client.
-func opencodeServerCleanup(client *http.Client, base, sessionID string) {
+func opencodeServerCleanup(client *http.Client, base, sessionID string, auth opencodeServerAuth) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	_, _, _ = opencodeServerDo(ctx, client, http.MethodPost, base+opencodeServerSessionPath(sessionID, "abort"), map[string]any{})
-	_, _, _ = opencodeServerDo(ctx, client, http.MethodDelete, base+opencodeServerSessionPath(sessionID, ""), nil)
+	_, _, _ = opencodeServerDo(ctx, client, http.MethodPost, base+opencodeServerSessionPath(sessionID, "abort"), map[string]any{}, auth)
+	_, _, _ = opencodeServerDo(ctx, client, http.MethodDelete, base+opencodeServerSessionPath(sessionID, ""), nil, auth)
 }

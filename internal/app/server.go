@@ -27,6 +27,7 @@ import (
 	appLog "zrouterx/proxy/internal/log"
 	"zrouterx/proxy/internal/mcpserver"
 	"zrouterx/proxy/internal/notifications"
+	"zrouterx/proxy/internal/opencodedaemon"
 	"zrouterx/proxy/internal/providers"
 	"zrouterx/proxy/internal/proxy"
 	"zrouterx/proxy/internal/proxy/executor"
@@ -239,6 +240,11 @@ func ProvideServer(p ServerParams) *http.Server {
 			// same repo; the ticker exits with the shutdown context.
 			backupH := dashboard.NewDashboardHandler(p.Repo)
 			backup.NewManager(p.Repo).StartOnContext(shutdown.Context(), backupH.ExportDatabaseJSON)
+			// OpenCode CLI daemon (serenhope port): re-start it when the
+			// operator left it enabled. It runs in a goroutine so a slow
+			// spawn (or a missing binary) never delays the boot; the lane
+			// falls back to the manual server URL until it is healthy.
+			go dashboard.MaybeStartOpencodeDaemon(shutdown.Context(), p.Repo)
 			// MCP server (stdio for IDE integrations). The HTTP endpoint is
 			// mounted on the router above; the stdio lane serves tools to
 			// Claude Desktop / Cursor processes.
@@ -262,6 +268,10 @@ func ProvideServer(p ServerParams) *http.Server {
 			notifScanner.Stop()
 			// Shut the tunnel watchdog down before the repositories close, so a final tick never runs against a closed database.
 			StopTunnelWatchdog()
+			// Stop the managed OpenCode daemon (if any) before the
+			// repositories close, so a gateway restart never leaves a
+			// stray `opencode serve` behind.
+			opencodedaemon.Default.Shutdown()
 
 			// Signal in-flight SSE streams to end promptly: the stall reader closes each
 			// upstream body, handlers emit a final [DONE], and Shutdown completes well

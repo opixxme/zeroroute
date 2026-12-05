@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"zrouterx/proxy/internal/opencodedaemon"
 	"zrouterx/proxy/internal/proxy"
 )
 
@@ -43,6 +44,14 @@ var (
 	opencodeServerSeedModelIDs = []string{"big-pickle", "space-bunny-free", "muse-spark-1.3-contributor-free", "nemotron-3-ultra-free", "mimo-v2.6-flash-free", "deepseek-v4.1-flash-free"}
 )
 
+// Managed-daemon seams. Production reads the daemon manager; tests
+// override these to point at a fake server without starting anything.
+var (
+	opencodeServerDaemonBaseURL = func() string { return opencodedaemon.Default.BaseURL() }
+	opencodeServerDaemonEnabled = func() bool { return opencodedaemon.Default.IsEnabled() }
+	opencodeServerDaemonEnsure  = func(ctx context.Context) (string, error) { return opencodedaemon.Default.Ensure(ctx) }
+)
+
 func opencodeServerBaseURL(req *Request) (string, error) {
 	raw := strings.TrimSpace(os.Getenv("OPENCODE_SERVER_URL"))
 	if raw == "" && req.ConnData != nil {
@@ -52,6 +61,18 @@ func opencodeServerBaseURL(req *Request) (string, error) {
 		raw = req.Config.BaseURL
 	}
 	if raw == "" {
+		// No explicit URL anywhere: a managed daemon fills the slot.
+		// A daemon that is down or cannot start leaves the 4096
+		// default untouched, so the manual-server lane never breaks
+		// because of the daemon.
+		if u := opencodeServerDaemonBaseURL(); u != "" {
+			return u, nil
+		}
+		if opencodeServerDaemonEnabled() {
+			if u, err := opencodeServerDaemonEnsure(opencodeServerReqCtx(req)); err == nil && u != "" {
+				return u, nil
+			}
+		}
 		raw = opencodeServerDefaultBase
 	}
 	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
@@ -62,13 +83,55 @@ func opencodeServerBaseURL(req *Request) (string, error) {
 	}
 	return raw, nil
 }
+
+func opencodeServerReqCtx(req *Request) context.Context {
+	if req == nil || req.Ctx == nil {
+		return context.Background()
+	}
+	return req.Ctx
+}
+
+// opencodeServerAuth is the OpenCode console account credential, attached
+// only when the request rides a device-flow account connection
+// (providerSpecificData.authMethod == "device"). A manual server URL or a
+// keyless connection sends nothing: the local server is keyless and must
+// never receive the gateway credential or any operator header.
+type opencodeServerAuth struct {
+	token string
+	orgID string
+}
+
+// opencodeServerAuthFrom derives the account auth for one request. The
+// token is req.APIKey — the chat path already refreshed it through the
+// generic OAuth machinery — and the org id rides providerSpecificData.
+func opencodeServerAuthFrom(req *Request) opencodeServerAuth {
+	if req == nil || req.APIKey == "" || req.ConnData == nil {
+		return opencodeServerAuth{}
+	}
+	method, _ := req.ConnData["authMethod"].(string)
+	if method != "device" {
+		return opencodeServerAuth{}
+	}
+	orgID, _ := req.ConnData["orgId"].(string)
+	return opencodeServerAuth{token: req.APIKey, orgID: orgID}
+}
+
+func (a opencodeServerAuth) apply(r *http.Request) {
+	if a.token == "" {
+		return
+	}
+	r.Header.Set("Authorization", "Bearer "+a.token)
+	if a.orgID != "" {
+		r.Header.Set("x-opencode-org-id", a.orgID)
+	}
+}
 func opencodeServerClient(req *Request) *http.Client {
 	if req.Client != nil {
 		return req.Client
 	}
 	return http.DefaultClient
 }
-func opencodeServerDo(ctx context.Context, client *http.Client, method, target string, payload any) ([]byte, int, error) {
+func opencodeServerDo(ctx context.Context, client *http.Client, method, target string, payload any, auth opencodeServerAuth) ([]byte, int, error) {
 	var body io.Reader
 	if payload != nil {
 		encoded, err := json.Marshal(payload)
@@ -82,7 +145,11 @@ func opencodeServerDo(ctx context.Context, client *http.Client, method, target s
 		return nil, 0, fmt.Errorf("OpenCode request: %w", err)
 	}
 	// The local server is keyless. Never carry the gateway credential or any
-	// operator headers onto this hop, even when a connection stores one.
+	// operator headers onto this hop, even when a connection stores one —
+	// except the OpenCode console account token, which the reference
+	// executor sends as bearer + x-opencode-org-id when an account is
+	// connected (auth is empty for every other connection).
+	auth.apply(r)
 	r.Header.Set("Accept", "application/json")
 	if payload != nil {
 		r.Header.Set("Content-Type", "application/json")
@@ -101,8 +168,8 @@ func opencodeServerDo(ctx context.Context, client *http.Client, method, target s
 
 // opencodeServerCheckHealth rejects v2 servers: the CLI Server protocol lives
 // on the v1 /config/providers and /session surfaces.
-func opencodeServerCheckHealth(ctx context.Context, client *http.Client, base string) error {
-	body, status, err := opencodeServerDo(ctx, client, http.MethodGet, base+opencodeServerHealthPath, nil)
+func opencodeServerCheckHealth(ctx context.Context, client *http.Client, base string, auth opencodeServerAuth) error {
+	body, status, err := opencodeServerDo(ctx, client, http.MethodGet, base+opencodeServerHealthPath, nil, auth)
 	if err != nil {
 		return proxy.UpstreamFailure(http.StatusBadGateway, err.Error())
 	}
@@ -128,7 +195,7 @@ func opencodeServerCheckHealth(ctx context.Context, client *http.Client, base st
 	}
 	// A versionless v1 health reply is ambiguous: a v2 server still answers
 	// /api/provider where v1 exposes /config/providers.
-	_, status, err = opencodeServerDo(ctx, client, http.MethodGet, base+opencodeServerV2ProbePath, nil)
+	_, status, err = opencodeServerDo(ctx, client, http.MethodGet, base+opencodeServerV2ProbePath, nil, auth)
 	if err != nil {
 		return proxy.UpstreamFailure(http.StatusBadGateway, err.Error())
 	}
@@ -154,7 +221,7 @@ func opencodeServerMajor(version string) int {
 
 // opencodeServerResolveModel refreshes one catalog miss before allowing the
 // local OpenCode server to resolve an explicit provider/model itself.
-func opencodeServerResolveModel(ctx context.Context, client *http.Client, base, model string) (opencodeServerModel, error) {
+func opencodeServerResolveModel(ctx context.Context, client *http.Client, base, model string, auth opencodeServerAuth) (opencodeServerModel, error) {
 	bare, providerID := model, "opencode"
 	if index := strings.LastIndex(model, "/"); index >= 0 {
 		bare = model[index+1:]
@@ -162,7 +229,7 @@ func opencodeServerResolveModel(ctx context.Context, client *http.Client, base, 
 			providerID = model[:index]
 		}
 	}
-	models, err := opencodeServerCatalog(ctx, client, base)
+	models, err := opencodeServerCatalog(ctx, client, base, auth)
 	if err != nil {
 		return opencodeServerModel{}, err
 	}
@@ -173,7 +240,7 @@ func opencodeServerResolveModel(ctx context.Context, client *http.Client, base, 
 		return found, nil
 	}
 	invalidateOpenCodeServerCatalog(base)
-	models, err = opencodeServerCatalog(ctx, client, base)
+	models, err = opencodeServerCatalog(ctx, client, base, auth)
 	if err != nil {
 		return opencodeServerModel{}, err
 	}
@@ -188,14 +255,14 @@ func invalidateOpenCodeServerCatalog(base string) {
 	defer opencodeServerCatalogMu.Unlock()
 	delete(opencodeServerCatalogs, base)
 }
-func opencodeServerCatalog(ctx context.Context, client *http.Client, base string) (map[string]opencodeServerModel, error) {
+func opencodeServerCatalog(ctx context.Context, client *http.Client, base string, auth opencodeServerAuth) (map[string]opencodeServerModel, error) {
 	opencodeServerCatalogMu.Lock()
 	defer opencodeServerCatalogMu.Unlock()
 	if entry := opencodeServerCatalogs[base]; entry != nil && time.Since(entry.at) < opencodeServerCatalogTTL {
 		return entry.models, nil
 	}
 	var models map[string]opencodeServerModel
-	body, status, err := opencodeServerDo(ctx, client, http.MethodGet, base+opencodeServerCatalogPath, nil)
+	body, status, err := opencodeServerDo(ctx, client, http.MethodGet, base+opencodeServerCatalogPath, nil, auth)
 	if err == nil && status != http.StatusOK {
 		err = proxy.UpstreamFailure(status, "OpenCode CLI Server catalog failed")
 	}

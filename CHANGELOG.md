@@ -43,6 +43,8 @@ connect modal, and Gemini Free through a public relay. One more
 VansRouter port follows: a WARP egress lane for OpenCode free. One more
 serenhope port follows: a proxy harvester daemon that pulls public proxy
 lists, probes the candidates, and imports the live ones as ordinary pools.
+One more serenhope port follows: a managed OpenCode CLI daemon plus a
+device-flow sign-in for the opencode.ai console account.
 
 ### Added
 - **LoopGuard sequence + text-loop detection (port of VansRouter)** — the
@@ -472,6 +474,32 @@ lists, probes the candidates, and imports the live ones as ordinary pools.
   history. **Proxy publik gratis kebanyakan mati/lambat; range IP
   datacenter sudah habis untuk OpenCode — harvester mengisi pool umum,
   bukan jalan pintas kuota OpenCode.**
+- **OpenCode CLI singleton daemon + console account (port of serenhope)**
+  — the gateway owns one long-lived `opencode serve` on 127.0.0.1:8772
+  (`OPENCODE_DAEMON_PORT`, binary via `OPENCODE_BIN` / PATH / known
+  install paths ranked by semver, workspace isolated under
+  `DATA_DIR/opencode-daemon` with a best-effort `git init`, spawned with
+  `OPENCODE_DISABLE_AUTOUPDATE/LSP_DOWNLOAD/MODELS_FETCH=true`). Ensure
+  adopts a healthy server already on the port instead of starting a
+  second one, joins an in-flight spawn, polls health 200ms × 25 (~5s),
+  and a 30s watchdog respawns it when enabled; Stop kills the whole
+  process group (SIGTERM, grace, SIGKILL) but only detaches from an
+  adopted server it did not spawn. The opencode-server lane uses the
+  daemon only when no explicit server URL is configured (env /
+  connection / config still win), and falls back to the 4096 default
+  when the daemon is down or cannot start — a disabled daemon changes
+  nothing. Off by default; only the config (enabled / port) is saved in
+  settings, the daemon re-starts at boot when left enabled and stops on
+  gateway shutdown. Status, start/stop/restart/configure live on the
+  OpenCode provider page (`GET/POST /api/opencode-daemon`). A device-flow
+  sign-in to opencode.ai/console (`POST /api/opencode-account`:
+  start/poll/logout, `GET` status) stores the token on the
+  opencode-server connection like any other device-flow token, refreshes
+  it through the generic OAuth machinery with the existing 60s margin,
+  and the executor sends it as bearer + `x-opencode-org-id` only on
+  requests riding that account connection — every other connection stays
+  keyless. **The daemon holds ~310 MB RSS while it runs; stop it when
+  not in use.**
 
 ### Removed
 - **Telegram Group card** from the TopBar resources menu, and the

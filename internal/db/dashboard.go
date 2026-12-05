@@ -447,7 +447,8 @@ func (r *Repo) SetApiKeyName(keyID, name string) error {
 }
 
 // GetKVScope retrieves all key-value pairs for a given scope.
-func (r *Repo) GetKVScope(scope string) (map[string]string, error) {	rows, err := r.db.Query(`SELECT key, value FROM kv WHERE scope = ?`, scope)
+func (r *Repo) GetKVScope(scope string) (map[string]string, error) {
+	rows, err := r.db.Query(`SELECT key, value FROM kv WHERE scope = ?`, scope)
 	if err != nil {
 		return nil, fmt.Errorf("get kv scope %s: %w", scope, err)
 	}
@@ -536,6 +537,32 @@ func (r *Repo) DeleteKV(scope, key string) error {
 	_, err := r.db.Exec(`DELETE FROM kv WHERE scope = ? AND key = ?`, scope, key)
 	if err != nil {
 		return fmt.Errorf("delete kv [%s] %s: %w", scope, key, err)
+	}
+	return nil
+}
+
+// DeleteKVMany removes every listed key of one scope in a single transaction:
+// the rename half of a bulk model edit, where the old keys must go together
+// with the new ones landing (see SetKVMany).
+func (r *Repo) DeleteKVMany(ctx context.Context, scope string, keys []string) error {
+	if len(keys) == 0 {
+		return nil
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("delete kv batch [%s]: %w", scope, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	for _, key := range keys {
+		if _, err := tx.ExecContext(ctx,
+			`DELETE FROM kv WHERE scope = ? AND key = ?`, scope, key,
+		); err != nil {
+			return fmt.Errorf("delete kv batch [%s] %s: %w", scope, key, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("delete kv batch [%s]: %w", scope, err)
 	}
 	return nil
 }

@@ -4,6 +4,7 @@ package dashboard
 
 import (
 	json "encoding/json/v2"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -29,6 +30,76 @@ import (
 // megabyte would ride along on each call.
 const maxAPIKeyNameLen = 200
 
+// apiKeyUpdateRequest is the partial-update body of PUT /api/keys/{id}
+// (and of PATCH /api/keys/bulk, which applies one body to many keys).
+// Every field is a pointer so an omitted field leaves the stored value
+// alone; an explicit zero/"" is a deliberate "disable this axis". The
+// secret is not reachable from here: there is no field that reads or
+// rewrites the key material, the verifier or the lookup hash.
+type apiKeyUpdateRequest struct {
+	RateLimitRPM         *int `json:"rateLimitRpm"`
+	RateLimitTPM         *int `json:"rateLimitTpm"`
+	RateLimitConcurrency *int `json:"rateLimitConcurrency"`
+	TokenQuota           *int `json:"tokenQuota"`
+	QueueTimeoutMs       *int `json:"queueTimeoutMs"`
+	// F-2 per-period budget. Pointers so an omitted field leaves the
+	// stored value alone; an explicit 0 / "" is a deliberate "disable this
+	// axis", which is what the dashboard sends when the operator blanks
+	// the field.
+	LimitMicros  *int64  `json:"limitMicros"`
+	LimitTokens  *int64  `json:"limitTokens"`
+	BudgetPeriod *string `json:"budgetPeriod"`
+	AlertPct     *int    `json:"alertPct"`
+	HardCutoff   *bool   `json:"hardCutoff"`
+	ExpiresAt    *string `json:"expiresAt"`
+	Metadata     *string `json:"metadata"`
+	// F-3: the reusable policy template this key inherits from. Pointer so
+	// an omitted field leaves the assignment alone; an empty string is a
+	// deliberate "detach from the plan".
+	PlanID *string `json:"planId"`
+	// Renaming a key. `name` is a pointer so an omitted field leaves the
+	// stored name alone; an empty string is a deliberate "clear the name",
+	// which is what the dashboard's edit dialog sends when the operator
+	// blanks the field.
+	Name *string `json:"name"`
+	// Model access, in the shape the Node dashboard sends: an object, not
+	// the flat `models` list. Omitted leaves the stored allowlist alone;
+	// present is validated and written whole (see apikeys_access.go).
+	Access *keyAccessInput `json:"access"`
+	// serenhope per-key governance (port(serenhope)). Pointers like every
+	// field above: an omitted field leaves the stored value alone, an
+	// explicit zero/"" is a deliberate "disable this axis".
+	DailyCostLimit *float64 `json:"dailyCostLimit"`
+	IPWhitelist    *string  `json:"ipWhitelist"`
+	SystemPrompt   *string  `json:"systemPrompt"`
+	Permissions    *string  `json:"permissions"`
+	// VansRouter ACL lists (port). Same pointer rule: omitted leaves the
+	// stored list alone, "" is a deliberate "unrestricted", a JSON array
+	// restricts. Validated as JSON arrays before the first write.
+	AllowedProviders     *string `json:"allowedProviders"`
+	AllowedCombos        *string `json:"allowedCombos"`
+	AllowedKinds         *string `json:"allowedKinds"`
+	RequestLimit         *int64  `json:"requestLimit"`
+	RequestResetInterval *int    `json:"requestResetInterval"`
+	// limitKind names the single budget the key is measured by
+	// (port(serenhope)): tokens, cost or requests. A pointer like every
+	// field above: omitted leaves the stored kind alone, an explicit
+	// value switches the enforced budget (the other caps stay stored).
+	LimitKind *string `json:"limitKind"`
+}
+
+// apiKeyUpdateOutcome is what a successful applyApiKeyUpdate applied, so
+// the single-key handler can answer with the same shape it always did.
+type apiKeyUpdateOutcome struct {
+	PlanID         string
+	LimitKind      string
+	RPM            int
+	TPM            int
+	Concurrency    int
+	TokenQuota     int
+	QueueTimeoutMs int
+}
+
 // HandleUpdateApiKey handles PUT /api/keys/{id}, a partial update: an omitted
 // field is left as stored rather than reset.
 //
@@ -48,57 +119,7 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 	}
 	defer r.Body.Close()
 
-	var req struct {
-		RateLimitRPM         *int `json:"rateLimitRpm"`
-		RateLimitTPM         *int `json:"rateLimitTpm"`
-		RateLimitConcurrency *int `json:"rateLimitConcurrency"`
-		TokenQuota           *int `json:"tokenQuota"`
-		QueueTimeoutMs       *int `json:"queueTimeoutMs"`
-		// F-2 per-period budget. Pointers so an omitted field leaves the
-		// stored value alone; an explicit 0 / "" is a deliberate "disable this
-		// axis", which is what the dashboard sends when the operator blanks
-		// the field.
-		LimitMicros  *int64  `json:"limitMicros"`
-		LimitTokens  *int64  `json:"limitTokens"`
-		BudgetPeriod *string `json:"budgetPeriod"`
-		AlertPct     *int    `json:"alertPct"`
-		HardCutoff   *bool   `json:"hardCutoff"`
-		ExpiresAt    *string `json:"expiresAt"`
-		Metadata     *string `json:"metadata"`
-		// F-3: the reusable policy template this key inherits from. Pointer so
-		// an omitted field leaves the assignment alone; an empty string is a
-		// deliberate "detach from the plan".
-		PlanID *string `json:"planId"`
-		// Renaming a key. `name` is a pointer so an omitted field leaves the
-		// stored name alone; an empty string is a deliberate "clear the name",
-		// which is what the dashboard's edit dialog sends when the operator
-		// blanks the field.
-		Name *string `json:"name"`
-		// Model access, in the shape the Node dashboard sends: an object, not
-		// the flat `models` list. Omitted leaves the stored allowlist alone;
-		// present is validated and written whole (see apikeys_access.go).
-		Access *keyAccessInput `json:"access"`
-		// serenhope per-key governance (port(serenhope)). Pointers like every
-		// field above: an omitted field leaves the stored value alone, an
-		// explicit zero/"" is a deliberate "disable this axis".
-		DailyCostLimit *float64 `json:"dailyCostLimit"`
-		IPWhitelist    *string  `json:"ipWhitelist"`
-		SystemPrompt   *string  `json:"systemPrompt"`
-		Permissions    *string  `json:"permissions"`
-		// VansRouter ACL lists (port). Same pointer rule: omitted leaves the
-		// stored list alone, "" is a deliberate "unrestricted", a JSON array
-		// restricts. Validated as JSON arrays before the first write.
-		AllowedProviders     *string `json:"allowedProviders"`
-		AllowedCombos        *string `json:"allowedCombos"`
-		AllowedKinds         *string `json:"allowedKinds"`
-		RequestLimit         *int64  `json:"requestLimit"`
-		RequestResetInterval *int    `json:"requestResetInterval"`
-		// limitKind names the single budget the key is measured by
-		// (port(serenhope)): tokens, cost or requests. A pointer like every
-		// field above: omitted leaves the stored kind alone, an explicit
-		// value switches the enforced budget (the other caps stay stored).
-		LimitKind *string `json:"limitKind"`
-	}
+	var req apiKeyUpdateRequest
 	if len(body) > 0 {
 		if err := json.Unmarshal(body, &req); err != nil {
 			handlerutil.WriteJSONError(w, http.StatusBadRequest, "invalid JSON")
@@ -116,33 +137,56 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	outcome, status, err := h.applyApiKeyUpdate(r, id, req, existing)
+	if err != nil {
+		handlerutil.WriteJSONError(w, status, err.Error())
+		return
+	}
+	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
+		"status":    "ok",
+		"id":        id,
+		"planId":    outcome.PlanID,
+		"limitKind": outcome.LimitKind,
+		"limits": map[string]int{
+			"rpm": outcome.RPM, "tpm": outcome.TPM, "concurrency": outcome.Concurrency,
+			"tokenQuota": outcome.TokenQuota, "queueTimeoutMs": outcome.QueueTimeoutMs,
+		},
+	})
+}
+
+// applyApiKeyUpdate applies one partial-update body to one already-loaded
+// key: every field is validated before the first write, the merged values
+// are written, the audit entry is recorded and the auth cache is
+// invalidated. It is shared by PUT /api/keys/{id} and PATCH /api/keys/bulk
+// so a bulk edit cannot drift from the single-key rules (the bulk caller
+// loads its keys in one batched read and passes each row in).
+//
+// On failure it returns the HTTP status the caller should answer with and
+// the message for it; the row is left exactly as it was, because validation
+// runs before any write.
+func (h *DashboardHandler) applyApiKeyUpdate(r *http.Request, id string, req apiKeyUpdateRequest, existing *models.APIKey) (*apiKeyUpdateOutcome, int, error) {
 	// A limit is only meaningful when it is a whole non-negative number; a
 	// negative value would read as "unlimited" in the limiter while looking
 	// like a configured limit in the dashboard.
 	rpm, err := mergeLimit(req.RateLimitRPM, existing.RateLimitRPM)
 	if err != nil {
-		handlerutil.WriteJSONError(w, http.StatusBadRequest, "rateLimitRpm: "+err.Error())
-		return
+		return nil, http.StatusBadRequest, errors.New("rateLimitRpm: " + err.Error())
 	}
 	tpm, err := mergeLimit(req.RateLimitTPM, existing.RateLimitTPM)
 	if err != nil {
-		handlerutil.WriteJSONError(w, http.StatusBadRequest, "rateLimitTpm: "+err.Error())
-		return
+		return nil, http.StatusBadRequest, errors.New("rateLimitTpm: " + err.Error())
 	}
 	conc, err := mergeLimit(req.RateLimitConcurrency, existing.RateLimitConcurrency)
 	if err != nil {
-		handlerutil.WriteJSONError(w, http.StatusBadRequest, "rateLimitConcurrency: "+err.Error())
-		return
+		return nil, http.StatusBadRequest, errors.New("rateLimitConcurrency: " + err.Error())
 	}
 	quota, err := mergeLimit(req.TokenQuota, existing.TokenQuota)
 	if err != nil {
-		handlerutil.WriteJSONError(w, http.StatusBadRequest, "tokenQuota: "+err.Error())
-		return
+		return nil, http.StatusBadRequest, errors.New("tokenQuota: " + err.Error())
 	}
 	queueMs, err := mergeLimit(req.QueueTimeoutMs, existing.QueueTimeoutMs)
 	if err != nil {
-		handlerutil.WriteJSONError(w, http.StatusBadRequest, "queueTimeoutMs: "+err.Error())
-		return
+		return nil, http.StatusBadRequest, errors.New("queueTimeoutMs: " + err.Error())
 	}
 	// Per-period budget. The same merge rule as the rate limits: an omitted
 	// field keeps what is stored, an explicit zero clears that axis. The
@@ -152,16 +196,14 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 	budgetMicros := existing.LimitMicros
 	if req.LimitMicros != nil {
 		if *req.LimitMicros < 0 {
-			handlerutil.WriteJSONError(w, http.StatusBadRequest, "limitMicros: must be zero or a positive amount")
-			return
+			return nil, http.StatusBadRequest, errors.New("limitMicros: must be zero or a positive amount")
 		}
 		budgetMicros = *req.LimitMicros
 	}
 	budgetTokens := existing.LimitTokens
 	if req.LimitTokens != nil {
 		if *req.LimitTokens < 0 {
-			handlerutil.WriteJSONError(w, http.StatusBadRequest, "limitTokens: must be zero or a positive count")
-			return
+			return nil, http.StatusBadRequest, errors.New("limitTokens: must be zero or a positive count")
 		}
 		budgetTokens = *req.LimitTokens
 	}
@@ -169,16 +211,13 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 	if req.BudgetPeriod != nil {
 		budgetPeriod = strings.TrimSpace(*req.BudgetPeriod)
 		if budgetPeriod != "" && !db.IsValidPlanPeriod(budgetPeriod) {
-			handlerutil.WriteJSONError(w, http.StatusBadRequest,
-				"budgetPeriod: must be daily, weekly, monthly or total")
-			return
+			return nil, http.StatusBadRequest, errors.New("budgetPeriod: must be daily, weekly, monthly or total")
 		}
 	}
 	alertPct := existing.AlertPct
 	if req.AlertPct != nil {
 		if *req.AlertPct < 0 || *req.AlertPct > 100 {
-			handlerutil.WriteJSONError(w, http.StatusBadRequest, "alertPct: must be between 0 and 100")
-			return
+			return nil, http.StatusBadRequest, errors.New("alertPct: must be between 0 and 100")
 		}
 		alertPct = *req.AlertPct
 	}
@@ -194,16 +233,14 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 	if req.ExpiresAt != nil {
 		expiresAt = strings.TrimSpace(*req.ExpiresAt)
 		if err := validateAPIKeyExpiry(expiresAt); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
-			return
+			return nil, http.StatusBadRequest, errors.New(err.Error())
 		}
 	}
 	meta := ""
 	if req.Metadata != nil {
 		meta = strings.TrimSpace(*req.Metadata)
 		if err := validateAPIKeyMetadata(meta); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
-			return
+			return nil, http.StatusBadRequest, errors.New(err.Error())
 		}
 	}
 	name := ""
@@ -213,8 +250,7 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 		// pasted megabyte ride along in every response.
 		name = strings.TrimSpace(*req.Name)
 		if len(name) > maxAPIKeyNameLen {
-			handlerutil.WriteJSONError(w, http.StatusBadRequest, "name is too long")
-			return
+			return nil, http.StatusBadRequest, errors.New("name is too long")
 		}
 	}
 	// F-3 plan assignment. An unknown plan is refused rather than stored: a
@@ -225,8 +261,7 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 		planID = strings.TrimSpace(*req.PlanID)
 		if planID != "" {
 			if _, err := h.Repo.GetPlan(planID); err != nil {
-				handlerutil.WriteJSONError(w, http.StatusBadRequest, "unknown plan: "+planID)
-				return
+				return nil, http.StatusBadRequest, errors.New("unknown plan: " + planID)
 			}
 		}
 	}
@@ -237,38 +272,33 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 	if req.Access != nil {
 		patterns, err := validateKeyAccess(req.Access)
 		if err != nil {
-			handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
-			return
+			return nil, http.StatusBadRequest, errors.New(err.Error())
 		}
 		accessPatterns = patterns
 	}
 	// serenhope per-key fields, validated before the first write like access.
 	if req.DailyCostLimit != nil && *req.DailyCostLimit < 0 {
-		handlerutil.WriteJSONError(w, http.StatusBadRequest, "dailyCostLimit: must be zero (unlimited) or a positive amount")
-		return
+		return nil, http.StatusBadRequest, errors.New("dailyCostLimit: must be zero (unlimited) or a positive amount")
 	}
 	ipWhitelist := ""
 	if req.IPWhitelist != nil {
 		ipWhitelist = strings.TrimSpace(*req.IPWhitelist)
 		if err := validateAPIKeyIPWhitelist(ipWhitelist); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
-			return
+			return nil, http.StatusBadRequest, errors.New(err.Error())
 		}
 	}
 	systemPrompt := ""
 	if req.SystemPrompt != nil {
 		systemPrompt = *req.SystemPrompt
 		if err := validateAPIKeySystemPrompt(systemPrompt); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
-			return
+			return nil, http.StatusBadRequest, errors.New(err.Error())
 		}
 	}
 	permissions := ""
 	if req.Permissions != nil {
 		permissions = strings.TrimSpace(*req.Permissions)
 		if err := validateAPIKeyPermissions(permissions); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
-			return
+			return nil, http.StatusBadRequest, errors.New(err.Error())
 		}
 	}
 	// VansRouter ACL lists, validated before the first write like the
@@ -277,22 +307,19 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 	if req.AllowedProviders != nil {
 		allowedProviders = strings.TrimSpace(*req.AllowedProviders)
 		if err := validateAPIKeyAllowedList("allowedProviders", allowedProviders, false); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
-			return
+			return nil, http.StatusBadRequest, errors.New(err.Error())
 		}
 	}
 	if req.AllowedCombos != nil {
 		allowedCombos = strings.TrimSpace(*req.AllowedCombos)
 		if err := validateAPIKeyAllowedList("allowedCombos", allowedCombos, false); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
-			return
+			return nil, http.StatusBadRequest, errors.New(err.Error())
 		}
 	}
 	if req.AllowedKinds != nil {
 		allowedKinds = strings.TrimSpace(*req.AllowedKinds)
 		if err := validateAPIKeyAllowedList("allowedKinds", allowedKinds, true); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
-			return
+			return nil, http.StatusBadRequest, errors.New(err.Error())
 		}
 	}
 	// The request cap and its interval are one axis and one setter, so an
@@ -300,16 +327,14 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 	requestLimit := existing.RequestLimit
 	if req.RequestLimit != nil {
 		if *req.RequestLimit < 0 {
-			handlerutil.WriteJSONError(w, http.StatusBadRequest, "requestLimit: must be zero (unlimited) or a positive count")
-			return
+			return nil, http.StatusBadRequest, errors.New("requestLimit: must be zero (unlimited) or a positive count")
 		}
 		requestLimit = *req.RequestLimit
 	}
 	requestInterval := existing.RequestResetInterval
 	if req.RequestResetInterval != nil {
 		if *req.RequestResetInterval < 0 {
-			handlerutil.WriteJSONError(w, http.StatusBadRequest, "requestResetInterval: must be zero (lifetime) or a positive number of minutes")
-			return
+			return nil, http.StatusBadRequest, errors.New("requestResetInterval: must be zero (lifetime) or a positive number of minutes")
 		}
 		requestInterval = *req.RequestResetInterval
 	}
@@ -323,8 +348,7 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 	if req.LimitKind != nil {
 		limitKind = models.LimitKind(strings.TrimSpace(*req.LimitKind))
 		if limitKind != "" && !models.IsValidLimitKind(string(limitKind)) {
-			handlerutil.WriteJSONError(w, http.StatusBadRequest, "limitKind: must be tokens, cost or requests")
-			return
+			return nil, http.StatusBadRequest, errors.New("limitKind: must be tokens, cost or requests")
 		}
 	}
 	// Write-ahead audit: every validated value is already in hand, so the
@@ -367,76 +391,64 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 	h.recordAudit(r, AuditActionUpdateKey, id, apiKeyAuditState(existing), after)
 
 	if err := h.Repo.SetApiKeyRateLimit(id, rpm, tpm, conc); err != nil {
-		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-		return
+		return nil, http.StatusInternalServerError, errors.New(err.Error())
 	}
 	if err := h.Repo.SetApiKeyBudget(id, quota, queueMs); err != nil {
-		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-		return
+		return nil, http.StatusInternalServerError, errors.New(err.Error())
 	}
 	// The per-period budget is written unconditionally, like the rate limits
 	// above: the handler already holds the merged value, and a conditional
 	// write would leave a cleared axis stale.
 	if err := h.Repo.SetApiKeyPeriodBudget(id, budgetMicros, budgetTokens, budgetPeriod, alertPct, hardCutoff); err != nil {
-		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-		return
+		return nil, http.StatusInternalServerError, errors.New(err.Error())
 	}
 	if req.ExpiresAt != nil {
 		if err := h.Repo.SetApiKeyExpiry(id, expiresAt); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, http.StatusInternalServerError, errors.New(err.Error())
 		}
 	}
 	if req.Metadata != nil {
 		if err := h.Repo.SetApiKeyMetadata(id, meta); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, http.StatusInternalServerError, errors.New(err.Error())
 		}
 	}
 	if req.Name != nil {
 		if err := h.Repo.SetApiKeyName(id, name); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, http.StatusInternalServerError, errors.New(err.Error())
 		}
 	}
 	if req.PlanID != nil {
 		if err := h.Repo.SetApiKeyPlan(id, planID); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, http.StatusInternalServerError, errors.New(err.Error())
 		}
 	}
 	// Access was validated above with every other field and is written here, so
 	// a refused body leaves the allowlist exactly as it was.
 	if req.Access != nil {
 		if err := h.Repo.SetAllowedModels(id, accessPatterns); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, http.StatusInternalServerError, errors.New(err.Error())
 		}
 	}
 	// The serenhope per-key fields write only when present, so an edit that
 	// touches one axis never resets the others.
 	if req.DailyCostLimit != nil {
 		if err := h.Repo.SetApiKeyDailyCostLimit(id, *req.DailyCostLimit); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, http.StatusInternalServerError, errors.New(err.Error())
 		}
 	}
 	if req.IPWhitelist != nil {
 		if err := h.Repo.SetApiKeyIPWhitelist(id, ipWhitelist); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, http.StatusInternalServerError, errors.New(err.Error())
 		}
 	}
 	if req.SystemPrompt != nil {
 		if err := h.Repo.SetApiKeySystemPrompt(id, systemPrompt); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, http.StatusInternalServerError, errors.New(err.Error())
 		}
 	}
 	if req.Permissions != nil {
 		if err := h.Repo.SetApiKeyPermissions(id, permissions); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, http.StatusInternalServerError, errors.New(err.Error())
 		}
 	}
 	// The ACL lists write through one setter, but only when at least one
@@ -453,22 +465,19 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 			allowedKinds = existing.AllowedKinds
 		}
 		if err := h.Repo.SetApiKeyAllowedLists(id, allowedProviders, allowedCombos, allowedKinds); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, http.StatusInternalServerError, errors.New(err.Error())
 		}
 	}
 	if req.RequestLimit != nil || req.RequestResetInterval != nil {
 		if err := h.Repo.SetApiKeyRequestLimit(id, requestLimit, requestInterval); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, http.StatusInternalServerError, errors.New(err.Error())
 		}
 	}
 	// The budget kind writes only when sent: an edit that touches another
 	// axis must never reset the kind the operator already chose.
 	if req.LimitKind != nil {
 		if err := h.Repo.SetApiKeyLimitKind(id, string(limitKind)); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-			return
+			return nil, http.StatusInternalServerError, errors.New(err.Error())
 		}
 	}
 	// The auth cache holds a verified key row for a few seconds so argon2
@@ -477,16 +486,7 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 	// expired, newly limited, or re-planned key must not keep working until its
 	// TTL lapses.
 	keikey.DefaultAuthCache().InvalidateByID(id)
-	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
-		"status":    "ok",
-		"id":        id,
-		"planId":    planID,
-		"limitKind": string(limitKind),
-		"limits": map[string]int{
-			"rpm": rpm, "tpm": tpm, "concurrency": conc,
-			"tokenQuota": quota, "queueTimeoutMs": queueMs,
-		},
-	})
+	return &apiKeyUpdateOutcome{PlanID: planID, LimitKind: string(limitKind), RPM: rpm, TPM: tpm, Concurrency: conc, TokenQuota: quota, QueueTimeoutMs: queueMs}, http.StatusOK, nil
 }
 
 // mergeLimit resolves an optional field against the stored value.

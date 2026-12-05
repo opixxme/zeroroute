@@ -184,6 +184,11 @@ func RegisterAll() {
 	Register("modelscope", func() Executor { return ForwardOpenAI })
 	Register("ollama-cloud", func() Executor { return ForwardOpenAI })
 	Register("wandb", func() Executor { return ForwardOpenAI })
+	// AtlasCloud, Lightning AI and NaraRoute (serenhope 2026-11-29) ride
+	// the generic OpenAI lane like the rest of the passthrough aggregators.
+	Register("atlascloud", func() Executor { return ForwardOpenAI })
+	Register("lightning", func() Executor { return ForwardOpenAI })
+	Register("nararoute", func() Executor { return ForwardOpenAI })
 	Register("publicai", func() Executor { return ForwardOpenAI })
 	Register("nscale", func() Executor { return ForwardOpenAI })
 	Register("novita", func() Executor { return ForwardOpenAI })
@@ -270,6 +275,9 @@ func RegisterAll() {
 	// the session tokens, the nested request array and the line stream are not
 	// anything the shared passthrough can express.
 	Register("gemini-web", func() Executor { return ForwardGeminiWeb })
+	// Gemini Free rides the public relay, not gemini-web's session lane:
+	// the aliases point at gfree, never at gemini-web (§3 isolation).
+	Register("gfree", func() Executor { return ForwardGeminiFree })
 	// grok-web posts to grok.com's conversations/new behind Cloudflare with a
 	// browser Cookie header and answers NDJSON, not an OpenAI stream — the
 	// shared passthrough cannot express the handshake or the wire shape.

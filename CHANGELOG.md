@@ -35,7 +35,11 @@ classification, Codex CLI 0.167.1, SenseNova-intl, thinking levels in
 skipping maxed-out backoff accounts). Three n9router features close the
 release: a Sonnet 4.6 auto-disable (off by default), a per-account health
 monitor with a cooldown countdown in Quota Tracker, and per-window usage
-resets with colour-coded quota badges for API keys.
+resets with colour-coded quota badges for API keys. Seven more
+serenhope ports close the release: FreePI keyless search, the ZCode
+bonus claim, four aggregator providers, the Anthropic live catalog,
+bulk edit for custom models and API keys, a cookie-format guide in the
+connect modal, and Gemini Free through a public relay.
 
 ### Added
 - **LoopGuard sequence + text-loop detection (port of VansRouter)** — the
@@ -349,6 +353,86 @@ resets with colour-coded quota badges for API keys.
   request budgets. The Usage Reports tab itself (periods incl. Today and
   custom `<n>d` / `<n>h` windows, breakdowns by API key / model /
   provider / endpoint) already existed and needed no new work.
+- **FreePI keyless web search (port of serenhope)** — a third search lane
+  beside Keenable (needs an account) and SearXNG (needs an instance):
+  `fpsearch` posts a JSON-RPC `tools/call web_search` to
+  `https://api.freepi.ai/mcp/web` with no auth header at all, 20s
+  timeout, `max_results` clamped to 20, and the MCP text-list response
+  normalized the same way the other lanes are (numbered blocks, first
+  `https?://` line as the URL, rest as the snippet). Reachable as
+  `fpsearch/search` on `POST /v1/search` or as a combo member; base URL
+  overridable with `ZROUTERX_FREEPI_SEARCH_URL`. No 180s cache: neither
+  of the existing lanes caches, so none was added here.
+- **ZCode bonus claim (port of serenhope)** — promotional ZCode plans
+  (e.g. ZCODE WEEKEND BUILD) can now be previewed and claimed from the
+  dashboard: `GET /api/providers/glm/bonus` (optional `?connectionId=`,
+  otherwise every `glm`/`zcode`/`zc` account with a plan) and
+  `POST /api/providers/glm/bonus` (`{plan_id, connectionId?,
+  captchaVerifyParam?}`), reusing the ZCode usage helpers for the token
+  precedence (`zcodeJwtToken` → `zaiBusinessToken` → `accessToken` →
+  `apiKey`) and the deterministic device id. Claim codes are mapped:
+  0/200 success, 1003 already claimed, 1005 quota exhausted, 3007
+  captcha required — the last returns `verifyRequired` with the ZCode
+  verify URL and app deep link instead of a headless-browser fallback.
+  The UI lives in Quota Tracker: a Bonus button per GLM-family account
+  opens the vouchers modal with a 1-click Claim per plan.
+- **AtlasCloud, Lightning AI, NaraRoute aggregators (port of
+  serenhope)** — three OpenAI-compatible passthrough providers
+  (`passthroughModels`, live list via `ModelsFetcher`, no static
+  catalog): AtlasCloud (`api.atlascloud.ai`), Lightning AI
+  (`lightning.ai`), NaraRoute (`router.bynara.id`). W&B Inference was
+  already registered as `wandb` and was not re-added. Each ships its
+  official logo as an SVG under `web/public/providers/`; the two
+  alias-only newcomers below share their brand's mark instead.
+- **Anthropic live model catalog (port of serenhope, upstream PR
+  #5432)** — `/v1/models` now asks `api.anthropic.com/v1/models?limit=1000`
+  with the connection's own key (`x-api-key` + `anthropic-version:
+  2023-06-01`) and publishes what the key can actually use, replacing
+  the 3 static ids; a failed or keyless fetch falls back to the static
+  registry, and a pinned `enabledModels` list still wins. Cached 5
+  minutes (60s negative), singleflight-collapsed like the other live
+  resolvers.
+- **Bulk edit for custom models + API keys (port of serenhope)** —
+  `PATCH /api/models/custom/bulk` (`{keys, patch, renames}`: rename,
+  Owned by, context window, in/out multipliers, target model; missing
+  models are reported, not fatal; rename collisions vs a same-provider
+  model or a combo reject the whole call, and renames reconcile combo
+  members, key allowlists, model aliases, and disabled-provider lists in
+  one transaction) and `PATCH /api/keys/bulk` (`{ids, patch}`, reusing
+  the single-key update path per key, so validation, audit, and cache
+  invalidation match; missing keys are reported, not fatal). Both have
+  "Edit N models" / "Edit N keys" dialogs from the batch bars (models:
+  Edit appears only when the selection holds custom models; keys: with a
+  Select-all-N shortcut). Material key bytes, secrets, the permission
+  map, and `isActive` stay out of bulk edits. Note: `targetModel` is
+  stored as validated metadata (cycle-checked) but is **not** a routing
+  re-point yet — a custom model's id is still the id sent upstream, so
+  honouring a target needs a cached lookup in `resolveModel`, left as a
+  follow-up. Four new fields land on `db.CustomModel` (`OwnedBy`,
+  `InputMultiplier`, `OutputMultiplier`, `TargetModel`); old rows read
+  them as zero/unset with no migration.
+- **Cookie-format guide in the connect modal (port of serenhope)** —
+  the Add Connection modal now shows a per-provider guide for all 14
+  web-cookie providers (site, cookie/value/header/storage kind, required
+  and optional names, paste format, DevTools steps, notes) from
+  `web/src/lib/cookie-guide.ts`, next to the existing auth hint and
+  JSON tab. `chatgpt-web` and `kimi-web` have guides too even though
+  they carry no registry entry; unknown ids show nothing rather than
+  crashing.
+- **Gemini Free via public relay (port of serenhope)** — a new `gfree`
+  provider chats Gemini with no cookie and no key through the public
+  relay at `leovandyz.web.id/api/chat/stream` (the direct web endpoint
+  429s datacenter IPs). Models `gemini-3.1-pro/flash/flash-lite`,
+  `gemini-2.5-pro/flash` (aliased onto the 3.1 family upstream), and
+  `gemini-2.0-flash-thinking`, plus presets 1–6; per-model default
+  personas prefix `systemInstruction` for 3.1-pro/flash, image parts
+  ride as relay attachments, and `web_search` is forwarded when the
+  request asks for it. Relay URL overridable with
+  `ZROUTERX_GEMINI_FREE_URL`. The registry carries a notice saying so
+  plainly: **every request passes through a third party the operator
+  does not control** — for a private session, use gemini-web with your
+  own cookie instead. The lane never delegates to gemini-web, even
+  when a credential is present: the two providers stay isolated.
 
 ### Removed
 - **Telegram Group card** from the TopBar resources menu, and the

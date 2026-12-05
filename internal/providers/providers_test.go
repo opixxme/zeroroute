@@ -4,6 +4,8 @@ package providers
 
 import (
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -502,6 +504,118 @@ func TestSerenhopeBatchRegistration(t *testing.T) {
 		}
 		if ProviderModels["deepai"][0] != "text2img" {
 			t.Errorf("deepai models = %v, want [text2img]", ProviderModels["deepai"])
+		}
+	})
+
+	// Serenhope 2026-11-29 batch: AtlasCloud, Lightning AI, NaraRoute.
+	// W&B Inference from the same batch already shipped (see "wandb").
+	for _, tc := range []struct {
+		id, name, base, modelsURL, keyURL string
+	}{
+		{"atlascloud", "AtlasCloud", "https://api.atlascloud.ai/v1/chat/completions", "https://api.atlascloud.ai/v1/models", "https://atlascloud.ai/dashboard/api-keys"},
+		{"lightning", "Lightning AI", "https://lightning.ai/api/v1/chat/completions", "https://lightning.ai/api/v1/models", "https://lightning.ai/settings/keys"},
+		{"nararoute", "NaraRoute", "https://router.bynara.id/v1/chat/completions", "https://router.bynara.id/v1/models", "https://router.bynara.id/keys"},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			cfg, ok := KnownProviders[tc.id]
+			if !ok {
+				t.Fatalf("%s missing from KnownProviders", tc.id)
+			}
+			if cfg.BaseURL != tc.base {
+				t.Errorf("%s BaseURL = %q, want %q", tc.id, cfg.BaseURL, tc.base)
+			}
+			if cfg.AuthScheme != "bearer" || cfg.AuthHeader != "Authorization" {
+				t.Errorf("%s auth = %q/%q", tc.id, cfg.AuthHeader, cfg.AuthScheme)
+			}
+			meta, ok := ProviderRegistry[tc.id]
+			if !ok {
+				t.Fatalf("%s missing from ProviderRegistry", tc.id)
+			}
+			if meta.Name != tc.name || meta.Alias != tc.id || meta.Category != CategoryAPIKey || meta.AuthType != "apikey" {
+				t.Errorf("%s meta = %+v", tc.id, meta)
+			}
+			if !meta.PassthroughModels || meta.ModelsFetcher == nil || meta.ModelsFetcher.URL != tc.modelsURL || meta.ModelsFetcher.Type != "openai" {
+				t.Errorf("%s fetcher = %+v, want openai %q", tc.id, meta.ModelsFetcher, tc.modelsURL)
+			}
+			if meta.Notice == nil || meta.Notice.APIKeyURL != tc.keyURL {
+				t.Errorf("%s key URL = %+v, want %q", tc.id, meta.Notice, tc.keyURL)
+			}
+			if _, ok := ProviderModels[tc.id]; ok {
+				t.Errorf("%s must not pin a static catalog — passthroughModels reads the live list", tc.id)
+			}
+		})
+	}
+
+	t.Run("gfree", func(t *testing.T) {
+		cfg, ok := KnownProviders["gfree"]
+		if !ok {
+			t.Fatal("gfree missing from KnownProviders")
+		}
+		if cfg.BaseURL != "https://leovandyz.web.id/api/chat/stream" {
+			t.Errorf("gfree BaseURL = %q", cfg.BaseURL)
+		}
+		if !cfg.NoAuth {
+			t.Error("gfree expected NoAuth=true (anonymous relay, no cookie/key)")
+		}
+		if !IsNoAuthProvider("gfree") {
+			t.Error("gfree must read as a no-auth provider for /v1/models publication")
+		}
+		meta, ok := ProviderRegistry["gfree"]
+		if !ok {
+			t.Fatal("gfree missing from ProviderRegistry")
+		}
+		if meta.Name != "Gemini Free" || meta.Alias != "gfree" || meta.Category != CategoryFree || meta.AuthType != "none" || !meta.NoAuth {
+			t.Errorf("gfree meta = %+v", meta)
+		}
+		if meta.Notice == nil || !strings.Contains(meta.Notice.Text, "leovandyz.web.id") {
+			t.Errorf("gfree notice must name the third-party relay: %+v", meta.Notice)
+		}
+		models := ProviderModels["gfree"]
+		if len(models) != 6 {
+			t.Fatalf("gfree models = %d, want 6", len(models))
+		}
+		for _, want := range []string{"gemini-3.1-pro", "gemini-3.1-flash", "gemini-3.1-flash-lite", "gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash-thinking"} {
+			found := false
+			for _, m := range models {
+				if m == want {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Errorf("gfree models missing %q: %v", want, models)
+			}
+		}
+		// The relay lane is its own provider: neither alias may fall
+		// through to the cookie lane.
+		if ResolveAlias("gemini-free") != "gfree" || ResolveAlias("gemini-anon") != "gfree" {
+			t.Errorf("gemini-free/gemini-anon resolve to %q/%q, want gfree", ResolveAlias("gemini-free"), ResolveAlias("gemini-anon"))
+		}
+	})
+
+	t.Run("fpsearch", func(t *testing.T) {
+		cfg, ok := KnownProviders["fpsearch"]
+		if !ok {
+			t.Fatal("fpsearch missing from KnownProviders")
+		}
+		if cfg.BaseURL != "https://api.freepi.ai/mcp/web" || cfg.SearchURL != "https://api.freepi.ai/mcp/web" || cfg.SearchMethod != "POST" {
+			t.Errorf("fpsearch config = %+v", cfg)
+		}
+		if !cfg.NoAuth {
+			t.Error("fpsearch expected NoAuth=true (keyless JSON-RPC search)")
+		}
+		meta, ok := ProviderRegistry["fpsearch"]
+		if !ok {
+			t.Fatal("fpsearch missing from ProviderRegistry")
+		}
+		if meta.Name != "FreePI Search" || meta.Alias != "fpsearch" || meta.Category != CategoryFree || meta.AuthType != "none" || !meta.NoAuth {
+			t.Errorf("fpsearch meta = %+v", meta)
+		}
+		if !slices.Contains(meta.ServiceKinds, "webSearch") {
+			t.Errorf("fpsearch serviceKinds = %v, want webSearch", meta.ServiceKinds)
+		}
+		if ResolveAlias("freepi-search") != "fpsearch" || ResolveAlias("fp-search") != "fpsearch" {
+			t.Errorf("freepi-search/fp-search resolve to %q/%q, want fpsearch", ResolveAlias("freepi-search"), ResolveAlias("fp-search"))
 		}
 	})
 }

@@ -1422,6 +1422,54 @@ var ProviderRegistry = map[string]ProviderMeta{
 		ServiceKinds: []string{"llm"},
 		Website:      "https://wandb.ai",
 	},
+	// AtlasCloud, Lightning AI and NaraRoute (serenhope registry
+	// 2026-11-29): OpenAI-compatible aggregators, pay-as-you-go with a
+	// free tier. No static catalog: passthroughModels accepts whatever
+	// the key may call, and the live list comes from the per-connection
+	// import (ModelsFetcher). W&B Inference from the same batch already
+	// shipped in this registry (see "wandb" above).
+	"atlascloud": {
+		ID:                "atlascloud",
+		Name:              "AtlasCloud",
+		Alias:             "atlascloud",
+		Category:          CategoryAPIKey,
+		AuthType:          "apikey",
+		Color:             "#2563EB",
+		Icon:              "cloud",
+		ServiceKinds:      []string{"llm"},
+		Website:           "https://atlascloud.ai",
+		Notice:            &Notice{APIKeyURL: "https://atlascloud.ai/dashboard/api-keys"},
+		PassthroughModels: true,
+		ModelsFetcher:     &Fetcher{URL: "https://api.atlascloud.ai/v1/models", Type: "openai"},
+	},
+	"lightning": {
+		ID:                "lightning",
+		Name:              "Lightning AI",
+		Alias:             "lightning",
+		Category:          CategoryAPIKey,
+		AuthType:          "apikey",
+		Color:             "#F59E0B",
+		Icon:              "bolt",
+		ServiceKinds:      []string{"llm"},
+		Website:           "https://lightning.ai",
+		Notice:            &Notice{APIKeyURL: "https://lightning.ai/settings/keys"},
+		PassthroughModels: true,
+		ModelsFetcher:     &Fetcher{URL: "https://lightning.ai/api/v1/models", Type: "openai"},
+	},
+	"nararoute": {
+		ID:                "nararoute",
+		Name:              "NaraRoute",
+		Alias:             "nararoute",
+		Category:          CategoryAPIKey,
+		AuthType:          "apikey",
+		Color:             "#10B981",
+		Icon:              "route",
+		ServiceKinds:      []string{"llm"},
+		Website:           "https://bynara.id",
+		Notice:            &Notice{APIKeyURL: "https://router.bynara.id/keys"},
+		PassthroughModels: true,
+		ModelsFetcher:     &Fetcher{URL: "https://router.bynara.id/v1/models", Type: "openai"},
+	},
 	"ollama-cloud": {
 		ID:                "ollama-cloud",
 		Name:              "Ollama Cloud",
@@ -3573,6 +3621,23 @@ var ProviderRegistry = map[string]ProviderMeta{
 		ServiceKinds: []string{"webSearch"},
 		Website:      "https://docs.searxng.org",
 	},
+	"fpsearch": {
+		// FreePI keyless web search (serenhope registry freepi-search.js):
+		// a JSON-RPC tools/call web_search at api.freepi.ai/mcp/web, no
+		// auth, no instance of your own — the third search lane next to
+		// Keenable (needs an account) and SearXNG (needs an instance).
+		ID:           "fpsearch",
+		Name:         "FreePI Search",
+		Alias:        "fpsearch",
+		Category:     CategoryFree,
+		AuthType:     "none",
+		Color:        "#3B82F6",
+		Icon:         "travel_explore",
+		Priority:     999,
+		NoAuth:       true,
+		ServiceKinds: []string{"webSearch"},
+		Website:      "https://freepi.ai",
+	},
 	"tortoise": {
 		ID:           "tortoise",
 		Name:         "Tortoise TTS",
@@ -4915,6 +4980,25 @@ var ProviderRegistry = map[string]ProviderMeta{
 		AuthHint:     "Optional. Works with no cookie at all — an anonymous gemini.google.com session reaches one model. To reach the others, copy the WHOLE cookie header of a signed-in tab (DevTools → Application → Cookies) including __Secure-1PSIDTS. That cookie is what carries the session into the model registry; without it the site answers as an anonymous visitor, so the session stays on one model. IMPORTANT: copy the cookies from an Incognito window that you close right after, not from a normal tab. Google rotates __Secure-1PSIDTS every few minutes, and a browser that is still open keeps rotating the same session — the router and the browser then cancel each other's session out and the account is signed out. A closed Incognito window is not rotating anything, so the router's renewal is the only one.",
 		ServiceKinds: []string{"llm"},
 		Website:      "https://gemini.google.com",
+	},
+	"gfree": {
+		// Gemini Free (serenhope registry gemini-free.js): anonymous Gemini
+		// web chat with no cookie and no key, through the public relay at
+		// leovandyz.web.id (the direct web endpoint 429s datacenter IPs).
+		// The relay speaks for gemini.google.com, so every request passes
+		// through a third party the operator does not control.
+		ID:           "gfree",
+		Name:         "Gemini Free",
+		Alias:        "gfree",
+		Category:     CategoryFree,
+		AuthType:     "none",
+		Color:        "#1C7DFF",
+		Icon:         "auto_awesome",
+		Priority:     55,
+		NoAuth:       true,
+		ServiceKinds: []string{"llm"},
+		Website:      "https://gemini.google.com",
+		Notice:       &Notice{Text: "Gemini Free chats anonymously through a public relay (leovandyz.web.id) in front of gemini.google.com — no cookie, no key, and no account on the relay. Traffic passes through a third party; for a private session use gemini-web with your own cookie instead."},
 	},
 	"selfhosted-tts": {
 		ID:           "selfhosted-tts",

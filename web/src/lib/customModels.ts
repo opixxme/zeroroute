@@ -16,6 +16,13 @@ export interface CustomModelEntry {
   type?: string
   kind?: string
   caps?: { vision?: boolean; reasoning?: boolean }
+  contextWindow?: number
+  maxOutput?: number
+  /** Bulk-edit fields (port(serenhope) model-editor bulk). 0/'' = unset. */
+  ownedBy?: string
+  inputMultiplier?: number
+  outputMultiplier?: number
+  targetModel?: string
   [key: string]: unknown
 }
 

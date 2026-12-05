@@ -966,6 +966,14 @@ func (h *MediaHandler) forwardMediaRequest(w http.ResponseWriter, r *http.Reques
 					continue
 				}
 			}
+			if freepiSearchEndpoint(endpoint) && isFreepiSearchProvider(subInfo.Provider) {
+				if err := h.handleFreepiSearch(w, r, body, endpoint, subInfo); err == nil {
+					return
+				} else {
+					lastErr, lastStatus = searchErrorParts(err)
+					continue
+				}
+			}
 			if (endpoint == "/v1/images/generations" || endpoint == "/images/generations" ||
 				endpoint == "/v1/images/edits" || endpoint == "/images/edits") && (subInfo.Provider == "antigravity" || subInfo.Provider == "ag") {
 				if err := h.handleAntigravityImage(w, r, body, subInfo); err == nil {
@@ -1260,6 +1268,14 @@ func (h *MediaHandler) forwardMediaRequest(w http.ResponseWriter, r *http.Reques
 	// needs no key, so its search lane is adapted rather than forwarded.
 	if searxngEndpoint(endpoint) && isSearxngProvider(modelInfo.Provider) {
 		if err := h.handleSearxng(w, r, body, endpoint, modelInfo); err != nil {
+			writeSearchError(w, err)
+		}
+		return
+	}
+	// FreePI Search answers a keyless MCP JSON-RPC web_search, so its search
+	// lane is adapted rather than forwarded.
+	if freepiSearchEndpoint(endpoint) && isFreepiSearchProvider(modelInfo.Provider) {
+		if err := h.handleFreepiSearch(w, r, body, endpoint, modelInfo); err != nil {
 			writeSearchError(w, err)
 		}
 		return

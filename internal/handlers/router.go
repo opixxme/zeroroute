@@ -240,6 +240,12 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	// GLM Reset Cards (Z.ai international)
 	r.Get("/api/usage/{connectionId}/glm-reset-cards", dashH.HandleGetGLMResetCards)
 	r.Post("/api/usage/{connectionId}/glm-reset-cards", dashH.HandleRedeemGLMResetCard)
+	// ZCode bonus vouchers (port(serenhope)): preview + claim of the
+	// promotional plans on https://zcode.z.ai for the glm/zcode/zc family.
+	// Registered here as well as in dashboard.RegisterRoutes (a tests-only
+	// table): a route registered there alone 404s on the real server.
+	r.Get("/api/providers/glm/bonus", dashH.HandleGetZCodeBonus)
+	r.Post("/api/providers/glm/bonus", dashH.HandleClaimZCodeBonus)
 
 	// Cache Analytics & Management
 	r.Get("/api/cache", dashH.HandleGetCache)
@@ -385,6 +391,10 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	r.Get("/api/keys/{id}/hidden-models", dashH.HandleGetApiKeyHiddenModels)
 	r.Put("/api/keys/{id}/hidden-models", dashH.HandleSetApiKeyHiddenModels)
 	r.Put("/api/keys/{id}", dashH.HandleUpdateApiKey)
+	// Bulk edit (port(serenhope)): registered here as well as in
+	// dashboard.RegisterRoutes (the tests-only table) — a route added there
+	// alone 404s on the real server.
+	r.Patch("/api/keys/bulk", dashH.HandleBulkEditApiKeys)
 	r.Get("/api/plans", dashH.HandleListPlans)
 	r.Post("/api/plans", dashH.HandleCreatePlan)
 	r.Get("/api/plans/{id}", dashH.HandleGetPlan)
@@ -402,6 +412,10 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	r.Get("/api/models/custom", dashH.HandleGetCustomModels)
 	r.Get("/api/models/caps", dashH.HandleGetModelCaps)
 	r.Post("/api/models/custom", dashH.HandleSaveCustomModel)
+	// Bulk edit (port(serenhope) PATCH /api/model-editor/bulk): registered
+	// here as well as in dashboard.RegisterRoutes for the same reason as
+	// the keys bulk route above.
+	r.Patch("/api/models/custom/bulk", dashH.HandleBulkEditCustomModels)
 	r.Delete("/api/models/custom/{key}", dashH.HandleDeleteCustomModel)
 	r.Get("/api/models/disabled", dashH.HandleGetDisabledModels)
 	// mediaH needs the chat handler every chat-lane probe is forwarded through,

@@ -11,8 +11,11 @@
     canDisable?: boolean
     /** True when at least one selected row is a custom model (deletable). */
     canDelete?: boolean
+    /** True when at least one selected row is a custom model (bulk-editable). */
+    canEdit?: boolean
     onToggleAll: () => void
     onTest: () => void
+    onEdit?: () => void
     onDisable: () => void
     onEnable: () => void
     onDelete: () => void
@@ -24,8 +27,10 @@
     busy = false,
     canDisable = true,
     canDelete = true,
+    canEdit = true,
     onToggleAll,
     onTest,
+    onEdit,
     onDisable,
     onEnable,
     onDelete,
@@ -64,6 +69,11 @@
 
     <button type="button" class={actionClass()} onclick={onTest} disabled={busy} title={t('Send a minimal request to each selected model')}>
       <span class="material-symbols-outlined text-[14px]">science</span>{t('Test selected')}</button>
+
+    {#if onEdit && canEdit}
+      <button type="button" class={actionClass()} onclick={onEdit} disabled={busy} title={t('Edit the selected custom models in one call')}>
+        <span class="material-symbols-outlined text-[14px]">edit</span>{t('Edit selected')}</button>
+    {/if}
 
     {#if canDisable}
       <button type="button" class={actionClass()} onclick={onDisable} disabled={busy} title={t('Hide the selected models from this provider')}>

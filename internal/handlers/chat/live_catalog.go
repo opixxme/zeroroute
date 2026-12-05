@@ -65,6 +65,12 @@ var (
 var (
 	kiroCatalogBaseURL = "https://q.%s.amazonaws.com"
 	grokCLICatalogURL  = grokCLIBaseURL + "/models"
+	// Anthropic publishes its live catalog at /v1/models (upstream PR #5432,
+	// ported via serenhope): one page, limit 1000, which covers the whole
+	// catalog today. No cursor is followed — a catalog larger than 1000
+	// entries would need `after` pagination, which upstream does not do
+	// either.
+	anthropicCatalogURL = "https://api.anthropic.com/v1/models?limit=1000"
 )
 
 // LiveCapabilities is the capability block a live resolver can publish
@@ -160,6 +166,10 @@ func (h *ChatHandler) resolveLiveCatalog(ctx context.Context, conn *models.Provi
 	case providerID == "grok-cli":
 		fetch = func(ctx context.Context, token string) []LiveModel {
 			return h.fetchGrokCLILiveCatalog(ctx, conn, connData, token)
+		}
+	case providerID == "anthropic":
+		fetch = func(ctx context.Context, token string) []LiveModel {
+			return h.fetchAnthropicLiveCatalog(ctx, conn, token)
 		}
 	case providerID == "zed":
 		fetch = func(ctx context.Context, token string) []LiveModel {
@@ -468,6 +478,66 @@ func (h *ChatHandler) fetchGrokCLILiveCatalog(ctx context.Context, conn *models.
 		return nil
 	}
 	return parseGrokCLILiveModels(body)
+}
+
+// ---- Anthropic (upstream PR #5432) ----
+
+// fetchAnthropicLiveCatalog ports upstream's anthropic resolver: the key's
+// live catalog from GET /v1/models, falling back to the static registry when
+// the call fails (the caller treats an empty result as "no live catalog").
+// The request carries the same x-api-key + anthropic-version the chat lane
+// sends, so a key the chat lane accepts is the key the catalog is read with.
+func (h *ChatHandler) fetchAnthropicLiveCatalog(ctx context.Context, conn *models.ProviderConnection, accessToken string) []LiveModel {
+	reqCtx, cancel := context.WithTimeout(ctx, liveCatalogFastHTTP)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, anthropicCatalogURL, nil)
+	if err != nil {
+		return nil
+	}
+	req.Header.Set("x-api-key", accessToken)
+	req.Header.Set("anthropic-version", "2023-06-01")
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := h.Client.Do(req)
+	if err != nil {
+		log.Warn("models", "anthropic catalog fetch failed", "conn", conn.ID, "error", err)
+		return nil
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		log.Warn("models", "anthropic catalog rejected", "conn", conn.ID, "status", resp.StatusCode)
+		return nil
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return nil
+	}
+	return parseAnthropicLiveModels(body)
+}
+
+// parseAnthropicLiveModels reads the `data` array the /v1/models endpoint
+// returns ({id, display_name, created_at, type}), keeping the first
+// occurrence of each id. Entries without an id are skipped.
+func parseAnthropicLiveModels(body []byte) []LiveModel {
+	var payload struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	if json.Unmarshal(body, &payload) != nil {
+		return nil
+	}
+	seen := make(map[string]bool, len(payload.Data))
+	out := make([]LiveModel, 0, len(payload.Data))
+	for _, entry := range payload.Data {
+		id := strings.TrimSpace(entry.ID)
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, LiveModel{ID: id})
+	}
+	return out
 }
 
 // ---- OpenAI/Anthropic-compatible nodes ----

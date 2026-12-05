@@ -26,6 +26,8 @@
   import Menu from '../../lib/ui/Menu.svelte'
   import MenuItem from '../../lib/ui/MenuItem.svelte'
   import ApiKeyPolicyModal from './ApiKeyPolicyModal.svelte'
+  import BulkEditKeysDialog from './BulkEditKeysDialog.svelte'
+  import type { APIKeyPolicy } from '../../api/client'
   import {
     batchSummary,
     isBatchBusy,
@@ -51,6 +53,7 @@
   let busyId = $state<string | null>(null)
   let selectedIds = $state<string[]>([])
   let batchBusy = $state(false)
+  let showBulkEditKeys = $state(false)
   // Search, filter and sort. All three are client-side over the list this
   // component was already handed: a key list is small (tens, not thousands), so
   // a round trip per keystroke would cost more than the filtering does. The
@@ -521,6 +524,23 @@
     return runBatchAction('deleted', (id) => api.deleteApiKey(id))
   }
 
+  // Bulk edit (port(serenhope)): one shared policy body for every selected
+  // key, in one request. Keys the server reports missing or failed stay
+  // selected so the operator can see which rows still need attention; the
+  // rest are cleared with the selection.
+  async function handleBulkEditKeysApply(payload: { patch: Omit<APIKeyPolicy, 'permissions'> }) {
+    const res = await api.bulkEditApiKeys({ ids: selectedIds, patch: payload.patch })
+    showBulkEditKeys = false
+    const keep = new Set([...res.missing, ...res.failed.map((f) => f.id)])
+    selectedIds = selectedIds.filter((id) => keep.has(id))
+    const summary = [`${res.updated.length} updated`]
+    if (res.missing.length > 0) summary.push(`${res.missing.length} no longer exist`)
+    if (res.failed.length > 0) summary.push(`${res.failed.length} failed: ${res.failed.map((f) => f.id).join(', ')}`)
+    if (res.failed.length > 0) notifications.error(`${summary.join(', ')}.`)
+    else notifications.success(`${summary.join(', ')}.`)
+    onRefresh?.()
+  }
+
  </script>
 
 <Card padding="md" class="space-y-4">
@@ -741,6 +761,20 @@
       <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2">
         <span class="text-xs text-text-main">{selectedIds.length} selected</span>
         <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            disabled={isBatchBusy(batchBusy, selectedIds)}
+            onclick={() => (selectedIds = apiKeys.map((k) => k.id))}
+            class="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[11px] text-text-main transition-colors hover:bg-surface-3 disabled:opacity-50"
+          >
+            <span class="material-symbols-outlined text-[14px]">select_all</span>{t('Select all')} ({apiKeys.length})</button>
+          <button
+            type="button"
+            disabled={isBatchBusy(batchBusy, selectedIds)}
+            onclick={() => (showBulkEditKeys = true)}
+            class="flex items-center gap-1 rounded-lg border border-brand-500/30 px-2 py-1 text-[11px] text-brand-500 transition-colors hover:bg-brand-500/10 disabled:opacity-50"
+          >
+            <span class="material-symbols-outlined text-[14px]">edit</span>{t('Edit')}</button>
           <button
             type="button"
             disabled={isBatchBusy(batchBusy, selectedIds)}
@@ -1185,3 +1219,10 @@
     }}
   />
 {/if}
+
+<BulkEditKeysDialog
+  isOpen={showBulkEditKeys}
+  count={selectedIds.length}
+  onClose={() => (showBulkEditKeys = false)}
+  onApply={handleBulkEditKeysApply}
+/>

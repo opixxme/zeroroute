@@ -201,6 +201,11 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		r.Get("/keys/{id}/hidden-models", h.HandleGetApiKeyHiddenModels)
 		r.Put("/keys/{id}/hidden-models", h.HandleSetApiKeyHiddenModels)
 		r.Put("/keys/{id}", h.HandleUpdateApiKey)
+		// Bulk edit (port(serenhope)): one shared policy body applied to many
+		// keys through the single-key update. Registered here as well as in
+		// internal/handlers/router.go (the real server): the tests-only
+		// table alone would 404 the handler in production.
+		r.Patch("/keys/bulk", h.HandleBulkEditApiKeys)
 
 		// F-3 Plans: reusable policy templates the keys inherit from.
 		r.Get("/plans", h.HandleListPlans)
@@ -270,6 +275,10 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		r.Get("/models/custom", h.HandleGetCustomModels)
 		r.Get("/models/caps", h.HandleGetModelCaps)
 		r.Post("/models/custom", h.HandleSaveCustomModel)
+		// Bulk edit (port(serenhope) PATCH /api/model-editor/bulk): shared
+		// fields + per-model renames in one call. Registered here as well as
+		// in internal/handlers/router.go (the real server).
+		r.Patch("/models/custom/bulk", h.HandleBulkEditCustomModels)
 		r.Delete("/models/custom/{key}", h.HandleDeleteCustomModel)
 		r.Delete("/models/custom/*", h.HandleDeleteCustomModel)
 		r.Get("/models/disabled", h.HandleGetDisabledModels)
@@ -326,6 +335,14 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		// GLM Reset Cards (Z.ai international). Only for provider == "glm".
 		r.Get("/usage/{connectionId}/glm-reset-cards", h.HandleGetGLMResetCards)
 		r.Post("/usage/{connectionId}/glm-reset-cards", h.HandleRedeemGLMResetCard)
+
+		// ZCode bonus vouchers (port(serenhope)): preview + claim of the
+		// promotional plans on https://zcode.z.ai for the glm/zcode/zc
+		// family. Registered here as well as in internal/handlers/router.go
+		// (the real server): the tests-only table alone would 404 the
+		// handler in production.
+		r.Get("/providers/glm/bonus", h.HandleGetZCodeBonus)
+		r.Post("/providers/glm/bonus", h.HandleClaimZCodeBonus)
 
 		// FASE 10.1 free-tier live tracking: each tracked provider's budget and
 		// this period's spend. The free-tier page polls it every 60s and joins

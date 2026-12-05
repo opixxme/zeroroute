@@ -13,6 +13,7 @@
   import { planBulkAdd } from '../../lib/bulk-add'
   import { MAX_JSON_PREVIEW_ROWS, parseCookiesJson, planJsonAccounts, type JsonAccountPlan } from '../../lib/cookies-json'
   import { splitCookieHeader, combineCookieFields } from '../../lib/cookieSplit'
+  import { getCookieGuide } from '../../lib/cookie-guide'
 
   interface Props {
     isOpen: boolean
@@ -62,6 +63,11 @@
   let catalogItem = $derived(PROVIDER_CATALOG.find((p) => p.id === providerId))
   let providerAuthType = $derived(catalogItem?.authType || '')
   let providerAuthHint = $derived(catalogItem?.authHint || '')
+  // Paste-format guide for this provider (site, cookie names, paste shape,
+  // DevTools steps). Pure data lookup: undefined for providers without a
+  // guide, including ids the catalog does not serve, so this never crashes
+  // when catalogItem is missing.
+  let cookieGuide = $derived(getCookieGuide(providerId))
   let providerWebsite = $derived(catalogItem?.website || '')
   let isCookie = $derived(providerAuthType === 'cookie' || catalogItem?.category === 'webCookie')
   // A browser-login provider stores a pasted session credential, not an API key.
@@ -947,6 +953,42 @@
                   </a>
                 {/if}
               </p>
+            {/if}
+
+            {#if isCookie && cookieGuide}
+              <!--
+                Cookie format guide: which cookies this provider reads, in
+                what shape to paste them, and where to copy them from. It
+                complements the catalog authHint above (which says where the
+                credential comes from in one line) instead of replacing it.
+              -->
+              <div class="rounded-[10px] border border-border-subtle bg-surface-2 p-3 flex flex-col gap-2">
+                <div class="flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-[16px] text-text-muted">cookie</span>
+                  <span class="text-xs font-semibold text-text-main">{t('How to get the cookie')}</span>
+                  <span class="text-xs text-text-muted font-mono">{cookieGuide.site}</span>
+                </div>
+                <p class="text-xs text-text-muted">
+                  {t('Paste as')}
+                  <code class="font-mono text-text-main">{cookieGuide.format}</code>
+                </p>
+                <p class="text-xs">
+                  <span class="font-medium text-text-main">{t('Required')}: </span>
+                  {#each cookieGuide.required as name, i (name)}<code class="font-mono text-text-main">{name}</code>{i < cookieGuide.required.length - 1 ? ', ' : ''}{/each}{#if cookieGuide.optional?.length}<span class="text-text-muted"> · {t('Optional')}: </span>{#each cookieGuide.optional as name, i (name)}<code class="font-mono text-text-muted">{name}</code>{i < cookieGuide.optional.length - 1 ? ', ' : ''}{/each}{/if}
+                </p>
+                <ol class="list-decimal ml-4 flex flex-col gap-0.5 text-xs text-text-muted">
+                  {#each cookieGuide.steps as step (step)}
+                    <li>{step}</li>
+                  {/each}
+                </ol>
+                {#if cookieGuide.notes?.length}
+                  <ul class="flex flex-col gap-0.5">
+                    {#each cookieGuide.notes as note (note)}
+                      <li class="text-[11px] text-text-muted">• {note}</li>
+                    {/each}
+                  </ul>
+                {/if}
+              </div>
             {/if}
 
             {#if genericWebLoginProviders.includes(providerId)}

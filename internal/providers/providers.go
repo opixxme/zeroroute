@@ -850,6 +850,14 @@ var KnownProviders = map[string]ProviderConfig{
 		DefaultAPIKey: "anonymous",
 		NoAuth:        true,
 	},
+	// Gemini Free: the public relay at leovandyz.web.id answers the chat
+	// stream (serenhope registry gemini-free.js transport.baseUrl). NoAuth:
+	// no cookie, no key. The relay URL is overridable at request time via
+	// ZROUTERX_GEMINI_FREE_URL / GEMINI_FREE_URL (see the executor).
+	"gfree": {
+		BaseURL: "https://leovandyz.web.id/api/chat/stream",
+		NoAuth:  true,
+	},
 	"antigravity": {
 		BaseURL:    "https://daily-cloudcode-pa.googleapis.com",
 		AuthHeader: "Authorization",
@@ -1393,6 +1401,25 @@ var KnownProviders = map[string]ProviderConfig{
 	// (pinned 632d84f5).
 	"wandb": {
 		BaseURL:    "https://api.inference.wandb.ai/v1/chat/completions",
+		AuthHeader: "Authorization",
+		AuthScheme: "bearer",
+	},
+	// AtlasCloud, Lightning AI and NaraRoute: mechanical passthroughs from
+	// the serenhope registry (2026-11-29). Pay-as-you-go aggregators with a
+	// free tier; the catalog is live-imported (ModelsFetcher), so no
+	// static model list is pinned here.
+	"atlascloud": {
+		BaseURL:    "https://api.atlascloud.ai/v1/chat/completions",
+		AuthHeader: "Authorization",
+		AuthScheme: "bearer",
+	},
+	"lightning": {
+		BaseURL:    "https://lightning.ai/api/v1/chat/completions",
+		AuthHeader: "Authorization",
+		AuthScheme: "bearer",
+	},
+	"nararoute": {
+		BaseURL:    "https://router.bynara.id/v1/chat/completions",
 		AuthHeader: "Authorization",
 		AuthScheme: "bearer",
 	},
@@ -2795,6 +2822,14 @@ var KnownProviders = map[string]ProviderConfig{
 		NoAuth:       true,
 		SearchURL:    "http://127.0.0.1:8888/search",
 		SearchMethod: "GET",
+	},
+	// FreePI keyless search (serenhope registry freepi-search.js): a JSON-RPC
+	// tools/call web_search at api.freepi.ai/mcp/web, no auth header at all.
+	"fpsearch": {
+		BaseURL:      "https://api.freepi.ai/mcp/web",
+		NoAuth:       true,
+		SearchURL:    "https://api.freepi.ai/mcp/web",
+		SearchMethod: "POST",
 	},
 	"comfyui": {
 		BaseURL:  "http://localhost:8188",

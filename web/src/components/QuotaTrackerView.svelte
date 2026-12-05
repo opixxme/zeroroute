@@ -17,6 +17,8 @@
     type ConnectionUsageResponse,
     type GLMResetCard,
     type ProviderConnection,
+    type ZCodeBonusClaimResponse,
+    type ZCodeBonusPlan,
   } from '../api/client'
   import {
     getCodexResetCreditExpiryLabel,
@@ -24,6 +26,12 @@
     getResetCreditWindowTitle,
     newResetCreditIdempotencyKey,
   } from '../lib/codexResetCredit'
+  import {
+    classifyZCodeBonusClaim,
+    formatZCodeBonusEndsAt,
+    formatZCodeBonusGrants,
+    type ZCodeBonusClaimKind,
+  } from '../lib/zcodeBonus'
   import { PROVIDER_CATALOG } from '../lib/providers'
   import { copyToClipboard } from '../lib/clipboard'
   import { emailPrivacy, formatEmailLabel } from '../lib/privacy'
@@ -373,6 +381,24 @@
   let glmResetCardConfirming = $state(false)
   let glmResetCardPending = $state<GLMResetCard | null>(null)
 
+  // ZCode Bonus Vouchers (port(serenhope)). One-click claim per plan; the
+  // result banner stays in the modal so the outcome (success / already
+  // claimed / exhausted / verify required) is visible next to the list.
+  let zcodeBonusConn = $state<ProviderConnection | null>(null)
+  let zcodeBonusPlans = $state<ZCodeBonusPlan[]>([])
+  let zcodeBonusLoading = $state(false)
+  let zcodeBonusClaiming = $state<string | null>(null)
+  let zcodeBonusError = $state('')
+  let zcodeBonusEmpty = $state('')
+  let zcodeBonusResult = $state<{
+    planId: string
+    kind: ZCodeBonusClaimKind
+    message: string
+    verifyRequired: boolean
+    verifyUrl?: string
+    appDeepLink?: string
+  } | null>(null)
+
   // Redeeming spends the credit for good, so the chooser is two-step: pick a
   // credit, then confirm the irreversible action. Ported from OmniRoute's
   // CodexResetCreditsModal.
@@ -546,6 +572,73 @@
       glmResetCardError = err instanceof Error ? err.message : 'Failed to redeem the GLM reset card.'
     } finally {
       glmResetCardConsuming = false
+    }
+  }
+
+  function closeZCodeBonus() {
+    if (zcodeBonusClaiming) return
+    zcodeBonusConn = null
+    zcodeBonusPlans = []
+    zcodeBonusError = ''
+    zcodeBonusEmpty = ''
+    zcodeBonusResult = null
+  }
+
+  async function openZCodeBonus(conn: ProviderConnection) {
+    zcodeBonusConn = conn
+    zcodeBonusPlans = []
+    zcodeBonusError = ''
+    zcodeBonusEmpty = ''
+    zcodeBonusResult = null
+    zcodeBonusLoading = true
+    try {
+      const res = await api.getZCodeBonus(conn.id)
+      if (res?.error) {
+        zcodeBonusError = res.error
+        zcodeBonusPlans = []
+      } else {
+        zcodeBonusPlans = res?.available?.[0]?.plans ?? []
+        if (zcodeBonusPlans.length === 0) {
+          zcodeBonusEmpty = res?.available?.[0]?.message || res?.message || ''
+        }
+      }
+    } catch (err) {
+      zcodeBonusError = err instanceof Error ? err.message : 'Failed to load ZCode bonus vouchers.'
+    } finally {
+      zcodeBonusLoading = false
+    }
+  }
+
+  async function claimZCodeBonus(plan: ZCodeBonusPlan) {
+    const conn = zcodeBonusConn
+    if (!conn || zcodeBonusClaiming) return
+    zcodeBonusClaiming = plan.planId
+    zcodeBonusError = ''
+    try {
+      const res: ZCodeBonusClaimResponse = await api.claimZCodeBonus({
+        plan_id: plan.planId,
+        connectionId: conn.id,
+      })
+      const classified = classifyZCodeBonusClaim(res)
+      zcodeBonusResult = {
+        planId: plan.planId,
+        kind: classified.kind,
+        message: classified.message,
+        verifyRequired: res.verifyRequired === true,
+        verifyUrl: res.verifyUrl,
+        appDeepLink: res.appDeepLink,
+      }
+      if (classified.kind === 'success' || classified.kind === 'alreadyClaimed') {
+        // The grant lands in the plan balance: re-read the preview so the
+        // claimed plan leaves the list, and refresh the quota rows.
+        const refreshed = await api.getZCodeBonus(conn.id)
+        zcodeBonusPlans = refreshed?.available?.[0]?.plans ?? zcodeBonusPlans
+        await refreshProvider(conn.id, conn.provider)
+      }
+    } catch (err) {
+      zcodeBonusError = err instanceof Error ? err.message : 'Failed to claim the bonus voucher.'
+    } finally {
+      zcodeBonusClaiming = null
     }
   }
 
@@ -1501,6 +1594,20 @@
                   </button>
                 {/if}
 
+                {#if conn.provider === 'glm' || conn.provider === 'zcode' || conn.provider === 'zc'}
+                  <button
+                    type="button"
+                    disabled={isLoading || rowBusy || zcodeBonusClaiming !== null}
+                    onclick={() => openZCodeBonus(conn)}
+                    aria-label={t('Check ZCode bonus vouchers')}
+                    title={t('Check ZCode bonus vouchers')}
+                    class="flex h-8 min-w-10 items-center justify-center gap-1 rounded-lg border px-2 text-[11px] font-medium tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-60 border-border-subtle bg-surface-2 text-text-muted hover:text-primary"
+                  >
+                    <span class="material-symbols-outlined text-[15px]">redeem</span>
+                    <span>{t('Bonus')}</span>
+                  </button>
+                {/if}
+
                 {#if (conn.provider === 'claude' || conn.provider === 'codex') && conn.authType === 'oauth'}
                   {@const isAutoPingActive = autoPingMaps[conn.provider]?.[conn.id] === true}
                   {@const hasSchedule =
@@ -2017,6 +2124,109 @@
             class="px-3 py-2 rounded-lg border border-border text-xs font-semibold text-text-main hover:bg-surface-2 transition-colors disabled:opacity-50 cursor-pointer"
           >{t('Close')}</button>
         {/if}
+      </div>
+    </div>
+  </div>
+{/if}
+
+{#if zcodeBonusConn}
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div
+      class="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+      onclick={closeZCodeBonus}
+      role="presentation"
+    ></div>
+    <div class="relative w-full max-w-md bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-elev)] p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-border-subtle mb-4">
+        <h2 class="text-lg font-semibold text-text-main">{t('ZCode Bonus Vouchers')}</h2>
+        <button
+          type="button"
+          onclick={closeZCodeBonus}
+          disabled={zcodeBonusClaiming !== null}
+          class="text-text-muted hover:text-text-main transition-colors disabled:opacity-50 cursor-pointer"
+          aria-label={t('Close')}
+        >
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <p class="text-xs text-text-muted mb-4">{t('Promotional plans for this ZCode account. Claiming adds the grant to your plan balance.')}</p>
+
+      {#if zcodeBonusResult}
+        <div
+          class="mb-4 rounded-lg border p-3 {zcodeBonusResult.kind === 'success' ||
+          zcodeBonusResult.kind === 'alreadyClaimed'
+            ? 'border-emerald-500/30 bg-emerald-500/10'
+            : zcodeBonusResult.kind === 'verifyRequired'
+              ? 'border-amber-500/30 bg-amber-500/10'
+              : 'border-red-500/30 bg-red-500/10'}"
+        >
+          <p class="text-sm font-medium text-text-main">{zcodeBonusResult.message}</p>
+          {#if zcodeBonusResult.verifyRequired}
+            <p class="mt-1 text-xs text-text-muted">{t('Complete the verification in the ZCode app, then claim again.')}</p>
+            <div class="mt-2 flex flex-wrap gap-2">
+              {#if zcodeBonusResult.verifyUrl}
+                <a
+                  href={zcodeBonusResult.verifyUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  class="px-2.5 py-1.5 rounded-lg bg-primary text-[11px] font-semibold text-white hover:bg-primary-hover transition-colors"
+                >{t('Open zcode.z.ai')}</a>
+              {/if}
+              {#if zcodeBonusResult.appDeepLink}
+                <a
+                  href={zcodeBonusResult.appDeepLink}
+                  class="px-2.5 py-1.5 rounded-lg border border-border text-[11px] font-semibold text-text-main hover:bg-surface-2 transition-colors"
+                >{t('Open ZCode app')}</a>
+              {/if}
+            </div>
+          {/if}
+        </div>
+      {/if}
+
+      {#if zcodeBonusLoading}
+        <p class="text-sm text-text-muted py-4 text-center">{t('Loading bonus vouchers…')}</p>
+      {:else if zcodeBonusError}
+        <p class="text-sm text-red-500 py-4 text-center">{zcodeBonusError}</p>
+      {:else if zcodeBonusPlans.length === 0}
+        <p class="text-sm text-text-muted py-4 text-center">{zcodeBonusEmpty || t('No bonus vouchers are available on this account.')}</p>
+      {:else}
+        <div class="space-y-2 max-h-64 overflow-y-auto">
+          {#each zcodeBonusPlans as plan (plan.planId)}
+            {@const grants = formatZCodeBonusGrants(plan.grants)}
+            {@const endsAt = formatZCodeBonusEndsAt(plan.endsAt)}
+            <div class="flex flex-col gap-3 rounded-lg border border-border-subtle px-3 py-2.5 sm:flex-row sm:items-center">
+              <span class="min-w-0 flex-1">
+                <span class="block text-sm font-medium text-text-main">{plan.name}</span>
+                {#if plan.description}
+                  <span class="block text-[11px] text-text-muted">{plan.description}</span>
+                {/if}
+                {#if grants || endsAt}
+                  <span class="block text-[11px] text-text-muted">
+                    {#if grants}{grants} grants{/if}
+                    {#if grants && endsAt} · {/if}
+                    {#if endsAt}Ends {endsAt}{/if}
+                  </span>
+                {/if}
+              </span>
+              <button
+                type="button"
+                onclick={() => claimZCodeBonus(plan)}
+                disabled={zcodeBonusClaiming !== null}
+                class="shrink-0 px-2.5 py-1.5 rounded-lg bg-primary text-[11px] font-semibold text-white hover:bg-primary-hover transition-colors disabled:opacity-50 cursor-pointer"
+              >{zcodeBonusClaiming === plan.planId ? t('Claiming…') : t('Claim')}</button>
+            </div>
+          {/each}
+        </div>
+      {/if}
+
+      <div class="flex justify-end gap-2 mt-5">
+        <button
+          type="button"
+          onclick={closeZCodeBonus}
+          disabled={zcodeBonusClaiming !== null}
+          class="px-3 py-2 rounded-lg border border-border text-xs font-semibold text-text-main hover:bg-surface-2 transition-colors disabled:opacity-50 cursor-pointer"
+        >{t('Close')}</button>
       </div>
     </div>
   </div>

@@ -74,6 +74,15 @@ func (r *Repo) GetModelAliases() (map[mapKey]string, error) {
 // model id is usually an open-source name that matches no capability pattern,
 // so without these fields /v1/models had nothing better than a substring guess
 // or the 128k floor.
+//
+// The bulk-edit fields below (port(serenhope) model-editor bulk) are the same
+// kind of declaration: OwnedBy names the operator-facing owner, the two
+// multipliers scale the model's cost, and TargetModel names the single
+// upstream model the row is re-pointed at. All four are optional and
+// zero-value safe — a row written before they existed reads as unset (0/""),
+// exactly like ContextWindow/MaxOutput, so old data needs no migration.
+// A multiplier of 0 is the "cleared" value, matching the create form's empty
+// field and serenhope's bulk route.
 type CustomModel struct {
 	ProviderAlias string          `json:"providerAlias"`
 	ID            string          `json:"id"`
@@ -82,6 +91,17 @@ type CustomModel struct {
 	Caps          map[string]bool `json:"caps"`
 	ContextWindow int             `json:"contextWindow,omitempty"`
 	MaxOutput     int             `json:"maxOutput,omitempty"`
+	OwnedBy       string          `json:"ownedBy,omitempty"`
+	// InputMultiplier / OutputMultiplier scale the model's cost. 0 = unset.
+	InputMultiplier  float64 `json:"inputMultiplier,omitempty"`
+	OutputMultiplier float64 `json:"outputMultiplier,omitempty"`
+	// TargetModel is the upstream model this row is re-pointed at (bulk
+	// edit only). It is recorded metadata: ZRouterX has no studio-model
+	// indirection layer — a custom model's id is the model id sent upstream
+	// (see resolveModel) — so nothing on the chat path reads it yet. It is
+	// stored, validated and cycle-checked by the bulk endpoint so a later
+	// routing pass can enforce it without a data migration.
+	TargetModel string `json:"targetModel,omitempty"`
 }
 
 // UnmarshalJSON reads a customModels row without letting one unusable `caps`
@@ -108,6 +128,11 @@ func (cm *CustomModel) UnmarshalJSON(data []byte) error {
 		Caps          jsontext.Value `json:"caps"`
 		ContextWindow int            `json:"contextWindow,omitempty"`
 		MaxOutput     int            `json:"maxOutput,omitempty"`
+		// Bulk-edit fields (see CustomModel): optional, zero-value safe.
+		OwnedBy          string  `json:"ownedBy,omitempty"`
+		InputMultiplier  float64 `json:"inputMultiplier,omitempty"`
+		OutputMultiplier float64 `json:"outputMultiplier,omitempty"`
+		TargetModel      string  `json:"targetModel,omitempty"`
 	}
 	var r row
 	if err := json.Unmarshal(data, &r); err != nil {
@@ -119,6 +144,10 @@ func (cm *CustomModel) UnmarshalJSON(data []byte) error {
 	cm.Name = r.Name
 	cm.ContextWindow = r.ContextWindow
 	cm.MaxOutput = r.MaxOutput
+	cm.OwnedBy = r.OwnedBy
+	cm.InputMultiplier = r.InputMultiplier
+	cm.OutputMultiplier = r.OutputMultiplier
+	cm.TargetModel = r.TargetModel
 	cm.Caps = nil
 	if len(r.Caps) == 0 || string(r.Caps) == "null" {
 		return nil

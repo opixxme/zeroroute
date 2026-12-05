@@ -454,6 +454,52 @@ func (r *Repo) GetApiKeyByID(id string) (*models.APIKey, error) {
 	return r.queryApiKey("FROM apiKeys WHERE id = ? LIMIT 1", id)
 }
 
+// GetApiKeysByIDs returns the requested keys in one IN query, so a bulk edit
+// of N keys costs one read instead of one GetApiKeyByID per key (AGENTS.md
+// §4.A: one read per page, never N+1). The map is keyed by id; ids with no
+// row are simply absent, which is how the caller reports them missing.
+func (r *Repo) GetApiKeysByIDs(ids []string) (map[string]*models.APIKey, error) {
+	out := make(map[string]*models.APIKey, len(ids))
+	if r == nil || r.db == nil || len(ids) == 0 {
+		return out, nil
+	}
+	placeholders := make([]string, 0, len(ids))
+	args := make([]any, 0, len(ids))
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		placeholders = append(placeholders, "?")
+		args = append(args, id)
+	}
+	if len(placeholders) == 0 {
+		return out, nil
+	}
+	rows, err := r.db.QueryContext(context.Background(),
+		r.apiKeyColumnsFor()+` FROM apiKeys WHERE id IN (`+strings.Join(placeholders, ",")+`)`,
+		args...)
+	if err != nil {
+		return nil, fmt.Errorf("get api keys by ids: %w", err)
+	}
+	defer rows.Close()
+	level := r.apiKeySchema()
+	for rows.Next() {
+		var k models.APIKey
+		dest, apply := apiKeyScan(&k, level)
+		if err := rows.Scan(dest...); err != nil {
+			return nil, fmt.Errorf("scan api key: %w", err)
+		}
+		apply()
+		out[k.ID] = &k
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate api keys by ids: %w", err)
+	}
+	return out, nil
+}
+
 // RotateApiKeySecret replaces a row's secret with a fresh argon2id verifier and
 // the mask recorded for it.
 //

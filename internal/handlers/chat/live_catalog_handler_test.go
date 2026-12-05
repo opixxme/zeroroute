@@ -19,12 +19,12 @@ import (
 // so each case starts from a cold, production-shaped state.
 func resetLiveCatalog(t *testing.T) {
 	t.Helper()
-	prevKiro, prevGrok := kiroCatalogBaseURL, grokCLICatalogURL
+	prevKiro, prevGrok, prevAnthropic := kiroCatalogBaseURL, grokCLICatalogURL, anthropicCatalogURL
 	liveCatalogStore.mu.Lock()
 	liveCatalogStore.entries = make(map[string]liveCatalogEntry)
 	liveCatalogStore.mu.Unlock()
 	t.Cleanup(func() {
-		kiroCatalogBaseURL, grokCLICatalogURL = prevKiro, prevGrok
+		kiroCatalogBaseURL, grokCLICatalogURL, anthropicCatalogURL = prevKiro, prevGrok, prevAnthropic
 		liveCatalogStore.mu.Lock()
 		liveCatalogStore.entries = make(map[string]liveCatalogEntry)
 		liveCatalogStore.mu.Unlock()
@@ -201,6 +201,96 @@ func TestHandleModels_GrokCLILiveCatalog(t *testing.T) {
 	}
 	if gotHeaders.Get("x-email") != "dev@example.com" {
 		t.Errorf("expected x-email header from providerSpecificData, got %q", gotHeaders.Get("x-email"))
+	}
+}
+
+// Anthropic publishes the key's live catalog (upstream PR #5432, ported via
+// serenhope): /v1/models replaces the 3 static ids with what the key can use.
+func TestHandleModels_AnthropicLiveCatalog(t *testing.T) {
+	resetLiveCatalog(t)
+
+	var gotHeaders http.Header
+	var gotQuery string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotHeaders = r.Header.Clone()
+		gotQuery = r.URL.RawQuery
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"data":[
+			{"id":"claude-sonnet-4-5-20250929","display_name":"Claude Sonnet 4.5","created_at":"2025-09-29T00:00:00Z","type":"model"},
+			{"id":"claude-opus-4-1-20250805","display_name":"Claude Opus 4.1","created_at":"2025-08-05T00:00:00Z","type":"model"},
+			{"id":"claude-sonnet-4-5-20250929","display_name":"Claude Sonnet 4.5","created_at":"2025-09-29T00:00:00Z","type":"model"}
+		],"has_more":false,"first_id":"claude-sonnet-4-5-20250929","last_id":"claude-opus-4-1-20250805"}`))
+	}))
+	defer srv.Close()
+	anthropicCatalogURL = srv.URL + "/v1/models?limit=1000"
+
+	database, cleanup := setupChatTestDB(t)
+	defer cleanup()
+	if _, err := database.Exec(`DELETE FROM providerConnections`); err != nil {
+		t.Fatalf("delete connections: %v", err)
+	}
+	if _, err := database.Exec(`DELETE FROM kv WHERE scope='customModels'`); err != nil {
+		t.Fatalf("delete customs: %v", err)
+	}
+	if _, err := database.Exec(`INSERT INTO providerConnections (id, provider, authType, name, priority, isActive, data, createdAt, updatedAt) VALUES
+		('conn-ant-live', 'anthropic', 'apikey', 'Anthropic Live', 1, 1, '{"apiKey":"sk-ant-test"}', '2026-07-18T00:00:00Z', '2026-07-18T00:00:00Z')`); err != nil {
+		t.Fatalf("seed anthropic: %v", err)
+	}
+
+	h := NewChatHandler(db.NewRepo(database))
+	h.Client = srv.Client()
+	ids := modelsIDs(t, h)
+	joined := strings.Join(ids, "\n")
+
+	if !strings.Contains(joined, "anthropic/claude-sonnet-4-5-20250929") || !strings.Contains(joined, "anthropic/claude-opus-4-1-20250805") {
+		t.Errorf("live anthropic models missing, got:\n%s", joined)
+	}
+	if strings.Count(joined, "anthropic/claude-sonnet-4-5-20250929") != 1 {
+		t.Errorf("duplicate live id published twice, got:\n%s", joined)
+	}
+	// Static-only entries must disappear once the live catalog takes over.
+	if strings.Contains(joined, "anthropic/claude-3-5-sonnet-20241022") {
+		t.Errorf("static registry entry leaked next to a live catalog, got:\n%s", joined)
+	}
+	if gotHeaders.Get("x-api-key") != "sk-ant-test" {
+		t.Errorf("expected x-api-key header, got %q", gotHeaders.Get("x-api-key"))
+	}
+	if gotHeaders.Get("anthropic-version") != "2023-06-01" {
+		t.Errorf("expected anthropic-version header, got %q", gotHeaders.Get("anthropic-version"))
+	}
+	if gotQuery != "limit=1000" {
+		t.Errorf("expected limit=1000 query, got %q", gotQuery)
+	}
+}
+
+// A rejected Anthropic catalog falls back to the static registry.
+func TestHandleModels_AnthropicLiveCatalogFailureFallsBackToStatic(t *testing.T) {
+	resetLiveCatalog(t)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer srv.Close()
+	anthropicCatalogURL = srv.URL + "/v1/models?limit=1000"
+
+	database, cleanup := setupChatTestDB(t)
+	defer cleanup()
+	if _, err := database.Exec(`DELETE FROM providerConnections`); err != nil {
+		t.Fatalf("delete connections: %v", err)
+	}
+	if _, err := database.Exec(`DELETE FROM kv WHERE scope='customModels'`); err != nil {
+		t.Fatalf("delete customs: %v", err)
+	}
+	if _, err := database.Exec(`INSERT INTO providerConnections (id, provider, authType, name, priority, isActive, data, createdAt, updatedAt) VALUES
+		('conn-ant-dead', 'anthropic', 'apikey', 'Anthropic Dead', 1, 1, '{"apiKey":"sk-ant-dead"}', '2026-07-18T00:00:00Z', '2026-07-18T00:00:00Z')`); err != nil {
+		t.Fatalf("seed anthropic: %v", err)
+	}
+
+	h := NewChatHandler(db.NewRepo(database))
+	h.Client = srv.Client()
+	joined := strings.Join(modelsIDs(t, h), "\n")
+	if !strings.Contains(joined, "anthropic/claude-sonnet-4-20250514") {
+		t.Errorf("static catalog must be used when the live catalog fails, got:\n%s", joined)
 	}
 }
 

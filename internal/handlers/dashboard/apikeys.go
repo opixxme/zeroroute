@@ -140,12 +140,20 @@ func (h *DashboardHandler) HandleGetApiKeys(w http.ResponseWriter, r *http.Reque
 			// its fields and the row badges read them straight off this
 			// listing, so a column missing here read as "unset" no matter what
 			// was stored.
-			"dailyCostLimit":       k.DailyCostLimit,
-			"costSpent":            k.CostSpent,
-			"costDay":              k.CostDay,
-			"ipWhitelist":          k.IPWhitelist,
-			"systemPrompt":         k.SystemPrompt,
-			"permissions":          k.Permissions,
+			"dailyCostLimit": k.DailyCostLimit,
+			"costSpent":      k.CostSpent,
+			"costDay":        k.CostDay,
+			"ipWhitelist":    k.IPWhitelist,
+			"systemPrompt":   k.SystemPrompt,
+			"permissions":    k.Permissions,
+			// VansRouter ACL lists (port): the policy modal seeds its fields
+			// and the bulk-edit dialog reads them straight off this listing,
+			// so a column missing here read as "unrestricted" no matter what
+			// was stored — the same at-a-glance rule as the governance
+			// columns above.
+			"allowedProviders":     k.AllowedProviders,
+			"allowedCombos":        k.AllowedCombos,
+			"allowedKinds":         k.AllowedKinds,
 			"requestLimit":         k.RequestLimit,
 			"usedRequests":         k.UsedRequests,
 			"requestResetInterval": k.RequestResetInterval,

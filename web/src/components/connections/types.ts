@@ -66,6 +66,13 @@ export interface CustomModelData {
   type?: string
   /** Capability flags saved from the Add Custom Model modal (upstream parity). */
   caps?: { vision?: boolean; reasoning?: boolean }
+  contextWindow?: number
+  maxOutput?: number
+  /** Bulk-edit fields (port(serenhope) model-editor bulk). 0/'' = unset. */
+  ownedBy?: string
+  inputMultiplier?: number
+  outputMultiplier?: number
+  targetModel?: string
 }
 
 // Artwork is filed under another provider's id when the two genuinely share a
@@ -88,13 +95,22 @@ const ICON_ALIASES: Record<string, string> = {
   // served (getIconPath resolves the alias first) and only drifts from the
   // original, so the artwork stays in one place.
   'zcode': 'glm',
+  // Gemini Free borrows the Gemini Web mark and FreePI Search borrows the
+  // FreePI mark (serenhope providerIcon aliases): both are the same brand
+  // with no artwork of their own. Artwork alias only — never a routing
+  // alias; gfree must not resolve to gemini-web.
+  'gfree': 'gemini-web',
+  'fpsearch': 'freepi',
 }
 
 // Providers whose only shipped artwork is an SVG (no .png build of the
 // logo exists in public/providers/). The generic .png return would 404 for
 // these — atmorouter shipped as .svg and rendered as a broken image in the
-// connections grid (audit Hallmark Gate 76).
-const SVG_ONLY_PROVIDERS = new Set(['atmorouter', 'codewhale', 'hcnsec', 'runcrate', 'smelt'])
+// connections grid (audit Hallmark Gate 76). ccode and deepai-free had the
+// same latent 404 (their .svg files shipped in v1.5.83 without the set
+// entry); atlascloud, lightning and nararoute ship as .svg from their own
+// sites in the same batch.
+const SVG_ONLY_PROVIDERS = new Set(['atmorouter', 'codewhale', 'hcnsec', 'runcrate', 'smelt', 'ccode', 'deepai-free', 'atlascloud', 'lightning', 'nararoute'])
 
 export function getIconPath(id?: string | null, apiType?: string): string {
   if (!id) return '/providers/oai-cc.png'

@@ -9,6 +9,7 @@
     normalizeLastError,
     type ConnectionUsageResponse,
     type CreateConnectionPayload,
+    type CustomModelBulkPatch,
     type FreebuffSessionStatusResponse,
     type ProviderConnection,
     type ProviderNode,
@@ -86,6 +87,7 @@
   import ModelSearchBar from './ModelSearchBar.svelte'
   import ModelFilterChips from './ModelFilterChips.svelte'
   import ModelBatchBar from './ModelBatchBar.svelte'
+  import BulkEditModelsDialog, { type BulkEditModelRow } from './BulkEditModelsDialog.svelte'
   import {
     badgeFor,
     canProbeRow,
@@ -796,6 +798,7 @@
   let showAddKeyModal = $state(false)
   let addConnectionError = $state('')
   let showAddCustomModelModal = $state(false)
+  let showBulkEditModels = $state(false)
   let showEditNodeModal = $state(false)
   let showExportKeysModal = $state(false)
   let showShareProviderModal = $state(false)
@@ -3644,6 +3647,57 @@
     notifications.success(`${summary.join(', ')}.${failures.length > 0 ? `\n\n${failures.join('\n')}` : ''}`)
   }
 
+  // Bulk edit covers the selected custom models only: a registry row has no
+  // stored row to patch, and a legacy-alias row is an alias, not a model.
+  // The dialog is fed from the stored custom-model entries (not the toolbar
+  // rows) so each row carries its kv key — the bulk endpoint's identity.
+  let bulkEditModels = $derived<BulkEditModelRow[]>(
+    [...selectedModelIds]
+      .map((id) =>
+        customModels.find(
+          (m) => m.id === id && (m.providerAlias === storageAlias || m.providerAlias === providerId),
+        ),
+      )
+      .filter((m): m is CustomModelData => !!m)
+      .map((m) => ({
+        key: `${m.providerAlias}|${m.id}|${m.type || 'llm'}`,
+        id: m.id,
+        name: m.name,
+        ownedBy: m.ownedBy,
+        contextWindow: m.contextWindow,
+        inputMultiplier: m.inputMultiplier,
+        outputMultiplier: m.outputMultiplier,
+        targetModel: m.targetModel,
+      })),
+  )
+
+  async function handleBulkEditModelsApply(payload: {
+    patch: CustomModelBulkPatch
+    renames: Record<string, string>
+  }) {
+    const pid = providerId
+    const res = await api.bulkEditCustomModels({
+      keys: bulkEditModels.map((m) => m.key),
+      patch: payload.patch,
+      renames: payload.renames,
+    })
+    if (pid !== providerId) return
+    showBulkEditModels = false
+    const modelsData = await fetchProviderModelsData(providerId, storageAlias)
+    customModels = modelsData.customModels
+    disabledModelIds = modelsData.disabledModelIds
+    notifyCustomModelsChanged()
+    selectedModelIds = new Set()
+    const summary = [`${res.updated.length} updated`]
+    if (res.missing.length > 0) summary.push(`${res.missing.length} no longer exist: ${res.missing.join(', ')}`)
+    if (res.reconciled) {
+      const { combos, keys } = res.reconciled
+      if (combos > 0 || keys > 0) summary.push(`references followed (${combos} combos, ${keys} keys)`)
+    }
+    if (res.reconcileError) summary.push(`references not followed: ${res.reconcileError}`)
+    notifications.success(`${summary.join(', ')}.`)
+  }
+
   // Delete is only real for custom models; registry models are static, so an
   // unusable built-in model is disabled instead (the existing disable path).
   async function handleDeleteModel(modelId: string) {
@@ -4848,8 +4902,10 @@
           busy={compatibleTestAllRunning}
           canDisable
           canDelete={selectedRowsHaveCustom}
+          canEdit={selectedRowsHaveCustom}
           onToggleAll={handleToolbarToggleAll}
           onTest={handleTestSelectedCompatibleModels}
+          onEdit={() => (showBulkEditModels = true)}
           onDisable={handleDisableSelectedModels}
           onEnable={handleEnableSelectedModels}
           onDelete={handleDeleteSelectedModels}
@@ -5090,8 +5146,10 @@
         busy={isCheckingAll}
         canDisable
         canDelete={selectedRowsHaveCustom}
+        canEdit={selectedRowsHaveCustom}
         onToggleAll={handleToolbarToggleAll}
         onTest={handleTestSelectedModels}
+        onEdit={() => (showBulkEditModels = true)}
         onDisable={handleDisableSelectedModels}
         onEnable={handleEnableSelectedModels}
         onDelete={handleDeleteSelectedModels}
@@ -5995,6 +6053,14 @@
   onBulkSaved={handleBulkModelsSaved}
 />
 {/if}
+
+<!-- 5a. Bulk Edit Custom Models (port(serenhope) model-editor bulk) -->
+<BulkEditModelsDialog
+  isOpen={showBulkEditModels}
+  models={bulkEditModels}
+  onClose={() => (showBulkEditModels = false)}
+  onApply={handleBulkEditModelsApply}
+/>
 
 <!-- 5a. Per-provider header overrides (upstream CustomConfigCard parity) -->
 <ProviderHeaderOverridesModal

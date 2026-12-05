@@ -313,6 +313,15 @@ export interface APIKeyPolicy {
   tokenQuota?: number
   /** Concurrency queue timeout in ms. 0 uses the server default. */
   queueTimeoutMs?: number
+  /** Per-period budget (F-2). 0 / "" means "not set", which leaves the plan's
+      value in charge. The single-key endpoint accepts all five; the type
+      used to omit them, so a caller sending them was a type error for a
+      field the server already honoured. */
+  limitMicros?: number
+  limitTokens?: number
+  budgetPeriod?: string
+  alertPct?: number
+  hardCutoff?: boolean
   expiresAt?: string
   metadata?: string
   /** Renames the key. An empty string clears the stored name. */
@@ -976,6 +985,38 @@ export interface CustomModelBatchEntry {
   maxOutput?: number
 }
 
+/**
+ * CustomModelBulkPatch is the shared-fields half of a bulk edit
+ * (PATCH /api/models/custom/bulk, port(serenhope) model-editor bulk). Every
+ * field is optional: an omitted field leaves the stored value alone, an
+ * explicit 0 clears a multiplier. `targetModel` re-points every selected
+ * model at one upstream model; it is stored and validated server-side (see
+ * the endpoint's note on what re-pointing means for a custom model).
+ */
+export interface CustomModelBulkPatch {
+  inputMultiplier?: number
+  outputMultiplier?: number
+  contextWindow?: number
+  ownedBy?: string
+  targetModel?: string
+}
+
+export interface CustomModelBulkEditResult {
+  updated: string[]
+  missing: string[]
+  applied: CustomModelBulkPatch
+  renamed: Record<string, string>
+  reconciled?: { combos: number; keys: number }
+  reconcileError?: string
+}
+
+export interface ApiKeyBulkEditResult {
+  updated: string[]
+  missing: string[]
+  failed: Array<{ id: string; error: string }>
+  applied: Record<string, unknown>
+}
+
 export interface SystemVersionInfo {
   currentVersion: string
   latestVersion?: string
@@ -1165,6 +1206,47 @@ export interface GLMResetCardRedeemResponse {
   type: string
   requestId: string
   error?: string
+}
+
+// ZCode Bonus Vouchers (port(serenhope) /api/providers/glm/bonus). Mirrors
+// the Go zcodeBonusPlan and zcodeBonusClaimResult types.
+export interface ZCodeBonusPlan {
+  planId: string
+  name: string
+  description: string
+  priority: number
+  status: string
+  grants: number
+  startsAt?: string
+  endsAt?: string
+}
+
+export interface ZCodeBonusAccountPlans {
+  connectionId: string
+  accountName: string
+  plans: ZCodeBonusPlan[]
+  message?: string
+}
+
+export interface ZCodeBonusPreviewResponse {
+  ok: boolean
+  hasConnectedAccount: boolean
+  available: ZCodeBonusAccountPlans[]
+  plans?: ZCodeBonusPlan[]
+  message?: string
+  error?: string
+}
+
+export interface ZCodeBonusClaimResponse {
+  ok: boolean
+  code: number
+  message?: string
+  error?: string
+  alreadyClaimed?: boolean
+  plan?: Record<string, unknown>
+  verifyRequired?: boolean
+  verifyUrl?: string
+  appDeepLink?: string
 }
 
 export interface FreebuffSessionSwitchResponse {
@@ -2378,6 +2460,34 @@ export const api = {
       method: 'DELETE',
     }),
   /**
+   * Bulk-edit custom models (port(serenhope) PATCH /api/model-editor/bulk):
+   * one shared patch for every selected kv key, plus per-model renames
+   * (old kv key -> new bare id). Models that disappeared between the tick
+   * and the Apply come back in `missing` instead of failing the call.
+   */
+  bulkEditCustomModels: (payload: {
+    keys: string[]
+    patch?: CustomModelBulkPatch
+    renames?: Record<string, string>
+  }) =>
+    request<CustomModelBulkEditResult>('/api/models/custom/bulk', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  /**
+   * Bulk-edit API keys (port(serenhope) key bulk edit): one shared policy
+   * body for every selected key, applied through the single-key update, so
+   * a bulk edit cannot drift from it. The permission map and the key
+   * material are not accepted here — see APIKeyPolicy and the endpoint.
+   * Keys that disappeared come back in `missing`, per-row failures in
+   * `failed`; neither fails the whole call.
+   */
+  bulkEditApiKeys: (payload: { ids: string[]; patch: Omit<APIKeyPolicy, 'permissions'> }) =>
+    request<ApiKeyBulkEditResult>('/api/keys/bulk', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  /**
    * Removes every model one provider node carries (imported custom models plus
    * the aliases pointing at them) in a single request — the undo for
    * "Import from /models", which writes hundreds of rows. Catalog models that
@@ -3027,6 +3137,20 @@ export const api = {
         body: JSON.stringify(payload),
       }
     ),
+  // ZCode Bonus Vouchers (port(serenhope)). Preview lists the claimable
+  // promotional plans; claim redeems one. connectionId is optional on both:
+  // without it the preview scans every ZCode / GLM account and the claim
+  // uses the first one in rotation order.
+  getZCodeBonus: (connectionId?: string) =>
+    request<ZCodeBonusPreviewResponse>(
+      `/api/providers/glm/bonus${connectionId ? `?connectionId=${encodeURIComponent(connectionId)}` : ''}`
+    ),
+  claimZCodeBonus: (payload: { plan_id: string; connectionId?: string; captchaVerifyParam?: string }) =>
+    request<ZCodeBonusClaimResponse>('/api/providers/glm/bonus', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
   // Tunnel & Tailscale
   getTunnelStatus: () =>
     request<TunnelStatusResponse>('/api/tunnel/status').catch(() => ({

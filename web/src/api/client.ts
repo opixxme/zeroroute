@@ -2751,6 +2751,18 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ provider, device_code: deviceCode, session }),
     }),
+  // MiniMax Code lease auth (MIBP port): ride the desktop app's sign-in.
+  // status is a read-only broker probe; connect validates the lease first,
+  // then creates (or returns) the lease connection.
+  minimaxLeaseStatus: (provider: string, dataDir?: string) =>
+    request<{ ok: boolean; status?: string; generation?: number; expiresAtMs?: number; dataDir?: string }>(
+      `/api/oauth/${encodeURIComponent(provider)}/lease-status${dataDir ? `?dataDir=${encodeURIComponent(dataDir)}` : ''}`
+    ),
+  minimaxLeaseConnect: (provider: string, dataDir?: string) =>
+    request<{ ok: boolean; id?: string; name?: string; existing?: boolean; dataDir?: string }>(
+      `/api/oauth/${encodeURIComponent(provider)}/lease-connect`,
+      { method: 'POST', body: JSON.stringify({ dataDir: dataDir || undefined }) }
+    ),
   kiroImport: (refreshToken: string) =>
     request<{ success: boolean; id?: string; error?: string }>('/api/oauth/kiro/import', {
       method: 'POST',
@@ -3100,6 +3112,24 @@ export const api = {
       `/api/proxy-pools/${encodeURIComponent(id)}/test`,
       { method: 'POST' }
     ),
+  // Proxy-pool fitness: in-memory egress-block marks (MIBP port). A pool
+  // marked unfit for a provider::model scope is skipped by the picker until
+  // the mark expires (5-minute cooldown).
+  getProxyPoolFitness: () =>
+    request<{
+      enabled: boolean
+      pools: Record<string, Record<string, { until: string; reason: string }>>
+    }>('/api/proxy-pools/fitness'),
+  clearProxyPoolFitness: (payload: { poolId?: string; scope?: string; provider?: string } = {}) =>
+    request<{ ok: boolean }>('/api/proxy-pools/fitness/clear', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  setProxyPoolFitnessEnabled: (enabled: boolean) =>
+    request<{ ok: boolean; enabled: boolean }>('/api/proxy-pools/fitness/config', {
+      method: 'POST',
+      body: JSON.stringify({ enabled }),
+    }),
   // N14 harvest: bulk ingest + probe, keeping the alive entries.
   // `signal` lets the panel's Cancel stop waiting: the server still
   // finishes the batch it already received (bounded ~12s by its own probe

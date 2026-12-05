@@ -347,6 +347,9 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	r.Put("/api/proxy-pools/{id}", dashH.HandleUpdateProxyPool)
 	r.Delete("/api/proxy-pools/{id}", dashH.HandleDeleteProxyPool)
 	r.Post("/api/proxy-pools/{id}/test", dashH.HandleTestProxyPool)
+	r.Get("/api/proxy-pools/fitness", dashH.HandleGetProxyPoolFitness)
+	r.Post("/api/proxy-pools/fitness/clear", dashH.HandleClearProxyPoolFitness)
+	r.Post("/api/proxy-pools/fitness/config", dashH.HandleSetProxyPoolFitnessConfig)
 	// N14: bulk ingest + probe, keeping the alive entries.
 	r.Post("/api/proxy-pools/{id}/harvest", dashH.HandleHarvestProxyPool)
 
@@ -608,6 +611,8 @@ func mountOAuthRoutes(r interface {
 	r.Post("/api/oauth/zed/exchange", oauthH.HandleZedExchange)
 	r.Post("/api/oauth/device/start", oauthH.HandleDeviceStart)
 	r.Post("/api/oauth/device/poll", oauthH.HandleDevicePoll)
+	r.Get("/api/oauth/{provider}/lease-status", oauthH.HandleMinimaxLeaseStatus)
+	r.Post("/api/oauth/{provider}/lease-connect", oauthH.HandleMinimaxLeaseConnect)
 	r.Post("/api/oauth/cursor/import", oauthH.HandleCursorImport)
 	r.Get("/api/oauth/cursor/auto-import", oauthH.HandleCursorAutoImport)
 	r.Get("/api/oauth/kimchi/authorize", oauthH.HandleKimchiAuthorize)

@@ -926,9 +926,14 @@ func ParseImageConfig(model string) (cleanModel, aspectRatio string) {
 }
 
 // WrapAntigravityImageRequest builds an Antigravity request envelope for image generation.
-func WrapAntigravityImageRequest(prompt, base64Input, projectID, cleanModel, aspectRatio string) ([]byte, error) {
+// base64Inputs carries every reference image (data URI or raw base64); each
+// becomes an inlineData part, in order, before the prompt text.
+func WrapAntigravityImageRequest(prompt string, base64Inputs []string, projectID, cleanModel, aspectRatio string) ([]byte, error) {
 	parts := []GeminiPart{}
-	if base64Input != "" {
+	for _, base64Input := range base64Inputs {
+		if base64Input == "" {
+			continue
+		}
 		parts = append(parts, GeminiPart{
 			InlineData: &GeminiInlineData{
 				MimeType: "image/png",

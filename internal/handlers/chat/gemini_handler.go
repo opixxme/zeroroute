@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -76,6 +77,11 @@ func (h *ChatHandler) forwardGeminiNativeRequest(
 	var projectID string
 	refreshedKey, pid, err := h.refreshOAuthTokenIfExpired(connectionID, apiKey)
 	if err != nil {
+		// A lease connection has no stored token to fall back to.
+		var leaseErr *oauth.LeaseError
+		if errors.As(err, &leaseErr) {
+			return fmt.Errorf("minimax lease: %w", leaseErr)
+		}
 		log.Warn("gemini", "token refresh error", "conn", connectionID, "error", err)
 	} else {
 		apiKey = refreshedKey
@@ -231,6 +237,20 @@ func (h *ChatHandler) refreshOAuthTokenIfExpired(connectionID, currentToken stri
 	}
 	if h.Repo == nil || h.Repo.RawDB() == nil {
 		return currentToken, "", nil
+	}
+
+	// MiniMax Code lease auth (MIBP port): a lease connection holds no
+	// refresh token at all — the desktop broker owns it — so the normal
+	// expiry check below would report "nothing to refresh" and the request
+	// would go out with an empty token. Mint from the broker instead; a
+	// mint failure is a typed LeaseError the call sites fail loudly on,
+	// because there is no stored credential to fall back to.
+	if isLease, dataDir, projectID := h.leaseConnectionInfo(connectionID); isLease {
+		tok, err := oauth.GetLeaseToken(context.Background(), dataDir)
+		if err != nil {
+			return currentToken, projectID, err
+		}
+		return tok.AccessToken, projectID, nil
 	}
 
 	// The per-connection slot serialises the whole read → refresh → persist
@@ -429,6 +449,37 @@ func (h *ChatHandler) refreshOAuthLocked(connectionID, currentToken string) (oau
 	return oauthTokenResult{token: refreshResult.AccessToken, projectID: newPID}, nil
 }
 
+// leaseConnectionInfo reports whether a connection rides the MiniMax Code
+// desktop broker (authType "mcode-lease"), plus the data dir to mint from
+// and any stored project id. A non-lease connection reports isLease=false.
+func (h *ChatHandler) leaseConnectionInfo(connectionID string) (isLease bool, dataDir, projectID string) {
+	db := h.Repo.RawDB()
+	row := db.QueryRowContext(context.Background(),
+		"SELECT authType, data FROM providerConnections WHERE id = ?", connectionID)
+	var authType, rawData string
+	if err := row.Scan(&authType, &rawData); err != nil {
+		return false, "", ""
+	}
+	if !oauth.IsLeaseConnection(authType) {
+		return false, "", ""
+	}
+	var connMap map[string]any
+	if err := json.Unmarshal([]byte(rawData), &connMap); err == nil {
+		if pid, _ := connMap["projectId"].(string); pid != "" {
+			projectID = pid
+		}
+		if psd, ok := connMap["providerSpecificData"].(map[string]any); ok {
+			if dir, _ := psd["mcodeDataDir"].(string); dir != "" {
+				dataDir = oauth.ResolveMcodeDataDir(dir)
+			}
+		}
+	}
+	if dataDir == "" {
+		dataDir = oauth.ResolveMcodeDataDir("")
+	}
+	return true, dataDir, projectID
+}
+
 // forceRefreshOAuthToken unconditionally refreshes the OAuth token for a connection ID.
 func (h *ChatHandler) forceRefreshOAuthToken(connectionID string) (string, string, error) {
 	if connectionID == "" {
@@ -436,6 +487,17 @@ func (h *ChatHandler) forceRefreshOAuthToken(connectionID string) (string, strin
 	}
 	if h.Repo == nil || h.Repo.RawDB() == nil {
 		return "", "", fmt.Errorf("no database repository available")
+	}
+
+	// Lease connections have no refresh token to force: drop the cached
+	// lease and mint a fresh one from the broker.
+	if isLease, dataDir, projectID := h.leaseConnectionInfo(connectionID); isLease {
+		oauth.InvalidateLeaseToken(dataDir)
+		tok, err := oauth.GetLeaseToken(context.Background(), dataDir)
+		if err != nil {
+			return "", projectID, err
+		}
+		return tok.AccessToken, projectID, nil
 	}
 
 	// The same per-connection lock the lazy path uses: a forced refresh must

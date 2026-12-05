@@ -4,7 +4,9 @@ package media
 
 import (
 	"bytes"
+	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,6 +18,7 @@ import (
 	"zrouterx/proxy/internal/log"
 	"zrouterx/proxy/internal/models"
 	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/proxy/oauth"
 	"zrouterx/proxy/internal/translator"
 	"zrouterx/proxy/internal/usagetracker"
 )
@@ -24,11 +27,15 @@ import (
 // executing via CloudCode's v1internal:generateContent and translating the response to OpenAI image format.
 func (h *MediaHandler) handleAntigravityImage(w http.ResponseWriter, r *http.Request, body []byte, modelInfo *chat.ModelInfo) error {
 	var reqBody struct {
-		Prompt string   `json:"prompt"`
-		Size   string   `json:"size"`
-		Model  string   `json:"model"`
-		Image  string   `json:"image"`
-		Images []string `json:"images"`
+		Prompt          string           `json:"prompt"`
+		Size            string           `json:"size"`
+		Model           string           `json:"model"`
+		Image           jsontext.Value   `json:"image"`
+		Images          []jsontext.Value `json:"images"`
+		ReferenceImage  jsontext.Value   `json:"reference_image"`
+		ReferenceImages []jsontext.Value `json:"reference_images"`
+		NegativePrompt  string           `json:"negative_prompt"`
+		AspectRatio     string           `json:"aspect_ratio"`
 	}
 	_ = json.Unmarshal(body, &reqBody)
 	prompt := strings.TrimSpace(reqBody.Prompt)
@@ -47,6 +54,15 @@ func (h *MediaHandler) handleAntigravityImage(w http.ResponseWriter, r *http.Req
 		}
 	}
 	cleanModel, aspectRatio := translator.ParseImageConfig(model)
+	// MIBP parity: a request-level aspect_ratio overrides the one parsed
+	// out of the model name, and a negative prompt is folded into the
+	// prompt (the upstream has no separate negative-prompt field).
+	if reqBody.AspectRatio != "" {
+		aspectRatio = reqBody.AspectRatio
+	}
+	if reqBody.NegativePrompt != "" {
+		prompt = prompt + "\n\nNegative prompt: " + reqBody.NegativePrompt
+	}
 
 	// Upstream parity (imageGeneration.js credential loop): rotate through every
 	// active account. The UI-pinned x-connection-id travels via modelInfo only
@@ -66,7 +82,7 @@ func (h *MediaHandler) handleAntigravityImage(w http.ResponseWriter, r *http.Req
 			}
 			return fmt.Errorf("no active connection for antigravity: %w", err)
 		}
-		if attemptErr := h.tryAntigravityImageConn(w, r, body, prompt, cleanModel, aspectRatio, conn, connData); attemptErr == nil {
+		if attemptErr := h.tryAntigravityImageConn(w, r, body, prompt, cleanModel, aspectRatio, collectImageInputs(reqBody.ReferenceImages, reqBody.Images, reqBody.ReferenceImage, reqBody.Image), conn, connData); attemptErr == nil {
 			return nil
 		} else {
 			lastErr = attemptErr
@@ -85,7 +101,7 @@ func imagePinnedConnectionID(r *http.Request) string {
 	return r.Header.Get("x-provider-connection-id")
 }
 
-func (h *MediaHandler) tryAntigravityImageConn(w http.ResponseWriter, r *http.Request, body []byte, prompt, cleanModel, aspectRatio string, conn *models.ProviderConnection, connData *chat.ConnectionData) error {
+func (h *MediaHandler) tryAntigravityImageConn(w http.ResponseWriter, r *http.Request, body []byte, prompt, cleanModel, aspectRatio string, referenceInputs []string, conn *models.ProviderConnection, connData *chat.ConnectionData) error {
 	apiKey := chat.ExtractAPIKey(connData)
 	if apiKey == "" {
 		return fmt.Errorf("no API key found for antigravity connection %s", conn.ID)
@@ -98,7 +114,13 @@ func (h *MediaHandler) tryAntigravityImageConn(w http.ResponseWriter, r *http.Re
 
 	// Refresh token if expired
 	refreshedKey, pid, err := h.ChatH.RefreshOAuthTokenIfExpired(conn.ID, apiKey)
-	if err == nil && refreshedKey != "" {
+	if err != nil {
+		// A lease connection has no stored token to fall back to.
+		var leaseErr *oauth.LeaseError
+		if errors.As(err, &leaseErr) {
+			return fmt.Errorf("minimax lease: %w", leaseErr)
+		}
+	} else if refreshedKey != "" {
 		apiKey = refreshedKey
 	}
 
@@ -141,19 +163,9 @@ func (h *MediaHandler) tryAntigravityImageConn(w http.ResponseWriter, r *http.Re
 		return fmt.Errorf("get antigravity config: %w", err)
 	}
 
-	var imageReq struct {
-		Image  string   `json:"image"`
-		Images []string `json:"images"`
-	}
-	_ = json.Unmarshal(body, &imageReq)
-	var base64Input string
-	if imageReq.Image != "" {
-		base64Input = imageReq.Image
-	} else if len(imageReq.Images) > 0 {
-		base64Input = imageReq.Images[0]
-	}
-
-	wrappedReq, err := translator.WrapAntigravityImageRequest(prompt, base64Input, projectID, cleanModel, aspectRatio)
+	// Every reference image rides as an inlineData part (MIBP parity);
+	// previously only Images[0] was sent and reference_* fields were ignored.
+	wrappedReq, err := translator.WrapAntigravityImageRequest(prompt, referenceInputs, projectID, cleanModel, aspectRatio)
 	if err != nil {
 		return fmt.Errorf("wrap antigravity image request: %w", err)
 	}

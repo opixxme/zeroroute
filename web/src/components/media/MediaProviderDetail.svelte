@@ -387,7 +387,14 @@
   // Video image-to-video input: a URL, or a data URL after Upload. Sent as
   // `image` in the video request; 9Router shows this field only when the
   // provider has no video models or the selected model declares image input.
+  // For image kind it is the reference image, sent as `reference_images`
+  // (MIBP parity: up to 10 reference images; the dashboard sends one).
   let exampleImageInput = $state('')
+  // Image kind only (Antigravity honors them; other lanes ignore unknown
+  // fields): a negative prompt folded into the prompt, and an aspect ratio
+  // overriding the one parsed out of the model name.
+  let imageNegativePrompt = $state('')
+  let imageAspectRatio = $state('')
   // Optional embedding dimensions; sent only when a finite number > 0.
   // `string | number` on purpose: the input is type="number", and Svelte's
   // bind:value on a number input hands back a number (NaN when cleared).
@@ -466,7 +473,20 @@
       return `curl -X POST ${origin}/v1/videos/generations \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${key}" \\\n  -d '${JSON.stringify(body)}'`
     }
     if (kind === 'image') {
-      return `curl -X POST ${origin}/v1/images/generations \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${key}" \\\n  -d '{"model":"${qualifiedModel}","prompt":"${exampleInput || 'A cute cat wearing a hat'}","n":1,"size":"auto","quality":"auto","background":"auto","image_detail":"high","output_format":"png"}'`
+      const body: Record<string, unknown> = {
+        model: qualifiedModel,
+        prompt: exampleInput || 'A cute cat wearing a hat',
+        n: 1,
+        size: 'auto',
+        quality: 'auto',
+        background: 'auto',
+        image_detail: 'high',
+        output_format: 'png'
+      }
+      if (exampleImageInput) body.reference_images = [exampleImageInput]
+      if (imageNegativePrompt) body.negative_prompt = imageNegativePrompt
+      if (imageAspectRatio) body.aspect_ratio = imageAspectRatio
+      return `curl -X POST ${origin}/v1/images/generations \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer ${key}" \\\n  -d '${JSON.stringify(body)}'`
     }
     if (kind === 'embedding') {
       const body: Record<string, unknown> = { model: qualifiedModel, input: exampleInput || 'The quick brown fox jumps over the lazy dog' }
@@ -618,10 +638,23 @@
         })
       } else if (kind === 'image') {
         headers['Content-Type'] = 'application/json'
+        const body: Record<string, unknown> = {
+          model: qualifiedModel,
+          prompt: exampleInput,
+          n: 1,
+          size: 'auto',
+          quality: 'auto',
+          background: 'auto',
+          image_detail: 'high',
+          output_format: 'png'
+        }
+        if (exampleImageInput) body.reference_images = [exampleImageInput]
+        if (imageNegativePrompt) body.negative_prompt = imageNegativePrompt
+        if (imageAspectRatio) body.aspect_ratio = imageAspectRatio
         res = await doFetch('/v1/images/generations', {
           method: 'POST',
           headers,
-          body: JSON.stringify({ model: qualifiedModel, prompt: exampleInput, n: 1, size: 'auto', quality: 'auto', background: 'auto', image_detail: 'high', output_format: 'png' })
+          body: JSON.stringify(body)
         })
       } else if (kind === 'tts') {
         headers['Content-Type'] = 'application/json'
@@ -1141,12 +1174,15 @@
             {/if}
           </div>
         </div>
-        {#if showVideoImageField}
-          <!-- Image-to-video input: URL or upload, sent as `image` when set.
-               9Router shows it when the provider has no video models or the
-               selected model declares image input. -->
+        {#if showVideoImageField || kind === 'image'}
+          <!-- Image-to-video input (video kind) or reference image (image
+               kind, sent as `reference_images`): URL or upload. 9Router shows
+               it for video when the provider has no video models or the
+               selected model declares image input; for image it always shows. -->
           <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-            <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">{t('Image (URL or upload)')}</span>
+            <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0"
+              >{kind === 'image' ? t('Reference image') : t('Image (URL or upload)')}</span
+            >
             <div class="w-full min-w-0 flex-1 flex items-center gap-2">
               <input
                 bind:value={exampleImageInput}
@@ -1158,6 +1194,29 @@
                 {t('Upload')}
                 <input type="file" accept="image/*" class="hidden" onchange={handleVideoImageUpload} />
               </label>
+            </div>
+          </div>
+        {/if}
+        {#if kind === 'image'}
+          <!-- Antigravity honors these; other image lanes ignore unknown fields. -->
+          <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+            <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">{t('Negative prompt')}</span>
+            <div class="w-full min-w-0 flex-1">
+              <input
+                bind:value={imageNegativePrompt}
+                placeholder="what to avoid…"
+                class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
+              />
+            </div>
+          </div>
+          <div class="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+            <span class="w-full text-xs font-medium text-text-muted sm:w-20 sm:shrink-0">{t('Aspect ratio')}</span>
+            <div class="w-full min-w-0 flex-1">
+              <input
+                bind:value={imageAspectRatio}
+                placeholder="16:9"
+                class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
+              />
             </div>
           </div>
         {/if}

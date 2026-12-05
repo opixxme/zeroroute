@@ -168,6 +168,9 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		r.Put("/proxy-pools/{id}", h.HandleUpdateProxyPool)
 		r.Delete("/proxy-pools/{id}", h.HandleDeleteProxyPool)
 		r.Post("/proxy-pools/{id}/test", h.HandleTestProxyPool)
+		r.Get("/proxy-pools/fitness", h.HandleGetProxyPoolFitness)
+		r.Post("/proxy-pools/fitness/clear", h.HandleClearProxyPoolFitness)
+		r.Post("/proxy-pools/fitness/config", h.HandleSetProxyPoolFitnessConfig)
 		// N14: bulk ingest + probe (mirrored in the real router — a route
 		// added to one table alone 404s on the other).
 		r.Post("/proxy-pools/{id}/harvest", h.HandleHarvestProxyPool)

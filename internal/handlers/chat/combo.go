@@ -830,7 +830,7 @@ func (h *ChatHandler) handleComboFallbackWithVisited(ctx context.Context, cw *co
 					isKnownNoAuth = true
 					connData = &ConnectionData{
 						APIKey:      cfg.DefaultAPIKey,
-						ProxyPoolID: h.ResolveProviderProxyPoolID(modelInfo.Provider),
+						ProxyPoolID: h.ResolveProviderProxyPoolIDForModel(modelInfo.Provider, modelInfo.Model),
 					}
 				} else {
 					var cData *ConnectionData
@@ -919,6 +919,9 @@ func (h *ChatHandler) handleComboFallbackWithVisited(ctx context.Context, cw *co
 					}
 				}
 				RecordAttemptFromContext(ctx, connID, connObjName(picked), modelInfo.Provider, modelInfo.Model, 0, fwdErr, time.Since(attemptStart).Milliseconds())
+				if fwdErr != nil {
+					h.markPoolUnfitOnEgressError(ctx, modelInfo.Provider, modelInfo.Model, connData, fwdErr)
+				}
 				// The in-memory omniroute per-model lockout rides the same
 				// attempt record: success clears the tuple's escalation streak,
 				// a failure feeds it (429 with Retry-After locks until that
@@ -1262,7 +1265,7 @@ func (h *ChatHandler) handleMessagesComboFallbackWithVisited(ctx context.Context
 					isKnownNoAuth = true
 					connData = &ConnectionData{
 						APIKey:      cfg.DefaultAPIKey,
-						ProxyPoolID: h.ResolveProviderProxyPoolID(modelInfo.Provider),
+						ProxyPoolID: h.ResolveProviderProxyPoolIDForModel(modelInfo.Provider, modelInfo.Model),
 					}
 				} else {
 					var cData *ConnectionData
@@ -1336,6 +1339,9 @@ func (h *ChatHandler) handleMessagesComboFallbackWithVisited(ctx context.Context
 					}
 				}
 				RecordAttemptFromContext(ctx, connID, connObjName(picked), modelInfo.Provider, modelInfo.Model, 0, fwdErr, time.Since(attemptStart).Milliseconds())
+				if fwdErr != nil {
+					h.markPoolUnfitOnEgressError(ctx, modelInfo.Provider, modelInfo.Model, connData, fwdErr)
+				}
 				// The in-memory omniroute per-model lockout rides the same
 				// attempt record: success clears the tuple's escalation streak,
 				// a failure feeds it (429 with Retry-After locks until that

@@ -223,7 +223,7 @@ func TestWrapForAntigravity_OmitsAgentRequestType(t *testing.T) {
 }
 
 func TestWrapAntigravityImageRequest(t *testing.T) {
-	reqBytes, err := translator.WrapAntigravityImageRequest("A cute cat", "", "proj-123", "gemini-3.1-flash-image", "16:9")
+	reqBytes, err := translator.WrapAntigravityImageRequest("A cute cat", nil, "proj-123", "gemini-3.1-flash-image", "16:9")
 	if err != nil {
 		t.Fatalf("WrapAntigravityImageRequest failed: %v", err)
 	}
@@ -250,7 +250,7 @@ func TestWrapAntigravityImageRequest_SessionIDStablePerProject(t *testing.T) {
 	uuidRe := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 
 	sessionIDOf := func(project string) string {
-		reqBytes, err := translator.WrapAntigravityImageRequest("A cute cat", "", project, "gemini-3.1-flash-image", "1:1")
+		reqBytes, err := translator.WrapAntigravityImageRequest("A cute cat", nil, project, "gemini-3.1-flash-image", "1:1")
 		if err != nil {
 			t.Fatalf("WrapAntigravityImageRequest(%s) failed: %v", project, err)
 		}

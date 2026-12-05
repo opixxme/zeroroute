@@ -47,6 +47,44 @@ text-loop detection, a custom RTK system prompt, and per-key ACL lists.
   `permission_denied` when a key steps outside its lists. Edited in the
   key's policy modal ("Allowed providers / combos / kinds"); keys without
   lists behave exactly as before.
+- **Proxy-pool fitness (port of MIBP)** — when a request fails in a way that
+  blames the egress rather than the account (OpenCode free-tier refusal,
+  302/sorry redirect, 403 region/abuse text, egress-scoped 429/503), the
+  pool that served the attempt is marked unfit for that
+  `provider::model` scope and the picker skips it until the 5-minute
+  cooldown expires. Account-scoped failures (bad key, spent balance) never
+  mark a pool. In-memory only — a restart clears every mark. Managed in
+  Proxy Pools > "Proxy-Pool Fitness": per-mark list with expiry and reason,
+  Clear per mark / Clear All, and a toggle to switch filtering off
+  (`GET/POST /api/proxy-pools/fitness`, `POST .../fitness/clear`,
+  `POST .../fitness/config`).
+- **MiniMax Code lease auth (port of MIBP)** — a connection can ride the
+  MiniMax Code desktop app's sign-in instead of holding its own refresh
+  token (authType `mcode-lease`): the broker owns refresh, the router
+  only borrows a short-lived access token over a local named pipe / unix
+  socket (4-byte big-endian length-prefixed JSON, capability file
+  `mcode-auth-lease-v1.cap`), cached per desktop install with a 60s
+  refresh margin and single-flight minting. "Use Desktop App" button on
+  the minimax-code / minimax-code-global provider page validates the lease
+  first, then creates (or returns) the lease connection — idempotent per
+  provider + data dir, and the stored row carries no tokens at all. Data
+  dir: per-connection `mcodeDataDir`, else `ZROUTERX_MINIMAX_DESKTOP_DATA_DIR`
+  / `MINIMAX_DESKTOP_DATA_DIR`, else `~/.minimax`. When the desktop app is
+  not running, requests fail fast with a plain message instead of hanging
+  or forwarding unauthenticated. The existing OAuth device flow is
+  unchanged.
+- **Reference image for image generation (port of MIBP)** — Gemini and
+  Antigravity image generation now accept `reference_images` /
+  `reference_image` alongside the existing `image` / `images` fields (up
+  to 10, each a data URI, raw base64, or an object like
+  `{image_url: {url}}` / `{url}` / `{data}` / `{b64_json}`); Antigravity
+  previously sent only `Images[0]` and now forwards every reference image
+  as an inlineData part, folds `negative_prompt` into the prompt, and
+  accepts a request-level `aspect_ratio` override. The provider detail
+  page shows the reference-image field (URL or upload) plus negative
+  prompt and aspect ratio inputs for image kind, and the curl example
+  includes them. Requests without a reference image behave exactly as
+  before.
 
 ### Removed
 - **Telegram Group card** from the TopBar resources menu, and the

@@ -24,6 +24,7 @@ import (
 	"zrouterx/proxy/internal/providers"
 	internalproxy "zrouterx/proxy/internal/proxy"
 	"zrouterx/proxy/internal/proxy/oauth"
+	"zrouterx/proxy/internal/proxyfitness"
 	"zrouterx/proxy/internal/translator"
 	"zrouterx/proxy/internal/updater"
 )
@@ -52,16 +53,24 @@ func excludedFrom(excludePools []map[string]bool) map[string]bool {
 
 // ResolveProviderProxyPoolID returns the provider-level pool one attempt should
 // use. excludePools carries the pools already refused during this turn, so a
-// rotated attempt never lands back on an egress that just failed.
+// rotated attempt never lands back on an egress that just failed. The scope is
+// provider-wide: use ResolveProviderProxyPoolIDForModel when the model is
+// known so a pool marked unfit for one model can still serve another.
 func (h *ChatHandler) ResolveProviderProxyPoolID(provider string, excludePools ...map[string]bool) string {
-	id, _ := h.resolveProviderProxyPoolID(provider, excludedFrom(excludePools))
+	return h.ResolveProviderProxyPoolIDForModel(provider, "", excludePools...)
+}
+
+// ResolveProviderProxyPoolIDForModel is ResolveProviderProxyPoolID with the
+// model in scope, so proxy-pool fitness marks (`provider::model`) apply.
+func (h *ChatHandler) ResolveProviderProxyPoolIDForModel(provider, model string, excludePools ...map[string]bool) string {
+	id, _ := h.resolveProviderProxyPoolID(provider, model, excludedFrom(excludePools))
 	return id
 }
 
-// resolveProviderProxyPoolID is ResolveProviderProxyPoolID with the sentinel:
-// errNoUsablePool means the pool binding was dropped on purpose (direct
-// attempt), not that the provider is unusable.
-func (h *ChatHandler) resolveProviderProxyPoolID(provider string, excluded map[string]bool) (string, error) {
+// resolveProviderProxyPoolID is ResolveProviderProxyPoolIDForModel with the
+// sentinel: errNoUsablePool means the pool binding was dropped on purpose
+// (direct attempt), not that the provider is unusable.
+func (h *ChatHandler) resolveProviderProxyPoolID(provider, model string, excluded map[string]bool) (string, error) {
 	if h.Repo == nil {
 		return "", nil
 	}
@@ -88,7 +97,7 @@ func (h *ChatHandler) resolveProviderProxyPoolID(provider string, excluded map[s
 	// loop only fills it after an OpenCode free-tier refusal, and rotating to
 	// the next egress is exactly the fix for that refusal.
 	if rotate != "" && (providers.IsNoAuthProvider(provider) || len(excluded) > 0) {
-		id, rotErr := h.rotatedActiveProxyPoolWithin(provider, rotate, excluded)
+		id, rotErr := h.rotatedActiveProxyPoolWithin(provider, model, rotate, excluded)
 		if rotErr != nil {
 			return "", rotErr
 		}
@@ -97,6 +106,13 @@ func (h *ChatHandler) resolveProviderProxyPoolID(provider string, excluded map[s
 		}
 	}
 	if excluded[singleID] {
+		return "", errNoUsablePool
+	}
+	// A pool marked unfit for this provider::model scope is skipped the same
+	// way an excluded pool is: the binding is dropped and the attempt goes
+	// direct, which keeps the failover loop moving instead of turning the
+	// cooldown into a hard failure.
+	if singleID != "" && !proxyfitness.IsFit(singleID, proxyfitness.Scope(provider, model)) {
 		return "", errNoUsablePool
 	}
 	return singleID, nil
@@ -115,14 +131,16 @@ var poolRotationCursors sync.Map // map[string]*atomic.Uint64
 // selecting it would hand a share of the traffic to a pool the resolver then
 // refuses.
 func (h *ChatHandler) rotatedActiveProxyPool(provider, strategy string, excludePools ...map[string]bool) string {
-	id, _ := h.rotatedActiveProxyPoolWithin(provider, strategy, excludedFrom(excludePools))
+	id, _ := h.rotatedActiveProxyPoolWithin(provider, "", strategy, excludedFrom(excludePools))
 	return id
 }
 
 // rotatedActiveProxyPoolWithin is rotatedActiveProxyPool with the exclusion set
 // applied before the cursor moves: an excluded pool is never a candidate, so
-// the rotation walks only egresses this turn has not tried yet.
-func (h *ChatHandler) rotatedActiveProxyPoolWithin(provider, strategy string, excluded map[string]bool) (string, error) {
+// the rotation walks only egresses this turn has not tried yet. Pools marked
+// unfit for the provider::model scope are filtered the same way, so a rotation
+// never lands back on an egress the fitness registry just cooled down.
+func (h *ChatHandler) rotatedActiveProxyPoolWithin(provider, model, strategy string, excluded map[string]bool) (string, error) {
 	if h.Repo == nil {
 		return "", nil
 	}
@@ -141,6 +159,10 @@ func (h *ChatHandler) rotatedActiveProxyPoolWithin(provider, strategy string, ex
 			return "", errNoUsablePool
 		}
 		ids = usable
+	}
+	ids = proxyfitness.FitIDs(ids, proxyfitness.Scope(provider, model))
+	if len(ids) == 0 {
+		return "", errNoUsablePool
 	}
 	if strings.ToLower(strings.TrimSpace(strategy)) == "random" {
 		return ids[rand.IntN(len(ids))], nil
@@ -333,7 +355,7 @@ func (h *ChatHandler) getBestConnectionWithContext(ctx context.Context, provider
 				connData := &ConnectionData{
 					AccessToken: "public",
 				}
-				connData.ProxyPoolID = h.ResolveProviderProxyPoolID(provider, excludePools...)
+				connData.ProxyPoolID = h.ResolveProviderProxyPoolIDForModel(provider, model, excludePools...)
 				publicName := "Public"
 				conn := &models.ProviderConnection{
 					ID:       "noauth",
@@ -532,7 +554,7 @@ func (h *ChatHandler) getBestConnectionWithContext(ctx context.Context, provider
 	// provider itself. It used to be read only for the synthesized no-auth
 	// connection, so a stored connection carrying its own key went out
 	// directly — the assignment the dashboard shows was never dialled.
-	h.applyProviderProxyPool(&connData, provider, excludePools...)
+	h.applyProviderProxyPool(&connData, provider, model, excludePools...)
 
 	handlerutil.ProbeConnectionRecorderFrom(ctx).Set(conn.ID)
 	return conn, &connData, nil
@@ -563,7 +585,7 @@ func (h *ChatHandler) connectionModelBlocked(c *models.ProviderConnection, provi
 // in the turn's exclusion set: the bound egress just refused, so retrying it
 // would loop. With every pool excluded the binding is dropped and the attempt
 // goes direct (errNoUsablePool), which keeps the failover loop moving.
-func (h *ChatHandler) applyProviderProxyPool(connData *ConnectionData, provider string, excludePools ...map[string]bool) {
+func (h *ChatHandler) applyProviderProxyPool(connData *ConnectionData, provider, model string, excludePools ...map[string]bool) {
 	if connData == nil {
 		return
 	}
@@ -574,7 +596,7 @@ func (h *ChatHandler) applyProviderProxyPool(connData *ConnectionData, provider 
 		}
 		connData.ProxyPoolID = ""
 	}
-	if poolID := h.ResolveProviderProxyPoolID(provider, excludePools...); poolID != "" {
+	if poolID := h.ResolveProviderProxyPoolIDForModel(provider, model, excludePools...); poolID != "" {
 		connData.ProxyPoolID = poolID
 	}
 }

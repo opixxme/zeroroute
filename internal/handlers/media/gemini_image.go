@@ -4,6 +4,7 @@ package media
 
 import (
 	"bytes"
+	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
 	"io"
@@ -44,10 +45,12 @@ func resolveGeminiImageInput(input string) map[string]any {
 
 func (h *MediaHandler) handleGeminiImage(w http.ResponseWriter, r *http.Request, body []byte, modelInfo *chat.ModelInfo) error {
 	var reqBody struct {
-		Prompt string   `json:"prompt"`
-		Model  string   `json:"model"`
-		Image  string   `json:"image"`
-		Images []string `json:"images"`
+		Prompt          string           `json:"prompt"`
+		Model           string           `json:"model"`
+		Image           jsontext.Value   `json:"image"`
+		Images          []jsontext.Value `json:"images"`
+		ReferenceImage  jsontext.Value   `json:"reference_image"`
+		ReferenceImages []jsontext.Value `json:"reference_images"`
 	}
 	_ = json.Unmarshal(body, &reqBody)
 	prompt := strings.TrimSpace(reqBody.Prompt)
@@ -83,7 +86,7 @@ func (h *MediaHandler) handleGeminiImage(w http.ResponseWriter, r *http.Request,
 	targetURL := fmt.Sprintf("%s/models/%s:generateContent", baseURL, url.PathEscape(model))
 
 	parts := []any{}
-	for _, ref := range append(append([]string{}, reqBody.Images...), reqBody.Image) {
+	for _, ref := range collectImageInputs(reqBody.ReferenceImages, reqBody.Images, reqBody.ReferenceImage, reqBody.Image) {
 		if inline := resolveGeminiImageInput(ref); inline != nil {
 			parts = append(parts, inline)
 		}

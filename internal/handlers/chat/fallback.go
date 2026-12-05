@@ -22,6 +22,7 @@ import (
 	"zrouterx/proxy/internal/observ"
 	"zrouterx/proxy/internal/providers"
 	"zrouterx/proxy/internal/proxy/executor"
+	"zrouterx/proxy/internal/proxy/oauth"
 	"zrouterx/proxy/internal/resilience"
 	"zrouterx/proxy/internal/securitylog"
 	"zrouterx/proxy/internal/thinking"
@@ -154,7 +155,7 @@ func (h *ChatHandler) handleAccountFallback(
 				return h.tryForwardWithConnection(forwardRequestParams{
 					Ctx: ctx, W: w, Provider: provider, Model: model,
 					ConnectionID: connID, ConnName: connName, ConnEmail: connEmail,
-					ConnData: &ConnectionData{APIKey: apiKey, ProxyPoolID: h.ResolveProviderProxyPoolID(provider)}, Body: body, Attempts: 1,
+					ConnData: &ConnectionData{APIKey: apiKey, ProxyPoolID: h.ResolveProviderProxyPoolIDForModel(provider, model)}, Body: body, Attempts: 1,
 					IsStream: isStream, TranslateResponse: translateResponse, Endpoint: endpoint,
 				})
 			} else {
@@ -166,7 +167,7 @@ func (h *ChatHandler) handleAccountFallback(
 			if apiKey == "" {
 				apiKey = "public"
 			}
-			proxyPoolID := h.ResolveProviderProxyPoolID(provider)
+			proxyPoolID := h.ResolveProviderProxyPoolIDForModel(provider, model)
 			attemptStart := time.Now()
 			if err := h.tryForwardWithConnection(forwardRequestParams{
 				Ctx: ctx, W: w, Provider: provider, Model: model,
@@ -176,6 +177,7 @@ func (h *ChatHandler) handleAccountFallback(
 				// Same contract as the multi-connection loop's return: a
 				// free-tier refusal leaves this path as the classified
 				// answer, not the upstream body verbatim.
+				h.markPoolUnfitOnEgressError(ctx, provider, model, &ConnectionData{ProxyPoolID: proxyPoolID}, err)
 				h.recordFreeResilienceOutcome(provider, model, err, time.Since(attemptStart).Milliseconds())
 				return opencodeClosureError(provider, model, err)
 			}
@@ -348,6 +350,7 @@ func (h *ChatHandler) handleAccountFallback(
 			return nil
 		} else {
 			lastErr = err
+			h.markPoolUnfitOnEgressError(ctx, provider, model, connData, err)
 			observ.IncFallback(provider, model, observ.FallbackReasonUpstreamError)
 			RecordAttemptFromContext(ctx, connObj.ID, connObjName(connObj), provider, model, 0, err, time.Since(attemptStart).Milliseconds())
 			// Free-tier resilience: a failure feeds the health score and,
@@ -807,6 +810,12 @@ func (h *ChatHandler) tryForwardWithConnection(f forwardRequestParams) error {
 		if err == nil {
 			apiKey = rekey
 		} else {
+			// A lease connection has no stored token to fall back to:
+			// fail loudly instead of forwarding unauthenticated.
+			var leaseErr *oauth.LeaseError
+			if errors.As(err, &leaseErr) {
+				return &upstreamError{StatusCode: http.StatusUnauthorized, Body: []byte(fmt.Sprintf(`{"error":{"message":%q,"type":"auth_error","code":401}}`, leaseErr.Error()))}
+			}
 			log.Warn("fallback", "OAuth token refresh error", "conn", connectionID, "error", err)
 		}
 	}

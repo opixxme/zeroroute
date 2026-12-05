@@ -185,6 +185,9 @@
     providerId === 'megabrain' || providerId === 'workbuddy' || providerId === 'amazon-q' ||
     providerId === 'zcode'
   )
+  // MiniMax Code lease auth (MIBP port): ride the desktop app's sign-in.
+  let isMinimaxCode = $derived(providerId === 'minimax-code' || providerId === 'minimax-code-global')
+  let isLeaseConnecting = $state(false)
   // Upstream parity: only the explicit noAuth flag hides the Connections card
   // ([id]/page.js isFreeNoAuth = !!FREE_PROVIDERS[id]?.noAuth). Category "free"
   // is NOT equivalent — kiro/gemini-cli are free with noAuth:false and still
@@ -1841,6 +1844,28 @@
     }
     showRiskNoticeModal = false
     openAntigravityOAuth()
+  }
+
+  // MiniMax Code lease auth (MIBP port): connect by borrowing the desktop
+  // app's sign-in instead of holding a refresh token. The gateway stores no
+  // token; every request mints one from the broker. When the desktop app is
+  // not running on the gateway host, the backend fails fast with a plain
+  // message instead of hanging.
+  async function connectMinimaxLease() {
+    isLeaseConnecting = true
+    try {
+      const res = await api.minimaxLeaseConnect(providerId)
+      notifications.success(
+        res.existing
+          ? `Already connected to the MiniMax desktop app (${res.name})`
+          : `Connected to the MiniMax desktop app (${res.name})`
+      )
+      onRefresh()
+    } catch (err) {
+      notifications.error(`Desktop app lease failed: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      isLeaseConnecting = false
+    }
   }
 
   async function openAntigravityOAuth() {
@@ -4206,6 +4231,19 @@
           >
             <span class="material-symbols-outlined text-[18px]">add</span>{t('Add Connection')}</button>
         {/if}
+        {#if isMinimaxCode}
+          <!-- MiniMax Code lease auth (MIBP port): borrow the desktop app's
+               sign-in; no refresh token is stored. -->
+          <button
+            type="button"
+            onclick={connectMinimaxLease}
+            disabled={isLeaseConnecting}
+            title={t('Borrow the MiniMax Code desktop app sign-in on this machine. No refresh token is stored; the desktop app must be running.')}
+            class="inline-flex items-center justify-center gap-2 font-semibold transition-[color,background-color,border-color,transform] duration-150 ease-out cursor-pointer active:scale-[0.97] bg-surface-2 hover:bg-surface-3 text-text-main border border-border h-8 px-4 text-xs rounded-[8px]"
+          >
+            <span class="material-symbols-outlined text-[18px]">desktop_windows</span>
+            {isLeaseConnecting ? t('Connecting…') : t('Use Desktop App')}</button>
+        {/if}
         </div>
       </div>
     {:else}
@@ -4621,6 +4659,19 @@
           class="inline-flex items-center justify-center gap-2 font-semibold transition-[color,background-color,border-color,transform] duration-150 ease-out cursor-pointer active:scale-[0.97] bg-brand-500 hover:bg-brand-600 text-white shadow-sm h-7 px-3 text-xs rounded-[8px] w-full sm:w-auto"
         >
           <span class="material-symbols-outlined text-[18px]">add</span>{t('Add')}</button>
+      {/if}
+      {#if isMinimaxCode}
+        <!-- MiniMax Code lease auth (MIBP port): borrow the desktop app's
+             sign-in; no refresh token is stored. -->
+        <button
+          type="button"
+          onclick={connectMinimaxLease}
+          disabled={isLeaseConnecting}
+          title={t('Borrow the MiniMax Code desktop app sign-in on this machine. No refresh token is stored; the desktop app must be running.')}
+          class="inline-flex items-center justify-center gap-2 font-semibold transition-[color,background-color,border-color,transform] duration-150 ease-out cursor-pointer active:scale-[0.97] bg-surface-2 hover:bg-surface-3 text-text-main border border-border h-7 px-3 text-xs rounded-[8px] w-full sm:w-auto"
+        >
+          <span class="material-symbols-outlined text-[18px]">desktop_windows</span>
+          {isLeaseConnecting ? t('Connecting…') : t('Use Desktop App')}</button>
       {/if}
       {#if providerConnections.length > 0}
         <button

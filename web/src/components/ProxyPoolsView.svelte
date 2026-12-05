@@ -120,6 +120,68 @@
     })
   }
 
+  // Proxy-pool fitness (MIBP port): egress-block marks. A pool marked unfit
+  // for a provider::model scope is skipped by the picker until the mark
+  // expires (5-minute cooldown). Marks live only in memory — a restart
+  // clears them.
+  interface FitnessMark {
+    until: string
+    reason: string
+  }
+  type FitnessState = {
+    enabled: boolean
+    pools: Record<string, Record<string, FitnessMark>>
+  }
+  let fitness = $state<FitnessState>({ enabled: true, pools: {} })
+  let fitnessBusy = $state(false)
+  let fitnessMarks = $derived(
+    Object.entries(fitness.pools).flatMap(([poolId, scopes]) =>
+      Object.entries(scopes).map(([scope, mark]) => ({
+        poolId,
+        poolName: proxyPools.find((p) => p.id === poolId)?.name || poolId,
+        scope,
+        until: mark.until,
+        reason: mark.reason,
+      }))
+    )
+  )
+
+  async function fetchFitness() {
+    try {
+      fitness = await api.getProxyPoolFitness()
+    } catch (err) {
+      console.error('Error fetching proxy pool fitness:', err)
+    }
+  }
+
+  async function setFitnessEnabled(enabled: boolean) {
+    fitnessBusy = true
+    try {
+      const res = await api.setProxyPoolFitnessEnabled(enabled)
+      fitness.enabled = res.enabled
+      notifications.success(enabled ? 'Proxy-pool fitness enabled' : 'Proxy-pool fitness disabled')
+    } catch (err) {
+      console.error('Error toggling proxy pool fitness:', err)
+      notifications.error('Failed to update proxy-pool fitness')
+    } finally {
+      fitnessBusy = false
+    }
+  }
+
+  async function clearFitness(poolId?: string, scope?: string) {
+    fitnessBusy = true
+    try {
+      await api.clearProxyPoolFitness({ poolId, scope })
+      await fetchFitness()
+      notifications.success('Fitness mark cleared')
+    } catch (err) {
+      console.error('Error clearing proxy pool fitness:', err)
+      notifications.error('Failed to clear fitness mark')
+    } finally {
+      fitnessBusy = false
+    }
+  }
+
   async function fetchProxyPools() {
     try {
       proxyPools = sortPools(await api.getProxyPools(true))
@@ -132,6 +194,7 @@
 
   onMount(() => {
     fetchProxyPools()
+    fetchFitness()
   })
 
   // Close the Deploy Relay menu on outside click (upstream parity).
@@ -924,6 +987,78 @@
         </Menu>
       </div>
     </div>
+
+    <!-- Proxy-pool fitness (MIBP port): pools the picker is currently
+         skipping for a provider::model scope because their egress was
+         blocked (429/403 limit, 302/sorry redirect). Marks expire after
+         5 minutes; a restart clears them all. -->
+    <Card>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold">{t('Proxy-Pool Fitness')}</h2>
+          <p class="text-xs text-text-muted">
+            {t(
+              'When a pool egress gets blocked, the picker skips that pool for the affected provider and model until the mark expires.'
+            )}
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <Button size="sm" variant="secondary" disabled={fitnessBusy} onclick={() => fetchFitness()}>
+            <span class="material-symbols-outlined text-[18px]">refresh</span>{t('Refresh')}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={fitnessBusy || fitnessMarks.length === 0}
+            onclick={() => clearFitness()}
+          >
+            {t('Clear All Marks')}
+          </Button>
+          <label class="flex items-center gap-2 text-sm text-text-main">
+            {t('Fitness filtering')}
+            <Toggle
+              checked={fitness.enabled}
+              disabled={fitnessBusy}
+              onchange={(checked) => setFitnessEnabled(checked)}
+              label={t('Fitness filtering')}
+            />
+          </label>
+        </div>
+      </div>
+      {#if fitnessMarks.length === 0}
+        <p class="mt-3 text-sm text-text-muted">
+          {fitness.enabled
+            ? t('No pools are currently marked unfit. Healthy pools are unaffected.')
+            : t('Fitness filtering is off: the picker uses every pool.')}
+        </p>
+      {:else}
+        <ul class="mt-3 flex flex-col gap-2">
+          {#each fitnessMarks as mark (mark.poolId + '::' + mark.scope)}
+            <li
+              class="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-border-subtle bg-surface-2 px-3 py-2"
+            >
+              <div class="min-w-0">
+                <div class="text-sm font-medium">
+                  {mark.poolName}
+                  <span class="text-text-muted">· {mark.scope}</span>
+                </div>
+                <div class="truncate text-xs text-text-muted">
+                  {mark.reason} · {t('until')} {formatDateTime(mark.until)}
+                </div>
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={fitnessBusy}
+                onclick={() => clearFitness(mark.poolId, mark.scope)}
+              >
+                {t('Clear')}
+              </Button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </Card>
 
     <Card>
       <!-- Filter & Sort Controls & Quick Cleanup -->

@@ -166,7 +166,7 @@ func (h *ChatHandler) makePanelCall(body []byte, entry, comboName string) func(c
 		if cfg, ok := providers.KnownProviders[modelInfo.Provider]; ok && (cfg.NoAuth || cfg.DefaultAPIKey != "") {
 			connData = &ConnectionData{
 				APIKey:      cfg.DefaultAPIKey,
-				ProxyPoolID: h.ResolveProviderProxyPoolID(modelInfo.Provider),
+				ProxyPoolID: h.ResolveProviderProxyPoolIDForModel(modelInfo.Provider, modelInfo.Model),
 			}
 		} else {
 			conn, cData, err := h.getBestConnection(modelInfo.Provider, modelInfo.ConnectionID, nil, modelInfo.Model)
@@ -195,6 +195,7 @@ func (h *ChatHandler) makePanelCall(body []byte, entry, comboName string) func(c
 			IsStream: false, TranslateResponse: false, Endpoint: "/v1/chat/completions",
 		})
 		if fwdErr != nil {
+			h.markPoolUnfitOnEgressError(ctx, modelInfo.Provider, modelInfo.Model, connData, fwdErr)
 			return &fusionResult{model: entry, err: fwdErr}
 		}
 

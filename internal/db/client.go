@@ -51,6 +51,17 @@ func OpenDatabase(path string) (*sql.DB, error) {
 		return nil, fmt.Errorf("pragma exec journal_mode: %w", err)
 	}
 
+	// Startup integrity check (VansRouter v0.92.4): a corrupt page used to
+	// surface only later — as a crash-loop with a bare "database disk image
+	// is malformed" from a migration or an export, or worse, as a dashboard
+	// that boots and then fails every query. quick_check reads every page
+	// now, so a damaged file fails startup with a message that names the
+	// recovery path instead of a mystery crash-loop.
+	if err := checkDatabaseIntegrity(db, path); err != nil {
+		db.Close()
+		return nil, err
+	}
+
 	// Restrict the DB file to the owning user (it stores plaintext keys).
 	// The file is created by the driver on first open; chmod it now and
 	// again on every open to re-assert the permission.
@@ -70,6 +81,35 @@ func OpenDatabase(path string) (*sql.DB, error) {
 	db.SetConnMaxLifetime(time.Hour)
 
 	return db, nil
+}
+
+// checkDatabaseIntegrity runs PRAGMA quick_check(1) and reports the first
+// corruption found. The (1) keeps the scan cheap in the failure case: one
+// bad page is enough to refuse startup. The error names the recovery path
+// explicitly — the newest pre-restore-*.sqlite or pre-vault-*.sqlite
+// snapshot in the same directory — because a corrupt database is only
+// recoverable from a snapshot, never by retrying the boot.
+func checkDatabaseIntegrity(db *sql.DB, path string) error {
+	rows, err := db.Query("PRAGMA quick_check(1)")
+	if err != nil {
+		return fmt.Errorf("integrity check: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var msg string
+		if err := rows.Scan(&msg); err != nil {
+			return fmt.Errorf("integrity check: %w", err)
+		}
+		if msg == "ok" {
+			continue
+		}
+		dbDir := filepath.Dir(path)
+		return fmt.Errorf("database integrity check failed for %s: %s — the database file is corrupt; restore a backup: stop the gateway, replace %s with the newest pre-restore-*.sqlite or pre-vault-*.sqlite in %s (delete %s-wal and %s-shm first), then start again", path, msg, path, dbDir, path, path)
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("integrity check: %w", err)
+	}
+	return nil
 }
 
 // RestrictSQLiteModes re-asserts the private modes on the database file and

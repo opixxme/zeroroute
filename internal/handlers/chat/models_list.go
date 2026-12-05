@@ -1324,6 +1324,7 @@ func (h *ChatHandler) aggregateComboCapabilities(combo *models.Combo, connMap ..
 			caps = append(caps, providers.CapabilitiesDetail{
 				ThinkingCanDisable: true,
 				Reasoning:          live.Capabilities.Thinking,
+				ThinkingLevels:     live.Capabilities.ThinkingLevels,
 				ContextWindow:      live.ContextLength,
 				MaxOutput:          live.MaxOutput,
 			})

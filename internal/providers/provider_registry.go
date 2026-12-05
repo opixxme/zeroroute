@@ -4436,6 +4436,19 @@ var ProviderRegistry = map[string]ProviderMeta{
 		Website:      "https://token.sensenova.cn",
 		Notice:       &Notice{APIKeyURL: "https://token.sensenova.cn"},
 	},
+	// International keys are refused with 401 by the .cn host, so they get
+	// their own provider on token.sensenova.ai (9capn v0.5.119).
+	"sensenova-intl": {
+		ID:           "sensenova-intl",
+		Name:         "SenseNova Intl",
+		Alias:        "sensenova-intl",
+		Category:     CategoryAPIKey,
+		Color:        "#5B5CE2",
+		Icon:         "auto_awesome",
+		ServiceKinds: []string{"llm", "image", "imageToText"},
+		Website:      "https://token.sensenova.ai",
+		Notice:       &Notice{APIKeyURL: "https://token.sensenova.ai"},
+	},
 	"siliconflow": {
 		ID:           "siliconflow",
 		Name:         "SiliconFlow",

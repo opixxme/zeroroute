@@ -47,12 +47,18 @@ const (
 	kiroDefaultRegion    = "us-east-1"
 	kiroDefaultContext   = 200_000
 	grokCLIBaseURL       = "https://cli-chat-proxy.grok.com/v1"
-	grokCLIVersion       = providers.GrokCLIVersion
-	grokCLIUserAgent     = providers.GrokCLIUserAgent
 	grokCLIIdentifier    = providers.GrokCLIClientIdentifier
 	grokCLIDefaultModel  = "grok-build"
 	grokCLIDefaultCtxLen = 500_000
 	grokCLIDefaultMaxOut = 64_000
+)
+
+// The grok identity is a var in providers (GROK_CLI_VERSION can override it
+// at startup), so these snapshots are vars too — a const block cannot hold
+// them. They are still read once at init, like the consts above.
+var (
+	grokCLIVersion   = providers.GrokCLIVersion
+	grokCLIUserAgent = providers.GrokCLIUserAgent
 )
 
 // Endpoints are variables so tests can point the resolvers at a local server.

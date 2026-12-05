@@ -77,7 +77,7 @@ var usageDedicatedFetcherProviders = map[string]bool{
 	"deepseek": true, "groq": true, "commandcode": true, "ollama": true,
 	"qoder": true, "qoder-cn": true,
 	"codebuddy-intl": true, "codebuddy-cn": true,
-	"kiro": true, "grok-cli": true, "codex": true, "claude": true,
+	"kiro": true, "grok-cli": true, "codex": true, "clinepass": true, "claude": true,
 	"gemini-web": true, "opencode-zen": true,
 	"minimax-code": true, "minimax-code-global": true,
 	"zcode": true, "glm": true, "glm-cn": true,
@@ -166,6 +166,8 @@ func fetchProviderUsage(ctx context.Context, provider string, data map[string]an
 		return fetchGrokCliUsage(ctx, accessToken, psd), true
 	case "codex":
 		return fetchCodexUsage(ctx, firstNonEmptyStr(accessToken, apiKey)), true
+	case "clinepass":
+		return fetchClinepassUsage(ctx, accessToken, apiKey), true
 	case "claude":
 		return fetchClaudeUsage(ctx, firstNonEmptyStr(accessToken, apiKey)), true
 	case "gemini-web":
@@ -1500,11 +1502,16 @@ func fetchKiroUsage(ctx context.Context, accessToken string, psd map[string]any)
 // ---------- grok-cli: billing + user ----------
 
 const (
-	grokCliVersion          = providers.GrokCLIVersion
 	grokCliClientIdentifier = providers.GrokCLIClientIdentifier
-	grokCliUserAgent        = providers.GrokCLIUserAgent
 	grokCliBillingURL       = "https://cli-chat-proxy.grok.com/v1/billing?format=credits"
 	grokCliUserURL          = "https://cli-chat-proxy.grok.com/v1/user?include=subscription"
+)
+
+// The grok identity is a var in providers (GROK_CLI_VERSION can override it
+// at startup), so these snapshots are vars too.
+var (
+	grokCliVersion   = providers.GrokCLIVersion
+	grokCliUserAgent = providers.GrokCLIUserAgent
 )
 
 func grokCliHeaders(accessToken string, psd map[string]any) map[string]string {

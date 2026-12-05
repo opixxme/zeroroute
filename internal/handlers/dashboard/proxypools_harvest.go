@@ -13,6 +13,7 @@ import (
 
 	json "encoding/json/v2"
 
+	"zrouterx/proxy/internal/db"
 	"zrouterx/proxy/internal/handlerutil"
 )
 
@@ -85,21 +86,7 @@ func (h *DashboardHandler) HandleHarvestProxyPool(w http.ResponseWriter, r *http
 		probe = false
 	}
 
-	existing := make(map[string]bool, len(pool.URLs))
-	for _, u := range pool.URLs {
-		existing[normalizeProxyCandidate(u)] = true
-	}
-
-	added := make([]string, 0, len(req.Proxies))
-	seen := make(map[string]bool, len(req.Proxies))
-	for _, raw := range req.Proxies {
-		normalized := normalizeProxyCandidate(raw)
-		if normalized == "" || existing[normalized] || seen[normalized] {
-			continue
-		}
-		seen[normalized] = true
-		added = append(added, normalized)
-	}
+	added := dedupeProxyCandidates(pool, req.Proxies)
 	if len(added) == 0 {
 		handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
 			"added": 0, "alive": 0, "dropped": 0,
@@ -110,34 +97,7 @@ func (h *DashboardHandler) HandleHarvestProxyPool(w http.ResponseWriter, r *http
 	}
 
 	final := append(append([]string{}, pool.URLs...), added...)
-	results := make([]map[string]any, 0, len(added))
-	if probe {
-		// alive scores EVERY added entry, true or false; the membership test
-		// below must walk this map, not a filtered copy of the survivors, or
-		// a dead entry fails the "scored" check and falls through to keep.
-		alive := probeCandidates(r.Context(), h, added)
-		kept := make([]string, 0, len(final))
-		for _, u := range final {
-			if scored, wasScored := alive[u]; wasScored {
-				if scored || !dropDead {
-					kept = append(kept, u)
-				}
-				continue
-			}
-			// Existing entries the probe never scored (every added entry is
-			// scored, so this is the pool's original members) stay put; the
-			// harvest does not silently prune what it was not asked to.
-			kept = append(kept, u)
-		}
-		final = kept
-		for _, u := range added {
-			status := "dead"
-			if alive[u] {
-				status = "alive"
-			}
-			results = append(results, map[string]any{"url": u, "status": status})
-		}
-	}
+	results, final := ingestProxyCandidates(r.Context(), h, pool, added, probe, dropDead)
 
 	if err := h.Repo.UpdateProxyPool(id, map[string]any{"urls": final}); err != nil {
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
@@ -160,6 +120,69 @@ func (h *DashboardHandler) HandleHarvestProxyPool(w http.ResponseWriter, r *http
 		"results":  results,
 		"poolSize": len(final),
 	})
+}
+
+// dedupeProxyCandidates normalizes raw entries and drops empties, entries
+// the pool already holds, and repeats inside the batch. The normalized
+// spelling is the dedupe key, so whitespace and a missing scheme do not
+// smuggle a duplicate past the ingest.
+func dedupeProxyCandidates(pool *db.ProxyPool, raw []string) []string {
+	existing := make(map[string]bool, len(pool.URLs))
+	for _, u := range pool.URLs {
+		existing[normalizeProxyCandidate(u)] = true
+	}
+	added := make([]string, 0, len(raw))
+	seen := make(map[string]bool, len(raw))
+	for _, entry := range raw {
+		normalized := normalizeProxyCandidate(entry)
+		if normalized == "" || existing[normalized] || seen[normalized] {
+			continue
+		}
+		seen[normalized] = true
+		added = append(added, normalized)
+	}
+	return added
+}
+
+// ingestProxyCandidates merges normalized candidates into the pool's URL
+// list, probes them when asked, and returns the final list plus one result
+// row per candidate. Existing pool members are never pruned: the probe only
+// scores the candidates, so an entry the batch did not touch stays put even
+// when dropDead is on. An edge relay is never probed (it is not a dialable
+// proxy), so its batches are ingest-only — the caller enforces that, like
+// the harvest handler does.
+func ingestProxyCandidates(ctx context.Context, h *DashboardHandler, pool *db.ProxyPool, added []string, probe, dropDead bool) (results []map[string]any, final []string) {
+	final = append(append([]string{}, pool.URLs...), added...)
+	results = make([]map[string]any, 0, len(added))
+	if !probe {
+		return results, final
+	}
+	// alive scores EVERY added entry, true or false; the membership test
+	// below must walk this map, not a filtered copy of the survivors, or
+	// a dead entry fails the "scored" check and falls through to keep.
+	alive := probeCandidates(ctx, h, added)
+	kept := make([]string, 0, len(final))
+	for _, u := range final {
+		if scored, wasScored := alive[u]; wasScored {
+			if scored || !dropDead {
+				kept = append(kept, u)
+			}
+			continue
+		}
+		// Existing entries the probe never scored (every added entry is
+		// scored, so this is the pool's original members) stay put; the
+		// harvest does not silently prune what it was not asked to.
+		kept = append(kept, u)
+	}
+	final = kept
+	for _, u := range added {
+		status := "dead"
+		if alive[u] {
+			status = "alive"
+		}
+		results = append(results, map[string]any{"url": u, "status": status})
+	}
+	return results, final
 }
 
 // normalizeProxyCandidate trims a pasted entry, defaults a missing scheme to

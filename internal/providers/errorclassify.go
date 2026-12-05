@@ -22,6 +22,12 @@ type ErrorRule struct {
 	// spent. These do NOT clear on a short timer, so they get a long cooldown
 	// and are surfaced as a distinct status instead of a transient blip.
 	Quota bool
+	// NoFallback marks an error that is the REQUEST's fault, not the
+	// credential's: a matching error returns ShouldFallback false with no
+	// cooldown, whatever the HTTP status is. Without it a request-shaped
+	// failure that happens to arrive as 403 would be parked as an account
+	// fault by the status rule below.
+	NoFallback bool
 }
 
 // BackoffConfig controls exponential backoff scaling.
@@ -105,6 +111,14 @@ var ErrorRules = []ErrorRule{
 	// zero cooldown while its backoff level never moves.
 	{Provider: "codebuddy-intl", Text: "request illegal", Backoff: true},
 	{Provider: "codebuddy-intl", Text: "conversation id missing", Backoff: true},
+	// Code 11128 is overloaded on the intl gateway: it also carries "first
+	// message is not system prompt", a body-shape problem the request itself
+	// causes (the gateway wants a leading system message). Only the
+	// conversation-id variant is channel verification, so this rule branches
+	// on the message, never on the code alone (9capn codebuddy-intl.js
+	// parseError): the body-shape variant must never be parked as an
+	// account fault.
+	{Provider: "codebuddy-intl", Text: "first message is not system", NoFallback: true},
 	// DeepSeek web account-level refusals both arrive as 403, and they are
 	// not the same verdict. A ban ("refused this account") is the account
 	// itself; an address refusal ("refused this address") is the egress, and
@@ -418,6 +432,9 @@ func ClassifyErrorForProvider(statusCode int, errorText string, backoffLevel int
 		if rule.Text != "" && lowerError != "" && strings.Contains(lowerError, rule.Text) {
 			if rule.Provider != "" && rule.Provider != provider {
 				continue
+			}
+			if rule.NoFallback {
+				return ErrorClassification{ShouldFallback: false}
 			}
 			if rule.Backoff {
 				newLevel := min(backoffLevel+1, BackoffConfig.MaxLevel)

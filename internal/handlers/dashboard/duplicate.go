@@ -93,7 +93,12 @@ func IdentityOf(provider string, data map[string]any) ConnectionIdentity {
 }
 
 // accessTokenOf returns the stored access token, or the API key when the
-// provider stores its credential there.
+// provider stores its credential there. The refresh token is a second source
+// of the same account identity: CodeBuddy rotates the access token on
+// refresh, so two rows holding the same refresh token are the same account
+// even when their access tokens differ (9capn). It is only consulted after
+// the live credential, so a row that still carries an access token keeps
+// the exact identity it had before.
 func accessTokenOf(data map[string]any) string {
 	if t, ok := data["accessToken"].(string); ok && strings.TrimSpace(t) != "" {
 		return t
@@ -102,6 +107,9 @@ func accessTokenOf(data map[string]any) string {
 		return t
 	}
 	if t, ok := data["authToken"].(string); ok && strings.TrimSpace(t) != "" {
+		return t
+	}
+	if t, ok := data["refreshToken"].(string); ok && strings.TrimSpace(t) != "" {
 		return t
 	}
 	return ""

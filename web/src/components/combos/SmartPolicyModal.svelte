@@ -12,15 +12,22 @@
     comboName: string
     currentPolicy?: string
     currentThreshold?: number
-    onSave: (cfg: { smartPolicy: string; sessionSticky: boolean; confidenceThreshold: number }) => void
+    /** System One router model override; empty means the free default. */
+    currentRouterModel?: string
+    /** Models to suggest as router, usually this combo's members. */
+    suggestedModels?: string[]
+    onSave: (cfg: { smartPolicy: string; sessionSticky: boolean; confidenceThreshold: number; routerModel: string }) => void
   }
 
-  let { isOpen, onClose, comboName, currentPolicy = 'smart', currentThreshold = 0.8, onSave }: Props = $props()
+  let { isOpen, onClose, comboName, currentPolicy = 'smart', currentThreshold = 0.8, currentRouterModel = '', suggestedModels = [], onSave }: Props = $props()
 
   const QUICK_THRESHOLDS = [60, 70, 75, 80, 85, 90]
+  /** Free default System One model (mirrors smartRouterDefaultModel in Go). */
+  const DEFAULT_ROUTER_MODEL = 'oc/jev-1.13-free'
 
   let selectedPolicy = $state('smart')
   let threshold = $state(80)
+  let routerModel = $state('')
 
   $effect(() => {
     if (isOpen) {
@@ -29,6 +36,7 @@
       selectedPolicy = initial
       const pct = Math.round((currentThreshold || 0.8) * (currentThreshold <= 1 ? 100 : 1))
       threshold = pct || 80
+      routerModel = currentRouterModel || ''
     }
   })
 
@@ -39,9 +47,15 @@
       smartPolicy: selectedPolicy,
       sessionSticky: selectedPolicy !== 'per-turn',
       confidenceThreshold: finalThreshold,
+      routerModel: routerModel.trim(),
     })
     onClose()
   }
+
+  /** Router suggestions: the free default first, then this combo's members. */
+  const routerSuggestions = $derived(
+    [DEFAULT_ROUTER_MODEL, ...suggestedModels].filter((m, i, arr) => m && arr.indexOf(m) === i)
+  )
 
   const policies = $derived([
     {
@@ -167,6 +181,41 @@
           {/if}
         </div>
       {/each}
+    </div>
+
+    <div class="rounded-xl border border-border/60 p-3 flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-2">
+        <label for="smart-router-model" class="text-xs font-medium text-text-main">
+          {t('Router model (System One)')}
+        </label>
+        {#if routerModel.trim()}
+          <button
+            type="button"
+            onclick={() => (routerModel = '')}
+            class="text-[11px] text-primary hover:underline cursor-pointer"
+          >
+            {t('Use default')}
+          </button>
+        {/if}
+      </div>
+      <input
+        id="smart-router-model"
+        type="text"
+        list="smart-router-model-suggestions"
+        bind:value={routerModel}
+        placeholder={DEFAULT_ROUTER_MODEL}
+        spellcheck={false}
+        autocomplete="off"
+        class="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-mono text-text-main placeholder:text-text-subtle focus:outline-none focus:border-primary"
+      />
+      <datalist id="smart-router-model-suggestions">
+        {#each routerSuggestions as m (m)}
+          <option value={m}></option>
+        {/each}
+      </datalist>
+      <p class="text-[11px] text-text-muted leading-relaxed">
+        {t('Empty means the free default')} ({DEFAULT_ROUTER_MODEL}). {t('This model evaluates every route — pick a cheap, fast one, usually a member of this combo.')}
+      </p>
     </div>
 
     <div class="rounded-xl border border-primary/20 bg-primary/[0.03] p-3 text-xs flex items-start gap-2.5">

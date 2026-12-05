@@ -174,6 +174,9 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		// N14: bulk ingest + probe (mirrored in the real router — a route
 		// added to one table alone 404s on the other).
 		r.Post("/proxy-pools/{id}/harvest", h.HandleHarvestProxyPool)
+		// Free proxy list import (VansRouter): pull a public list into the
+		// pool through the same ingest + probe pipeline (mirrored below).
+		r.Post("/proxy-pools/{id}/import-free", h.HandleImportFreeProxies)
 		// N18b: the model comparison arena (mirrored in the real router).
 		r.Post("/arena/run", h.HandleArenaRun)
 		// B/C: generic web-login + profile reset (mirrored in the real router).

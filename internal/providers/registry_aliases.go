@@ -74,7 +74,6 @@ var RegistryAliases = map[string]string{
 	"kilocode":             "kc",
 	"kiro":                 "kr",
 	"mimo-free":            "mmf",
-	"mimocode-free":        "mmf",
 	// MiniMax Code sites. "mm" belongs to the API-key `minimax` provider, so
 	// the credits lane is published under "mmc"; the global site keeps
 	// upstream's own "mmg".
@@ -102,8 +101,6 @@ var RegistryAliases = map[string]string{
 	"tinyfish":            "tinyfish",
 	"v1m":                 "v1m",
 	"vercel-ai-gateway":   "vercel",
-	"vertex":              "vx",
-	"vertex-partner":      "vxp",
 	"volcengine-ark":      "ark",
 	"voyage-ai":           "voyage",
 	"xiaomi-mimo":         "mimo",

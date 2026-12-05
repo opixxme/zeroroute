@@ -49,6 +49,27 @@ func TestIdentityOf_GitHub(t *testing.T) {
 			wantVal:  "user-d",
 		},
 		{
+			// CodeBuddy rotates the access token on refresh, so a row that
+			// kept only its refresh token is the same account as the row
+			// that still carries the access token: the refresh token is a
+			// JWT with the same sub (9capn).
+			name:     "codebuddy falls back to refresh token jwt",
+			provider: "codebuddy-intl",
+			data:     map[string]any{"refreshToken": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyLWQifQ.yyy"},
+			wantKind: "jwtSubject",
+			wantVal:  "user-d",
+		},
+		{
+			name:     "refresh token loses to live access token",
+			provider: "codebuddy-intl",
+			data: map[string]any{
+				"accessToken":  "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyLWQifQ.xxx",
+				"refreshToken": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJvdGhlci11c2VyIn0.yyy",
+			},
+			wantKind: "jwtSubject",
+			wantVal:  "user-d",
+		},
+		{
 			name:     "no identity for unknown provider",
 			provider: "openai",
 			data:     map[string]any{"apiKey": "sk-..."},

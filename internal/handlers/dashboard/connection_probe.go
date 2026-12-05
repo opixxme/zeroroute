@@ -42,7 +42,6 @@ const (
 
 	codexCLIVersion          = providers.CodexCLIVersion
 	grokCLIProbeURL          = "https://cli-chat-proxy.grok.com/v1/user"
-	grokCLIProbeUA           = providers.GrokCLIPagerUserAgent
 	kimchiProbeURL           = "https://api.cast.ai/v1/llm/openai/supported-providers"
 	kilocodeProbeURL         = "https://api.kilo.ai/api/profile"
 	clineProbeURL            = "https://api.cline.bot/api/v1/users/me"
@@ -70,6 +69,10 @@ const (
 	// Upstream accepts any non-401/403 answer as proof the credentials work.
 	connectionBrowserUA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36"
 )
+
+// grokCLIProbeUA is a var, not a const: the pager identity is a var in
+// providers (GROK_CLI_VERSION can override it at startup).
+var grokCLIProbeUA = providers.GrokCLIPagerUserAgent
 
 // AnthropicValidationModel is the model an Anthropic-compatible endpoint is
 // probed with when the connection names none itself — no defaultModel and no

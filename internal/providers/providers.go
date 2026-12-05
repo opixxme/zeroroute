@@ -919,6 +919,14 @@ var KnownProviders = map[string]ProviderConfig{
 		AuthScheme: "bearer",
 		ImageURL:   "https://token.sensenova.cn/v1/images/generations",
 	},
+	// sensenova-intl serves the same catalog from token.sensenova.ai: the
+	// .cn host answers 401 for international keys (9capn v0.5.119).
+	"sensenova-intl": {
+		BaseURL:    "https://token.sensenova.ai/v1/chat/completions",
+		AuthHeader: "Authorization",
+		AuthScheme: "bearer",
+		ImageURL:   "https://token.sensenova.ai/v1/images/generations",
+	},
 	"cloudflare-ai": {
 		BaseURL:        "https://api.cloudflare.com/client/v4/accounts/{accountId}/ai/v1/chat/completions",
 		AuthHeader:     "Authorization",
@@ -1006,7 +1014,7 @@ var KnownProviders = map[string]ProviderConfig{
 		ImageURL: "https://api.nanobananaapi.ai/api/v1/nanobanana/generate",
 	},
 	"opencode-go": {
-		BaseURL:    "https://opencode.ai/zen/go/v1/chat/completions",
+		BaseURL:    "https://opencode.ai/inference/go/v1/chat/completions",
 		AuthHeader: "Authorization",
 		AuthScheme: "bearer",
 	},

@@ -1686,13 +1686,17 @@ func normalizeMuseSparkResponsesBody(body []byte, model string) ([]byte, error) 
 // ForwardOpencodeGo handles requests for opencode-go (paid tier).
 // opencodeGoInferenceBase rewrites a go-layout base URL to the v2 inference
 // gate's /inference/v1 prefix, mirroring opencodeInferenceBase for the
-// /zen/go/v1 layout. Custom endpoints pass through untouched.
+// /inference/go/v1 layout. The retired /zen/go/v1 layout keeps its rewrite
+// for stored custom bases that still point at it. Custom endpoints pass
+// through untouched.
 func opencodeGoInferenceBase(base string) string {
 	base = strings.TrimRight(base, "/")
 	base = strings.TrimSuffix(base, "/chat/completions")
 	base = strings.TrimSuffix(base, "/messages")
 	base = strings.TrimSuffix(base, "/responses")
 	switch {
+	case strings.HasSuffix(base, "/inference/go/v1"):
+		return strings.TrimSuffix(base, "/inference/go/v1") + "/inference/openai/v1"
 	case strings.HasSuffix(base, "/zen/go/v1"):
 		return strings.TrimSuffix(base, "/zen/go/v1") + "/inference/openai/v1"
 	case strings.HasSuffix(base, "/inference/openai/v1"):
@@ -1858,7 +1862,7 @@ func ForwardOpencodeGo(w http.ResponseWriter, req *Request) error {
 	}
 
 	if goTargetFormat(reqCtx(req), cleanModel) == providers.FormatOpenAIResponses {
-		// Route through Responses API format: https://opencode.ai/zen/go/v1/responses (#3819, #3820, v0.5.75)
+		// Route through Responses API format: https://opencode.ai/inference/go/v1/responses (#3819, #3820, v0.5.75)
 		transformedBody, _, err := buildResponsesBody(req.Body)
 		if err != nil {
 			return fmt.Errorf("transform body for opencode-go muse-spark: %w", err)
@@ -1923,8 +1927,8 @@ func ForwardOpencodeGo(w http.ResponseWriter, req *Request) error {
 	}
 
 	if opencodeGoMessagesModels[reqObj.Model] || opencodeGoMessagesModels[cleanModel] {
-		// Route to /zen/go/v1/messages (Anthropic/Claude format)
-		messagesURL := "https://opencode.ai/zen/go/v1/messages"
+		// Route to /inference/go/v1/messages (Anthropic/Claude format)
+		messagesURL := "https://opencode.ai/inference/go/v1/messages"
 		if req.Config != nil && req.Config.BaseURL != "" && !strings.Contains(req.Config.BaseURL, "opencode.ai") {
 			base := strings.TrimRight(req.Config.BaseURL, "/")
 			if strings.HasSuffix(base, "/chat/completions") {
@@ -1958,7 +1962,7 @@ func ForwardOpencodeGo(w http.ResponseWriter, req *Request) error {
 		return handleClaudeMessagesNonStream(w, req, resp.Body)
 	}
 
-	// Default OpenAI format endpoint: https://opencode.ai/zen/go/v1/chat/completions
+	// Default OpenAI format endpoint: https://opencode.ai/inference/go/v1/chat/completions
 	body, toolNameMap := translator.ConcealFingerprintTools(body)
 	req.Ctx = translator.WithToolNameMap(req.Ctx, toolNameMap)
 	w = NewToolNameRestoringWriter(w, toolNameMap)

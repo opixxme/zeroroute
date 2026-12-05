@@ -5,6 +5,7 @@ package dashboard
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -13,8 +14,8 @@ import (
 
 	"zrouterx/proxy/internal/handlerutil"
 	"zrouterx/proxy/internal/log"
-	"zrouterx/proxy/internal/proxy"
 	"zrouterx/proxy/internal/providers"
+	"zrouterx/proxy/internal/proxy"
 )
 
 // syncCatalogFetch fetches one provider catalog and returns the free models
@@ -40,6 +41,13 @@ var syncCatalogFetch = func(ctx context.Context, url string) ([]providers.Synced
 //
 // A catalog that yields no free models is never stored: an empty list would
 // wipe the provider's models on a transient upstream outage.
+//
+// The request body is optional and carries the preview flow (VansRouter
+// v0.92.1): `{"preview": true}` returns the fetched model ids WITHOUT
+// storing anything, so the dashboard can show what an import would bring in
+// and let the operator pick; `{"models": [...]}` then stores only the
+// chosen ids, intersected with a fresh fetch — an id the upstream no longer
+// publishes is dropped and reported, never stored blind.
 func (h *DashboardHandler) HandleSyncProviderCatalog(w http.ResponseWriter, r *http.Request) {
 	provider := getURLParam(r, "id")
 	if provider == "" {
@@ -56,6 +64,16 @@ func (h *DashboardHandler) HandleSyncProviderCatalog(w http.ResponseWriter, r *h
 	if fetcher == nil || fetcher.URL == "" {
 		handlerutil.WriteJSONError(w, http.StatusBadRequest, "provider has no upstream catalog to sync from")
 		return
+	}
+	var req struct {
+		Preview bool     `json:"preview"`
+		Models  []string `json:"models"`
+	}
+	if raw, err := io.ReadAll(io.LimitReader(r.Body, 1<<20)); err == nil && len(raw) > 0 {
+		if err := json.Unmarshal(raw, &req); err != nil {
+			handlerutil.WriteJSONError(w, http.StatusBadRequest, "invalid JSON")
+			return
+		}
 	}
 	var models []providers.SyncedModel
 	var err error
@@ -75,6 +93,54 @@ func (h *DashboardHandler) HandleSyncProviderCatalog(w http.ResponseWriter, r *h
 		handlerutil.WriteJSONError(w, http.StatusBadGateway, "upstream catalog returned no free models")
 		return
 	}
+	ids := make([]string, len(models))
+	for i, m := range models {
+		ids[i] = m.ID
+	}
+	if req.Preview {
+		handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
+			"success":  true,
+			"provider": canonical,
+			"models":   ids,
+			"total":    len(ids),
+			"source":   fetcher.URL,
+			"preview":  true,
+		})
+		return
+	}
+	selected := len(models)
+	dropped := 0
+	if len(req.Models) > 0 {
+		want := make(map[string]bool, len(req.Models))
+		for _, id := range req.Models {
+			want[strings.TrimSpace(id)] = true
+		}
+		have := make(map[string]bool, len(models))
+		for _, m := range models {
+			have[m.ID] = true
+		}
+		for id := range want {
+			if !have[id] {
+				dropped++
+			}
+		}
+		kept := models[:0]
+		for _, m := range models {
+			if want[m.ID] {
+				kept = append(kept, m)
+			}
+		}
+		if len(kept) == 0 {
+			handlerutil.WriteJSONError(w, http.StatusBadRequest, "none of the selected models are in the upstream catalog")
+			return
+		}
+		models = kept
+		selected = len(kept)
+		ids = ids[:0]
+		for _, m := range models {
+			ids = append(ids, m.ID)
+		}
+	}
 	snapshot := providers.SyncedSnapshot{
 		Provider:    canonical,
 		Models:      models,
@@ -92,16 +158,14 @@ func (h *DashboardHandler) HandleSyncProviderCatalog(w http.ResponseWriter, r *h
 		return
 	}
 	providers.SetSyncedModels(canonical, models)
-	ids := make([]string, len(models))
-	for i, m := range models {
-		ids[i] = m.ID
-	}
 	log.Info("models-sync", "provider catalog synced", "provider", canonical, "models", len(ids), "source", fetcher.URL)
 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
 		"success":  true,
 		"provider": canonical,
 		"models":   ids,
 		"total":    len(ids),
+		"selected": selected,
+		"dropped":  dropped,
 		"syncedAt": snapshot.SyncedAt,
 		"source":   snapshot.Source,
 	})

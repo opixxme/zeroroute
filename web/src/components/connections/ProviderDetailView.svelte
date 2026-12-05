@@ -107,6 +107,7 @@
   import ExportKeysModal from './ExportKeysModal.svelte'
   import ShareProviderModal from './ShareProviderModal.svelte'
   import TestAccountsModal from './TestAccountsModal.svelte'
+  import Modal from '../../lib/ui/Modal.svelte'
   import FreebuffSessionBanner from './FreebuffSessionBanner.svelte'
   import ProviderIcon from './ProviderIcon.svelte'
 
@@ -262,6 +263,11 @@
   // page, the picker and /v1/models all show what upstream publishes now.
   let syncedSnapshot = $state<SyncedModelSnapshot | null>(null)
   let isSyncingCatalog = $state(false)
+  /** Catalog-sync preview (VansRouter v0.92.1): what the upstream catalog would import, before anything is stored. */
+  let syncPreviewModels = $state<string[] | null>(null)
+  let syncPreviewSelected = $state<string[]>([])
+  let syncPreviewBeforeIds = $state<Set<string>>(new Set())
+  let isImportingCatalog = $state(false)
   // A synced catalog replaces the shipped list as the base list; custom
   // models are still appended after it and disabled ids still filtered out,
   // exactly like the built-in list.
@@ -3720,10 +3726,34 @@
   async function handleSyncCatalog() {
     if (isSyncingCatalog) return
     const pid = providerId
-    const beforeIds = new Set(visibleModels.map((m) => m.id))
     isSyncingCatalog = true
     try {
-      const res = await api.syncProviderCatalog(providerId)
+      // Preview first: fetch what the upstream catalog would import and let
+      // the operator pick, instead of replacing the model list blindly.
+      const res = await api.syncProviderCatalog(providerId, { preview: true })
+      if (pid !== providerId) return
+      syncPreviewBeforeIds = new Set(visibleModels.map((m) => m.id))
+      syncPreviewModels = res.models || []
+      syncPreviewSelected = [...syncPreviewModels]
+    } catch (err) {
+      notifications.error(`Catalog preview failed: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      if (pid === providerId) isSyncingCatalog = false
+    }
+  }
+
+  /** Imports only the models the operator checked in the preview. */
+  async function handleImportSelectedCatalog() {
+    if (isImportingCatalog || !syncPreviewModels) return
+    if (syncPreviewSelected.length === 0) {
+      notifications.error('Select at least one model to import.')
+      return
+    }
+    const pid = providerId
+    const beforeIds = syncPreviewBeforeIds
+    isImportingCatalog = true
+    try {
+      const res = await api.syncProviderCatalog(providerId, { models: syncPreviewSelected })
       if (pid !== providerId) return
       const snap = await api.getSyncedModels(providerId).catch(() => ({ synced: {} as Record<string, SyncedModelSnapshot> }))
       if (pid !== providerId) return
@@ -3737,14 +3767,23 @@
       const added = [...afterIds].filter((id) => !beforeIds.has(id))
       const removed = [...beforeIds].filter((id) => !afterIds.has(id))
       const kept = [...afterIds].filter((id) => beforeIds.has(id))
+      const skipped = res.dropped ? ` (${res.dropped} selected but no longer published were skipped)` : ''
       notifications.success(
-        `Sync complete — ${added.length} new, ${removed.length} removed, ${kept.length} kept (${res.total} total from upstream).`
+        `Sync complete — ${added.length} new, ${removed.length} removed, ${kept.length} kept (${res.total} imported).${skipped}`
       )
+      syncPreviewModels = null
+      syncPreviewSelected = []
     } catch (err) {
       notifications.error(`Catalog sync failed: ${err instanceof Error ? err.message : String(err)}`)
     } finally {
-      if (pid === providerId) isSyncingCatalog = false
+      if (pid === providerId) isImportingCatalog = false
     }
+  }
+
+  function toggleSyncPreviewModel(id: string) {
+    syncPreviewSelected = syncPreviewSelected.includes(id)
+      ? syncPreviewSelected.filter((m) => m !== id)
+      : [...syncPreviewSelected, id]
   }
 
   /** Drops the stored catalog sync, restoring the provider's shipped list. */
@@ -6020,3 +6059,75 @@
   onClose={() => (showTestAccountsModal = false)}
   {onRefresh}
 />
+
+<!-- Catalog-sync preview: what the upstream catalog would import, pick before storing. -->
+<Modal
+  isOpen={syncPreviewModels !== null}
+  onClose={() => {
+    syncPreviewModels = null
+    syncPreviewSelected = []
+  }}
+  title="Preview catalog sync — {providerName || providerId}"
+  size="lg"
+>
+  <div class="flex flex-col gap-3">
+    <p class="text-xs text-text-muted">
+      {t('The upstream catalog publishes these models. Uncheck any you do not want — only the checked ones replace this provider’s model list.')}
+    </p>
+
+    <div class="flex items-center gap-2">
+      <button
+        type="button"
+        onclick={() => (syncPreviewSelected = [...(syncPreviewModels || [])])}
+        class="rounded-lg border border-border bg-surface-2 hover:bg-surface-3 px-2.5 py-1 text-[11px] text-text-main cursor-pointer"
+      >
+        {t('Select all')}
+      </button>
+      <button
+        type="button"
+        onclick={() => (syncPreviewSelected = [])}
+        class="rounded-lg border border-border bg-surface-2 hover:bg-surface-3 px-2.5 py-1 text-[11px] text-text-main cursor-pointer"
+      >
+        {t('Select none')}
+      </button>
+      <span class="ml-auto text-xs text-text-muted">
+        {syncPreviewSelected.length} / {syncPreviewModels?.length || 0} {t('selected')}
+      </span>
+    </div>
+
+    <div class="max-h-[50vh] overflow-y-auto rounded-lg border border-border/60 divide-y divide-border/40">
+      {#each syncPreviewModels || [] as id (id)}
+        {@const checked = syncPreviewSelected.includes(id)}
+        {@const isNew = !syncPreviewBeforeIds.has(id)}
+        <label class="flex items-center gap-2.5 px-3 py-2 cursor-pointer hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
+          <input type="checkbox" {checked} onchange={() => toggleSyncPreviewModel(id)} class="size-4 accent-primary shrink-0 cursor-pointer" />
+          <span class="font-mono text-xs text-text-main truncate">{id}</span>
+          {#if isNew}
+            <span class="ml-auto shrink-0 text-[10px] uppercase tracking-wide font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded">{t('New')}</span>
+          {/if}
+        </label>
+      {/each}
+    </div>
+
+    <div class="flex items-center justify-end gap-2 pt-2 border-t border-border/40">
+      <button
+        type="button"
+        onclick={() => {
+          syncPreviewModels = null
+          syncPreviewSelected = []
+        }}
+        class="rounded-lg px-3 py-1.5 text-xs text-text-muted hover:text-text-main cursor-pointer"
+      >
+        {t('Cancel')}
+      </button>
+      <button
+        type="button"
+        onclick={handleImportSelectedCatalog}
+        disabled={isImportingCatalog || syncPreviewSelected.length === 0}
+        class="rounded-lg bg-primary text-white px-3 py-1.5 text-xs font-medium hover:bg-primary-hover cursor-pointer disabled:opacity-50"
+      >
+        {isImportingCatalog ? t('Importing…') : t('Import selected') + ` (${syncPreviewSelected.length})`}
+      </button>
+    </div>
+  </div>
+</Modal>

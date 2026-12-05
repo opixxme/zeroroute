@@ -616,6 +616,35 @@ func TestOpenCodeInferenceBase(t *testing.T) {
 	}
 }
 
+// The go lane's own rewrite: the current /inference/go/v1 base and the
+// retired /zen/go/v1 base both land on /inference/openai/v1, so stored
+// connections that still point at the old base keep working after the
+// migration.
+func TestOpenCodeGoInferenceBase(t *testing.T) {
+	tests := []struct{ input, want string }{
+		{"https://opencode.ai/inference/go/v1/chat/completions", "https://opencode.ai/inference/openai/v1"},
+		{"https://opencode.ai/inference/go/v1", "https://opencode.ai/inference/openai/v1"},
+		{"https://opencode.ai/zen/go/v1/chat/completions", "https://opencode.ai/inference/openai/v1"},
+		{"https://opencode.ai/zen/go/v1", "https://opencode.ai/inference/openai/v1"},
+		{"https://opencode.ai/inference/openai/v1", "https://opencode.ai/inference/openai/v1"},
+		{"https://opencode.ai/inference/v1", "https://opencode.ai/inference/openai/v1"},
+		{"http://127.0.0.1:9000", "http://127.0.0.1:9000"},
+		{"https://relay.example/api", "https://relay.example/api"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			if got := opencodeGoInferenceBase(tt.input); got != tt.want {
+				t.Errorf("opencodeGoInferenceBase(%q) = %q, want %q", tt.input, got, tt.want)
+			}
+		})
+	}
+	if cfg, ok := providers.KnownProviders["opencode-go"]; !ok {
+		t.Fatal("opencode-go provider is missing from KnownProviders")
+	} else if cfg.BaseURL != "https://opencode.ai/inference/go/v1/chat/completions" {
+		t.Errorf("opencode-go BaseURL = %q, want the /inference/go/v1 base", cfg.BaseURL)
+	}
+}
+
 // The messages lane keeps the legacy prefix: the v2 gate's
 // /inference/openai/v1 surface has no /messages route (404).
 func TestOpenCodeMessagesInferenceBase(t *testing.T) {

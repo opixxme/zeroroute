@@ -24,7 +24,15 @@ Three 9capn features are ported in too: the real CodeBuddy IDE client
 identity, Antigravity Gemini 4 Carbon tiers, and a DNS blackhole pin for
 the CodeBuddy/WorkBuddy hosts. Three serenhope features are ported in as
 well: the CCode provider, DeepAI Free chat, and a per-key limit kind
-(tokens / cost / requests).
+(tokens / cost / requests). Sixteen smaller ports follow from the same
+forks (VansRouter, MIBP, 9capn): a GROK_CLI_VERSION override, a startup
+database integrity check, a preview-before-import catalog sync, a
+registry-wide alias audit, the OpenCode Go inference migration, a fresh
+socket after 502, and a free proxy-list import from VansRouter; a Smart
+Router model picker from MIBP; and eight 9capn items (11128
+classification, Codex CLI 0.167.1, SenseNova-intl, thinking levels in
+/v1/models, ClinePass quotas, GPT Image 2.6, refresh-token dedup, and
+skipping maxed-out backoff accounts).
 
 ### Added
 - **LoopGuard sequence + text-loop detection (port of VansRouter)** — the
@@ -229,6 +237,86 @@ well: the CCode provider, DeepAI Free chat, and a per-key limit kind
   badge for the active budget in the keys table, and the kind travels
   in syncbundles and in database backup/restore alongside the caps.
 
+- **GROK_CLI_VERSION override (port of VansRouter)** — the Grok CLI
+  client identity (version + derived User-Agents) is now read from the
+  `GROK_CLI_VERSION` environment variable at startup, falling back to
+  the built-in 1.0.44 when it is unset, empty, unparsable, suffixed, or
+  below the 1.0.13 minimum (a too-old identity would be refused with
+  HTTP 426).
+- **Startup database integrity check (port of VansRouter v0.92.4)** —
+  `OpenDatabase` now runs `PRAGMA quick_check(1)` before any migration.
+  A corrupt file refuses to start with a message naming the recovery
+  path (newest `pre-restore-*.sqlite` or `pre-vault-*.sqlite`, delete the
+  `-wal`/`-shm` sidecars first) instead of boot-looping on a bare
+  "database disk image is malformed".
+- **Preview models before import (port of VansRouter v0.92.1)** — the
+  "Sync Catalog" button now fetches the upstream catalog first and shows
+  it in a modal with a checkbox per model (new models badged), Select
+  all / Select none, and "Import selected (N)". Only the checked ids are
+  stored, intersected with a fresh fetch — an id the upstream no longer
+  publishes is dropped and reported, never stored blind. The endpoint
+  accepts `{"preview": true}` (fetch without storing) and
+  `{"models": [...]}` (store only those).
+- **Free proxy-list import (port of VansRouter v0.92.1/0.92.4)** — a pool
+  can now pull a public list straight in: FreeProxyDB (subscribe feed)
+  or the VPSLab Free Proxy List (raw .txt, refreshed every 15 minutes),
+  HTTP / SOCKS4 / SOCKS5, with a limit (default 100, capped at 500).
+  Entries are validated, deduped against the pool and the batch, and run
+  through the same probe-and-keep pipeline as the harvest, so only alive
+  entries land in the pool (`POST /api/proxy-pools/{id}/import-free`,
+  import panel inside the harvest panel).
+- **Smart Router model picker (port of MIBP)** — the Smart Policy modal
+  gains a "Router model (System One)" field: free text with the combo's
+  member models (plus the free default `oc/jev-1.13-free`) as
+  suggestions and a "Use default" reset. It saves together with the
+  policy in one settings patch via the existing `routerModel` override;
+  empty still means the free default.
+- **11128 classification by message (port of 9capn)** — CodeBuddy's
+  error 11128 is overloaded: "conversation id missing" is a channel
+  gate (back off the account), but "first message is not system" is a
+  request body-shape problem. The classifier now branches on the
+  message text (new `NoFallback` rule), so the body-shape variant is
+  never parked as a gate failure — on 400 or 403 alike.
+- **Codex CLI identity 0.167.1 (port of 9capn)** — the Codex backend
+  rejects CLI 0.159.0 with 400, so the identity constant (and every
+  derived header) moves to 0.167.1.
+- **SenseNova-intl provider (port of 9capn)** — `sensenova-intl` on
+  `token.sensenova.ai` for international keys (the `.cn` host answers
+  401 for them), with the same 9-model list as `sensenova` (which gains
+  `sensenova-6.8-flash` and `glm-5.3` too). Shares SenseNova's artwork.
+- **thinking_levels in /v1/models (port of 9capn)** — model entries now
+  publish the thinking ladder the live catalog already knew
+  (`codex/gpt-6-sol` → low/medium/high/xhigh/max), including the combo
+  aggregate, which takes the first leaf's ladder.
+- **ClinePass quota tracker (port of 9capn)** — the usage dashboard now
+  maps ClinePass plan windows (Session 5h / Weekly 7d / Monthly) from
+  `GET /api/v1/users/me/plan/usage-limits`, with the same auth split as
+  the chat path (API key rides plain Bearer, WorkOS JWT rides the
+  `workos:` prefix) and the "authentication expired" message on 401/403.
+- **GPT Image 2.6 (port of 9capn)** — `gpt-image-2.6-flare` and
+  `gpt-image-2.6-sunburst` join the Codex image lane (catalog, kind map,
+  capabilities, media tool list).
+- **CodeBuddy dedup via refreshToken (port of 9capn)** — duplicate
+  detection now also reads the JWT subject from `refreshToken` (last
+  fallback after `accessToken`, `apiKey`, `authToken`), so two rows
+  holding the same refresh token are the same account even after the
+  access token rotated.
+- **Skip backoff-level-15 accounts (port of 9capn)** — connection
+  selection now excludes accounts at the backoff ceiling (level 15)
+  entirely: they are skipped in rotation, kept out of the force-fallback
+  pool, and a bound session-affinity account at the ceiling is evicted
+  instead of served. Probes are exempt — a deliberate operator test is
+  how a maxed account proves itself alive again (a success resets the
+  level to 0).
+- **Fresh socket after 502 (port of 9capn v0.5.116)** — when a reused
+  keep-alive socket dies, the edge answers the reuse with a 502 or a bare
+  EOF. `FallbackTransport` now drops the idle pool and replays the
+  request once on a fresh connection (transport errors and 502 alike,
+  body replayed from the existing buffer); a second 502 is the
+  upstream's own and is served as-is. 503/504 are deliberately not
+  retried: they are the upstream's own verdict, and a silent replay
+  would double the attempts the combo seat budget accounts for.
+
 ### Removed
 - **Telegram Group card** from the TopBar resources menu, and the
   **Telegram — AICLUB link** from the login page — no Telegram button or
@@ -240,6 +328,12 @@ well: the CCode provider, DeepAI Free chat, and a per-key limit kind
   comments (`t.me/aiclub_id`) are untouched canaries.
 
 ### Changed
+- **OpenCode Go base URL is now /inference/go/v1 (port of 9capn)** —
+  the retired `/zen/go/v1` path is replaced as the default
+  (`https://opencode.ai/inference/go/v1/chat/completions`, plus the
+  messages/responses lanes). The rewrite in the executor is kept for
+  stored custom bases that still point at the old path, so existing
+  connections keep working.
 - **Login page redesign** — the page now pins its own light theme on its
   root (warm off-white background with a terracotta glow, white glass
   card, terracotta solid sign-in button, white inputs), so it always
@@ -252,6 +346,18 @@ well: the CCode provider, DeepAI Free chat, and a per-key limit kind
   theme.
 
 ### Fixed
+- **Registry-wide alias audit (port of VansRouter #213)** — one test now
+  pins the whole alias surface: every provider id resolves to itself,
+  every published and picker alias round-trips, no token is claimed by
+  two providers, and muse vs muse-web stay separate. It found real bugs:
+  `GetProviderAlias` ignored the registry meta's own Alias, so ~70
+  providers were published under their bare id while the picker showed
+  the short alias; ghost entries (`vertex`, `vertex-partner`,
+  `mimocode-free`, plus the `vx`/`vxp` resolve entries) claimed tokens
+  for providers that do not exist; and `claude-web` published the `cw`
+  alias with no resolve entry, so `cw/<model>` fell through. All fixed.
+  The hidden `mmf` row is kept for upstream parity — `mmf` resolves to
+  `mimo-free` by design (and the frontend dedups the pair at render).
 - **CSP script hash updated for the rebuilt login page** — the login
   redesign changed the theme-bootstrap inline script in `dist/index.html`
   without updating `CSPScriptHash`, so the served Content-Security-Policy

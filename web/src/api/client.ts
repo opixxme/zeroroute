@@ -2470,11 +2470,24 @@ export const api = {
    * snapshot and serves it as that provider's model list until the sync is
    * cleared. Needs no connection: a keyless provider's catalog is public.
    */
-  syncProviderCatalog: (provider: string) =>
-    request<{ success: boolean; provider: string; models: string[]; total: number; syncedAt: string; source: string }>(
-      `/api/providers/${encodeURIComponent(provider)}/sync-models`,
-      { method: 'POST' },
-    ),
+  syncProviderCatalog: (
+    provider: string,
+    opts?: { preview?: boolean; models?: string[] }
+  ) =>
+    request<{
+      success: boolean
+      provider: string
+      models: string[]
+      total: number
+      syncedAt: string
+      source: string
+      preview?: boolean
+      selected?: number
+      dropped?: number
+    }>(`/api/providers/${encodeURIComponent(provider)}/sync-models`, {
+      method: 'POST',
+      ...(opts ? { body: JSON.stringify(opts) } : {}),
+    }),
   /** Reads stored catalog syncs; with a provider, only that provider's snapshot. */
   getSyncedModels: (provider?: string) =>
     request<{ synced: Record<string, SyncedModelSnapshot> }>(
@@ -3149,6 +3162,17 @@ export const api = {
   harvestProxyPool: (id: string, payload: { proxies: string[]; probe?: boolean; dropDead?: boolean }, signal?: AbortSignal) =>
     request<{ added: number; alive: number; dropped: number; poolSize: number; results: { url: string; status: string }[] }>(
       `/api/proxy-pools/${encodeURIComponent(id)}/harvest`,
+      { method: 'POST', body: JSON.stringify(payload), signal }
+    ),
+  // Free proxy list import (VansRouter): pull a public list into the pool
+  // through the same ingest + probe pipeline as the harvest.
+  importFreeProxies: (
+    id: string,
+    payload: { source: 'freeproxydb' | 'vpslab'; protocol?: string; limit?: number; probe?: boolean; dropDead?: boolean },
+    signal?: AbortSignal
+  ) =>
+    request<{ source: string; fetched: number; added: number; alive: number; dropped: number; poolSize: number; results: { url: string; status: string }[] }>(
+      `/api/proxy-pools/${encodeURIComponent(id)}/import-free`,
       { method: 'POST', body: JSON.stringify(payload), signal }
     ),
   deployVercelRelay: (payload: { vercelToken: string; projectName?: string }) =>

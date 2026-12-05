@@ -81,7 +81,78 @@ func (t *FallbackTransport) RoundTrip(req *http.Request) (*http.Response, error)
 		}
 		return direct.RoundTrip(directReq)
 	}
+	if isStaleSocketFailure(err, resp) && req.Context().Err() == nil && replayableRequest(req) {
+		// Dead keep-alive socket (9capn v0.5.116: "stop reusing dead
+		// keep-alive sockets silently dropped by upstream edges"). An edge
+		// that silently dropped the socket answers the reuse with EOF, a
+		// reset, or a 502 — and the stdlib transport keeps handing the dead
+		// socket out until its 90s idle TTL expires, so every request in
+		// the window fails the same way. Close the idle pool so the single
+		// replay below dials a fresh socket instead of re-drawing the dead
+		// one. One replay only: a second failure is the upstream's, not the
+		// socket's.
+		//
+		// 503/504 are NOT retried: they are the upstream's own verdict
+		// ("service unavailable", "gateway timeout"), not a dead socket —
+		// and a silent transport replay would double the attempts the
+		// combo seat budget accounts for (TestComboSeatAttemptBudget*).
+		status := 0
+		if resp != nil {
+			status = resp.StatusCode
+		}
+		log.Warn("proxy", "stale keep-alive socket suspected, retrying on a fresh connection", "url", req.URL.String(), "status", status, "error", err)
+		if resp != nil && resp.Body != nil {
+			_, _ = io.Copy(io.Discard, resp.Body)
+			_ = resp.Body.Close()
+		}
+		closeIdleConnections(base)
+		retryReq := req.Clone(req.Context())
+		if req.GetBody != nil {
+			retryReq.Body, _ = req.GetBody()
+		}
+		return base.RoundTrip(retryReq)
+	}
 	return resp, err
+}
+
+// isStaleSocketFailure reports whether the base leg failed in a way a dead
+// keep-alive socket explains: a transport error (EOF, reset, timeout on a
+// reused connection) or a 502 from an edge that dropped the socket. A 502
+// the upstream itself produced is indistinguishable from a dead socket, so
+// it is retried once too — one replay costs less than serving the edge's
+// failure to the client. 503/504 are the upstream's own verdicts, not a
+// dead socket, and are left alone (see the call site).
+func isStaleSocketFailure(err error, resp *http.Response) bool {
+	if err != nil {
+		return true
+	}
+	if resp == nil {
+		return false
+	}
+	return resp.StatusCode == http.StatusBadGateway
+}
+
+// replayableRequest reports whether the request can be sent a second time.
+// The body was buffered above when GetBody was absent, so a request with a
+// body always carries GetBody by this point.
+func replayableRequest(req *http.Request) bool {
+	return req.Body == nil || req.GetBody != nil
+}
+
+// idleConnectionCloser is the CloseIdleConnections method *http.Transport
+// exposes; asserting the interface instead of the concrete type keeps the
+// fresh-socket replay working through wrappers that forward it.
+type idleConnectionCloser interface {
+	CloseIdleConnections()
+}
+
+// closeIdleConnections drops the base leg's idle keep-alive pool so the next
+// dial opens a fresh socket. A RoundTripper that does not expose the method
+// (the tls-client stealth leg) simply keeps its own pool management.
+func closeIdleConnections(rt http.RoundTripper) {
+	if closer, ok := rt.(idleConnectionCloser); ok {
+		closer.CloseIdleConnections()
+	}
 }
 
 // NewFallbackTransport wraps a transport with automatic direct fallback on proxy refusal.

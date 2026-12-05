@@ -3,7 +3,7 @@
 package providers
 
 import (
-	"strconv"
+	"os"
 	"strings"
 	"testing"
 )
@@ -33,36 +33,6 @@ func TestClientIdentitiesMeetUpstreamMinimums(t *testing.T) {
 			}
 		})
 	}
-}
-
-// compareVersions orders dotted numeric segments ("1.0.44" against "1.0.13").
-// strconv cannot do this — these are four-segment versions, not floats — and
-// the proxy compares them the same way, segment by segment.
-func compareVersions(a, b string) int {
-	as, bs := strings.Split(a, "."), strings.Split(b, ".")
-	for i := 0; i < len(as) || i < len(bs); i++ {
-		av, bv := versionSegment(as, i), versionSegment(bs, i)
-		if av != bv {
-			if av < bv {
-				return -1
-			}
-			return 1
-		}
-	}
-	return 0
-}
-
-// versionSegment reads one numeric segment, treating anything unparseable or
-// absent as 0 so a short version like "1.0" does not sort above "1.0.1".
-func versionSegment(parts []string, i int) int {
-	if i >= len(parts) {
-		return 0
-	}
-	n, err := strconv.Atoi(parts[i])
-	if err != nil {
-		return 0
-	}
-	return n
 }
 
 // TestClientIdentityHeadersAreInternallyConsistent guards the other half of the
@@ -108,5 +78,38 @@ func TestCodexStaticHeadersCarryVersion(t *testing.T) {
 	}
 	if cfg.StaticHeaders["originator"] != "codex_cli_rs" {
 		t.Errorf("codex originator = %q, want codex_cli_rs", cfg.StaticHeaders["originator"])
+	}
+}
+
+// TestResolveGrokCLIVersionEnv pins the GROK_CLI_VERSION startup override
+// (VansRouter): a newer shipped identity is honoured, while an unset, broken
+// or below-minimum value keeps the default instead of serving an identity
+// cli-chat-proxy refuses with HTTP 426.
+func TestResolveGrokCLIVersionEnv(t *testing.T) {
+	tests := []struct {
+		name string
+		env  string
+		set  bool
+		want string
+	}{
+		{name: "unset keeps default", set: false, want: defaultGrokCLIVersion},
+		{name: "empty keeps default", env: "", set: true, want: defaultGrokCLIVersion},
+		{name: "newer version honoured", env: "1.0.50", set: true, want: "1.0.50"},
+		{name: "minimum accepted", env: GrokCLIMinimumVersion, set: true, want: GrokCLIMinimumVersion},
+		{name: "below minimum falls back", env: "1.0.12", set: true, want: defaultGrokCLIVersion},
+		{name: "garbage falls back", env: "latest", set: true, want: defaultGrokCLIVersion},
+		{name: "trailing suffix falls back", env: "1.0.44-beta", set: true, want: defaultGrokCLIVersion},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.set {
+				t.Setenv("GROK_CLI_VERSION", tt.env)
+			} else if err := os.Unsetenv("GROK_CLI_VERSION"); err != nil {
+				t.Fatalf("Unsetenv: %v", err)
+			}
+			if got := resolveGrokCLIVersion(); got != tt.want {
+				t.Errorf("resolveGrokCLIVersion() = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }

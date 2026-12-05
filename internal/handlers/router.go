@@ -352,6 +352,8 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	r.Post("/api/proxy-pools/fitness/config", dashH.HandleSetProxyPoolFitnessConfig)
 	// N14: bulk ingest + probe, keeping the alive entries.
 	r.Post("/api/proxy-pools/{id}/harvest", dashH.HandleHarvestProxyPool)
+	// Free proxy list import: pull a public list into the pool.
+	r.Post("/api/proxy-pools/{id}/import-free", dashH.HandleImportFreeProxies)
 
 	// Relay deploy endpoints. Dashboard reads/writes, not engine traffic: the
 	// SPA reaches them with its session cookie, exactly like the pool CRUD

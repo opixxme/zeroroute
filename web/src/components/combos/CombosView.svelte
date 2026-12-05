@@ -331,9 +331,10 @@
 
   async function handleSaveSmartPolicy(
     comboName: string,
-    cfg: { smartPolicy: string; sessionSticky: boolean; confidenceThreshold: number }
+    cfg: { smartPolicy: string; sessionSticky: boolean; confidenceThreshold: number; routerModel: string }
   ) {
-    const updated = updateSmartPolicy(comboStrategies, comboName, cfg)
+    let updated = updateSmartPolicy(comboStrategies, comboName, cfg)
+    updated = updateRouterModel(updated, comboName, cfg.routerModel || '')
     comboStrategies = updated
     try {
       await api.patchSettings({ comboStrategies: updated })
@@ -341,6 +342,17 @@
       console.error('Failed to save smart policy:', e)
     }
   }
+
+  /** This combo's member models, for the policy modal's router suggestions. */
+  let policyComboModels = $derived.by(() => {
+    if (!policyCombo?.models) return [] as string[]
+    try {
+      const parsed = JSON.parse(policyCombo.models)
+      return Array.isArray(parsed) ? parsed.filter((m): m is string => typeof m === 'string') : []
+    } catch {
+      return [] as string[]
+    }
+  })
 
   async function saveCapacityAdapter(next: CapacityAdapterState) {
     capacityAdapter = next
@@ -1066,6 +1078,8 @@
   comboName={policyCombo?.name || ''}
   currentPolicy={policyCombo ? comboStrategies[policyCombo.name]?.smartPolicy : undefined}
   currentThreshold={policyCombo ? comboStrategies[policyCombo.name]?.confidenceThreshold : undefined}
+  currentRouterModel={policyCombo ? comboStrategies[policyCombo.name]?.routerModel : undefined}
+  suggestedModels={policyComboModels}
   onSave={(cfg) => policyCombo && handleSaveSmartPolicy(policyCombo.name, cfg)}
 />
 

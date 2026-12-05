@@ -81,6 +81,25 @@ func ConnectionOAuthLockUntil(rawData string) (time.Time, bool) {
 	return readTimestampField(raw, "oauthLockedUntil")
 }
 
+// ConnectionBackoffLevel reads the exponential-backoff level a connection
+// carries in its data blob (0 when the row has none). It fails open on a
+// missing or malformed value: "cannot tell" must never mean "skip" — an
+// unreadable counter costs the account its longer backoff, never its
+// routing. The ceiling is providers.BackoffConfig.MaxLevel (15); the
+// selector treats a connection at the ceiling as out of rotation entirely
+// (see selectConnection in internal/handlers/chat/connections.go).
+func ConnectionBackoffLevel(rawData string) int {
+	raw, ok := parseConnData(rawData)
+	if !ok {
+		return 0
+	}
+	level, ok := raw["backoffLevel"].(float64)
+	if !ok || level < 0 {
+		return 0
+	}
+	return int(level)
+}
+
 // ConnectionBlockedUntil returns the earliest instant the account becomes
 // selectable again across the account-scoped cooldowns, so the selector can
 // ask one question instead of one per park.

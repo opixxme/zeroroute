@@ -48,10 +48,24 @@ func TestClassifyErrorForProvider_OtherProvidersStayRequestScoped(t *testing.T) 
 }
 
 // Not every 11128 code is a block: a malformed request is the caller's bug.
+// The body-shape variant must stay request-scoped at ANY status — the gate
+// variant arrives as 400, but a 403 carrying "first message is not system
+// prompt" is the same body-shape problem, and without the NoFallback rule
+// the 403 status rule would park the account for it (9capn
+// codebuddy-intl.js parseError).
 func TestClassifyErrorForProvider_MalformedCodebuddyRequest(t *testing.T) {
-	cls := ClassifyErrorForProvider(400, "first message is not system prompt", 0, "codebuddy-intl")
-	if cls.ShouldFallback || cls.CooldownMs != 0 {
-		t.Errorf("malformed request classified %+v, want request-scoped", cls)
+	for _, status := range []int{400, 403} {
+		cls := ClassifyErrorForProvider(status, "11128 first message is not system prompt", 0, "codebuddy-intl")
+		if cls.ShouldFallback || cls.CooldownMs != 0 {
+			t.Errorf("status %d malformed request classified %+v, want request-scoped", status, cls)
+		}
+	}
+	// The gate variant keeps its backoff at either status.
+	for _, status := range []int{400, 403} {
+		cls := ClassifyErrorForProvider(status, "11128 conversation id missing", 0, "codebuddy-intl")
+		if !cls.ShouldFallback || cls.NewBackoffLevel != 1 {
+			t.Errorf("status %d gate variant classified %+v, want backoff level 1", status, cls)
+		}
 	}
 }
 

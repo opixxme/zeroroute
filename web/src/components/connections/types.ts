@@ -81,6 +81,8 @@ const ICON_ALIASES: Record<string, string> = {
   'moonshot': 'kimi',
   'ghe-copilot': 'github',
   'zai-search': 'glm',
+  // SenseNova Intl is the same brand on the international host.
+  'sensenova-intl': 'sensenova',
   // ZCode rides the GLM/Z.ai brand and wears the same mark. This is an alias
   // rather than a committed copy of `glm.png`: a duplicate file is never
   // served (getIconPath resolves the alias first) and only drifts from the

@@ -430,7 +430,10 @@ func (h *ChatHandler) getBestConnectionWithContext(ctx context.Context, provider
 					}
 				}
 				if boundConn != nil && !excludeSet[boundConn.ID] && codexAccountServesModel(boundConn, model) {
-					if !h.connectionModelBlocked(boundConn, provider, model) {
+					// A bound account at the backoff ceiling is out of rotation
+					// entirely (9capn): the binding is evicted below so the
+					// next account is tried instead of re-serving a dead one.
+					if !h.connectionModelBlocked(boundConn, provider, model) && db.ConnectionBackoffLevel(boundConn.Data) < providers.BackoffConfig.MaxLevel {
 						if until, ok := db.ConnectionBlockedUntil(boundConn.Data); !ok || !until.After(now) {
 							conn = boundConn
 						}
@@ -470,6 +473,20 @@ func (h *ChatHandler) getBestConnectionWithContext(ctx context.Context, provider
 				// the forced pool either (h.connectionModelBlocked).
 				if !isProbe {
 					if h.connectionModelBlocked(c, provider, model) {
+						continue
+					}
+					// Maxed-out backoff (9capn): an account that climbed to the
+					// backoff ceiling (level 15) has failed fifteen consecutive
+					// times and its cooldown is already the maximum; it is not
+					// "cooling down", it is dead until a success or a health
+					// reset brings it back. Skipping it entirely keeps rotation
+					// from handing out a guaranteed failure while healthy
+					// accounts wait — and keeps it out of the force-fallback
+					// pool below, which is built from the cooldown list. Probes
+					// are exempt: a deliberate operator test is the way a maxed
+					// account proves itself alive again (a success resets the
+					// level to 0).
+					if db.ConnectionBackoffLevel(c.Data) >= providers.BackoffConfig.MaxLevel {
 						continue
 					}
 					// Account-scoped cooldown. An account whose quota is spent, or

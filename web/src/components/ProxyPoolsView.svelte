@@ -96,6 +96,11 @@
   // Aborts the in-flight harvest fetch; the batch already sent keeps
   // running on the server, so cancelling ends the wait, not the batch.
   let harvestAbort: AbortController | null = null
+  // Free-list import (VansRouter): source + protocol + limit for the
+  // import-free call, shown inside the same harvest panel.
+  let freeImportSource = $state<'freeproxydb' | 'vpslab'>('freeproxydb')
+  let freeImportProtocol = $state('http')
+  let freeImportLimit = $state(100)
   let selectedIds = $state<string[]>([])
   let healthChecking = $state(false)
   let healthProgress = $state({ current: 0, total: 0 })
@@ -445,6 +450,43 @@
       return
     }
     harvestPoolId = null
+  }
+
+  // Free-list import (VansRouter): pulls a public proxy list into this pool
+  // through the same ingest + probe pipeline as the harvest. Reuses the
+  // harvest busy/elapsed/abort machinery — one operation at a time per panel.
+  async function handleImportFree(poolId: string) {
+    harvestBusy = true
+    harvestElapsed = 0
+    harvestAbort = new AbortController()
+    harvestTimer = setInterval(() => {
+      harvestElapsed += 1
+    }, 1000)
+    try {
+      const res = await api.importFreeProxies(
+        poolId,
+        { source: freeImportSource, protocol: freeImportProtocol, limit: freeImportLimit },
+        harvestAbort.signal
+      )
+      notifications.success(
+        `Free list (${res.source}): ${res.fetched} listed, ${res.added} new, ${res.alive} alive, ${res.dropped} dropped (pool now ${res.poolSize}).`
+      )
+      harvestPoolId = null
+      await fetchProxyPools()
+    } catch (e) {
+      if (isAbortError(e)) {
+        notifications.info('Import cancelled — the batch already sent keeps running on the server; refresh to see the pool.')
+        harvestPoolId = null
+        await fetchProxyPools()
+      } else {
+        notifications.error(`Free import failed: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    } finally {
+      if (harvestTimer) clearInterval(harvestTimer)
+      harvestTimer = null
+      harvestAbort = null
+      harvestBusy = false
+    }
   }
 
   async function handleTest(poolId: string) {
@@ -1326,6 +1368,51 @@ http://host:port
                       onclick={cancelHarvest}
                       class="rounded-lg px-2.5 py-1.5 text-xs text-text-muted hover:text-text-main transition-colors"
                     >{t('Cancel')}</button>
+                  </div>
+                  <div class="pt-2 mt-1 border-t border-border/40 space-y-2">
+                    <p class="text-xs font-medium text-text-main">{t('Or import a free proxy list')}</p>
+                    <p class="text-[11px] text-text-muted leading-relaxed">{t('Public lists are mostly dead within hours — entries are probed and only the alive ones are kept.')}</p>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <select
+                        bind:value={freeImportSource}
+                        disabled={harvestBusy}
+                        class="rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-text-main focus:outline-none focus:border-brand-500 disabled:opacity-50"
+                        aria-label={t('Free proxy list source')}
+                      >
+                        <option value="freeproxydb">FreeProxyDB</option>
+                        <option value="vpslab">VPSLab</option>
+                      </select>
+                      <select
+                        bind:value={freeImportProtocol}
+                        disabled={harvestBusy}
+                        class="rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-text-main focus:outline-none focus:border-brand-500 disabled:opacity-50"
+                        aria-label={t('Proxy protocol')}
+                      >
+                        <option value="http">HTTP</option>
+                        <option value="socks5">SOCKS5</option>
+                        <option value="socks4">SOCKS4</option>
+                      </select>
+                      <label class="flex items-center gap-1.5 text-xs text-text-muted">
+                        {t('Limit')}
+                        <input
+                          type="number"
+                          min={1}
+                          max={500}
+                          step={10}
+                          bind:value={freeImportLimit}
+                          disabled={harvestBusy}
+                          class="w-20 rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-text-main focus:outline-none focus:border-brand-500 disabled:opacity-50"
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onclick={() => handleImportFree(pool.id)}
+                        disabled={harvestBusy}
+                        class="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-500 disabled:opacity-50 transition-colors"
+                      >
+                        {harvestBusy ? `Importing… ${harvestElapsed}s` : 'Import free list'}
+                      </button>
+                    </div>
                   </div>
                 </div>
               {/if}

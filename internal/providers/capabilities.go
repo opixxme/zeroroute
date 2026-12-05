@@ -699,6 +699,8 @@ var providerCapabilities = map[string]map[string]Capabilities{
 		"gpt-image-2.5":          {ImageOutput: true, Tools: true},
 		"gpt-image-2.5-flare":    {ImageOutput: true, Tools: true},
 		"gpt-image-2.5-sunburst": {ImageOutput: true, Tools: true},
+		"gpt-image-2.6-flare":    {ImageOutput: true, Tools: true},
+		"gpt-image-2.6-sunburst": {ImageOutput: true, Tools: true},
 		"gpt-image-2":            {ImageOutput: true, Tools: true},
 		"gpt-image-1.5":          {ImageOutput: true, Tools: true},
 	},
@@ -922,10 +924,10 @@ func init() {
 		// to the session's offered model, so it carries the same web-surface
 		// caps as the named entries. Hydrogen and Neon are Gemini 4 family
 		// models with thinking levels, like Argon.
-		"auto":               geminiWebCaps,
-		"gemini-4-hydrogen":  geminiWebCaps,
-		"gemini-hydrogen":    geminiWebCaps,
-		"gemini-4-neon":      geminiWebCaps,
+		"auto":              geminiWebCaps,
+		"gemini-4-hydrogen": geminiWebCaps,
+		"gemini-hydrogen":   geminiWebCaps,
+		"gemini-4-neon":     geminiWebCaps,
 	}
 
 	providerCapabilities["opencode-go"] = map[string]Capabilities{
@@ -1567,22 +1569,27 @@ func mergeCapabilities(base, overlay Capabilities) Capabilities {
 // audioInput, videoInput, imageOutput, audioOutput, search, tools, reasoning,
 // thinkingFormat, thinkingCanDisable, thinkingRange, contextWindow, maxOutput).
 type CapabilitiesDetail struct {
-	Vision                  bool    `json:"vision"`
-	PDF                     bool    `json:"pdf"`
-	AudioInput              bool    `json:"audioInput"`
-	VideoInput              bool    `json:"videoInput"`
-	ImageOutput             bool    `json:"imageOutput"`
-	AudioOutput             bool    `json:"audioOutput"`
-	Search                  bool    `json:"search"`
-	Tools                   bool    `json:"tools"`
-	Reasoning               bool    `json:"reasoning"`
-	Jailbreak               bool    `json:"jailbreak"`
-	ThinkingFormat          *string `json:"thinkingFormat"`
-	ThinkingCanDisable      bool    `json:"thinkingCanDisable"`
-	ThinkingRange           any     `json:"thinkingRange"`
-	ThinkingEffortSupported bool    `json:"thinkingEffortSupported"`
-	ContextWindow           int     `json:"contextWindow,omitempty"`
-	MaxOutput               int     `json:"maxOutput,omitempty"`
+	Vision             bool    `json:"vision"`
+	PDF                bool    `json:"pdf"`
+	AudioInput         bool    `json:"audioInput"`
+	VideoInput         bool    `json:"videoInput"`
+	ImageOutput        bool    `json:"imageOutput"`
+	AudioOutput        bool    `json:"audioOutput"`
+	Search             bool    `json:"search"`
+	Tools              bool    `json:"tools"`
+	Reasoning          bool    `json:"reasoning"`
+	Jailbreak          bool    `json:"jailbreak"`
+	ThinkingFormat     *string `json:"thinkingFormat"`
+	ThinkingCanDisable bool    `json:"thinkingCanDisable"`
+	ThinkingRange      any     `json:"thinkingRange"`
+	// ThinkingLevels is the effort/thinking ladder the model accepts
+	// (e.g. ["low","medium","high"]), when one is known. It is published
+	// on /v1/models alongside the other thinking fields (9capn v0.5.119):
+	// clients that budget thinking need the ladder, not just the format.
+	ThinkingLevels          []string `json:"thinkingLevels,omitempty"`
+	ThinkingEffortSupported bool     `json:"thinkingEffortSupported"`
+	ContextWindow           int      `json:"contextWindow,omitempty"`
+	MaxOutput               int      `json:"maxOutput,omitempty"`
 }
 
 // ComboCapabilities is the aggregated block upstream publishes for a combo
@@ -1603,8 +1610,10 @@ type ComboCapabilities struct {
 	ThinkingFormat     *string `json:"thinkingFormat"`
 	ThinkingCanDisable bool    `json:"thinkingCanDisable"`
 	ThinkingRange      any     `json:"thinkingRange"`
-	ContextWindow      int     `json:"contextWindow"`
-	MaxOutput          int     `json:"maxOutput"`
+	// ThinkingLevels rides the first leaf, like the other thinking fields.
+	ThinkingLevels []string `json:"thinkingLevels,omitempty"`
+	ContextWindow  int      `json:"contextWindow"`
+	MaxOutput      int      `json:"maxOutput"`
 }
 
 // AggregateComboCapabilities folds leaf capability blocks with upstream's exact
@@ -1619,6 +1628,7 @@ func AggregateComboCapabilities(leaves []CapabilitiesDetail) (ComboCapabilities,
 		ThinkingFormat:     first.ThinkingFormat,
 		ThinkingCanDisable: first.ThinkingCanDisable,
 		ThinkingRange:      first.ThinkingRange,
+		ThinkingLevels:     first.ThinkingLevels,
 		ContextWindow:      first.ContextWindow,
 		MaxOutput:          first.MaxOutput,
 		Tools:              true,
@@ -1731,6 +1741,7 @@ func GetCapabilitiesDetailForModel(provider, model string) CapabilitiesDetail {
 		ThinkingFormat:          thinkingFormat,
 		ThinkingCanDisable:      caps.CanDisableThinking(),
 		ThinkingRange:           thinkingRange,
+		ThinkingLevels:          GetThinkingLevels(provider, model),
 		ThinkingEffortSupported: caps.ThinkingEffortSupported,
 		ContextWindow:           cw,
 		MaxOutput:               maxOut,

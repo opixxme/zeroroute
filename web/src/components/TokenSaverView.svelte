@@ -138,6 +138,13 @@
   let adhdEnabled = $state(false)
   let adhdLevel = $state('full')
   let antislopLevel = $state('off')
+  // Custom prompt (port of VansRouter's TokenSaver custom prompt): the
+  // operator's own instruction, injected alongside Caveman/Ponytail.
+  let customPromptEnabled = $state(false)
+  let customPrompt = $state('')
+  // LoopGuard hint (port of VansRouter loopGuard): one "stop repeating"
+  // system-prompt hint injected when a request's history already loops.
+  let loopGuardHintEnabled = $state(false)
   let semanticCacheEnabled = $state(false)
   let semanticCacheTTL = $state('1440')
   let semanticCacheMaxEntries = $state('1000')
@@ -272,6 +279,9 @@
       if (typeof settings.adhdEnabled === 'boolean') adhdEnabled = settings.adhdEnabled
       if (typeof settings.adhdLevel === 'string' && settings.adhdLevel) adhdLevel = settings.adhdLevel
       if (typeof settings.antislopLevel === 'string' && settings.antislopLevel) antislopLevel = settings.antislopLevel
+      if (typeof settings.customPromptEnabled === 'boolean') customPromptEnabled = settings.customPromptEnabled
+      if (typeof settings.customPrompt === 'string') customPrompt = settings.customPrompt
+      if (typeof settings.loopGuardHintEnabled === 'boolean') loopGuardHintEnabled = settings.loopGuardHintEnabled
       if (typeof settings.semanticCacheEnabled === 'boolean') semanticCacheEnabled = settings.semanticCacheEnabled
       if (typeof settings.semanticCacheTTL === 'number' && settings.semanticCacheTTL > 0) semanticCacheTTL = String(settings.semanticCacheTTL)
       if (typeof settings.semanticCacheMaxEntries === 'number' && settings.semanticCacheMaxEntries > 0) semanticCacheMaxEntries = String(settings.semanticCacheMaxEntries)
@@ -752,6 +762,20 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
   function handleSelectAntislopLevel(levelId: string) {
     antislopLevel = levelId
     patchSetting({ antislopLevel: levelId })
+  }
+
+  function handleToggleCustomPrompt(value: boolean) {
+    customPromptEnabled = value
+    patchSetting({ customPromptEnabled: value })
+  }
+
+  function handleCustomPromptBlur() {
+    patchSetting({ customPrompt })
+  }
+
+  function handleToggleLoopGuardHint(value: boolean) {
+    loopGuardHintEnabled = value
+    patchSetting({ loopGuardHintEnabled: value })
   }
 
   function copyInstallCommand() {
@@ -1876,6 +1900,58 @@ f6e5d4c3b2a1   redis:7-alpine "docker-entrypoint.s…"   2 hours ago     Up 2 ho
         </div>
       </div>
     {/if}
+
+    <!-- 7. Custom prompt (your own instruction, alongside Caveman/Ponytail) -->
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-4 mt-4 border-t border-border">
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <p class="font-medium">Custom prompt</p>
+          <span class="text-xs px-2 py-0.5 rounded font-medium {customPromptEnabled ? 'bg-success/15 text-success' : 'bg-surface-3 text-text-muted'}">
+            {customPromptEnabled ? 'Active' : 'Disabled'}
+          </span>
+        </div>
+        <p class="text-xs text-text-muted mt-0.5">Your own instruction injected into every request, independent of Caveman/Ponytail — e.g. "Summarize tool output as bullet points".</p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <Toggle
+          checked={customPromptEnabled}
+          onChange={() => handleToggleCustomPrompt(!customPromptEnabled)}
+        />
+      </div>
+    </div>
+
+    {#if customPromptEnabled}
+      <div class="mt-3">
+        <textarea
+          id="custom-prompt"
+          bind:value={customPrompt}
+          onblur={handleCustomPromptBlur}
+          rows={3}
+          placeholder="Summarize tool output as bullet points"
+          class="w-full bg-surface-2 border border-border rounded px-3 py-2 text-xs text-text-main focus:outline-none focus:border-primary resize-y"
+        ></textarea>
+        <p class="text-xs text-text-muted mt-1">Saved when you leave the field. Empty prompt injects nothing.</p>
+      </div>
+    {/if}
+
+    <!-- 8. LoopGuard hint (break request-side loops with one hint) -->
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-4 mt-4 border-t border-border">
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <p class="font-medium">LoopGuard hint</p>
+          <span class="text-xs px-2 py-0.5 rounded font-medium {loopGuardHintEnabled ? 'bg-success/15 text-success' : 'bg-surface-3 text-text-muted'}">
+            {loopGuardHintEnabled ? 'Active' : 'Disabled'}
+          </span>
+        </div>
+        <p class="text-xs text-text-muted mt-0.5">When a request's history already loops — the same tool-call sequence repeating, or the model restating its plan without acting — inject one "stop repeating" hint instead of burning another turn. The response-side watchdog (off/log/break) is separate.</p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <Toggle
+          checked={loopGuardHintEnabled}
+          onChange={() => handleToggleLoopGuardHint(!loopGuardHintEnabled)}
+        />
+      </div>
+    </div>
   </Card>
 </div>
 

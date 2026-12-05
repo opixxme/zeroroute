@@ -311,3 +311,56 @@ func TestDailyCostLimitEndToEnd(t *testing.T) {
 		t.Fatalf("status after rollover = %d, want 200 (lazy daily reset)", rec.Code)
 	}
 }
+
+// TestServiceKindGate covers the VansRouter ACL kind check (allowedKinds):
+// a key restricted to llm is served on chat but refused on images with 403,
+// a key with no list is served everywhere, and paths with no kind (the model
+// catalog) are never kind-gated.
+func TestServiceKindGate(t *testing.T) {
+	mkKey := func(kinds string) *models.APIKey { return &models.APIKey{ID: "k-kind", AllowedKinds: kinds} }
+
+	run := func(t *testing.T, key *models.APIKey, path string) int {
+		t.Helper()
+		p := NewKeyPolicy(nil)
+		req := httptest.NewRequest(http.MethodPost, path, nil)
+		return runKeyPolicyReq(t, p, req, key).Code
+	}
+
+	t.Run("no list allows every kind", func(t *testing.T) {
+		for _, path := range []string{"/v1/chat/completions", "/v1/images/generations", "/v1/audio/speech"} {
+			if code := run(t, mkKey(""), path); code != http.StatusOK {
+				t.Errorf("GET %s status = %d, want 200", path, code)
+			}
+		}
+	})
+	t.Run("llm-only key is refused on images", func(t *testing.T) {
+		key := mkKey(`["llm"]`)
+		if code := run(t, key, "/v1/chat/completions"); code != http.StatusOK {
+			t.Errorf("chat status = %d, want 200", code)
+		}
+		if code := run(t, key, "/v1/images/generations"); code != http.StatusForbidden {
+			t.Errorf("images status = %d, want 403", code)
+		}
+		if code := run(t, key, "/v1/audio/speech"); code != http.StatusForbidden {
+			t.Errorf("tts status = %d, want 403", code)
+		}
+	})
+	t.Run("empty list allows nothing", func(t *testing.T) {
+		key := mkKey(`[]`)
+		if code := run(t, key, "/v1/chat/completions"); code != http.StatusForbidden {
+			t.Errorf("chat status = %d, want 403", code)
+		}
+	})
+	t.Run("unkinded paths are never gated", func(t *testing.T) {
+		key := mkKey(`["llm"]`)
+		if code := run(t, key, "/v1/models"); code != http.StatusOK {
+			t.Errorf("models status = %d, want 200", code)
+		}
+	})
+	t.Run("unparsable list fails open", func(t *testing.T) {
+		key := mkKey(`{"a":1}`)
+		if code := run(t, key, "/v1/images/generations"); code != http.StatusOK {
+			t.Errorf("images status = %d, want 200 (fail-open)", code)
+		}
+	})
+}

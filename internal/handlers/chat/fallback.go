@@ -1691,6 +1691,33 @@ func (h *ChatHandler) applyTokenSavers(ctx context.Context, body []byte, claudeN
 			}
 		}
 	}
+	// LoopGuard hint (port of VansRouter loopGuard.js, applyLoopGuard): a
+	// loop already baked into the request history — a repeating tool-call
+	// sequence, or planning text restated without ever acting — gets one
+	// "stop repeating" system-prompt hint, so the model gets a chance to
+	// break out instead of burning another turn. Detection runs on the
+	// pristine body (the savers above only add system prompts, which the
+	// detectors ignore, but the request as the client sent it is the
+	// contract). Off by default; the response-side watchdog
+	// (chat.tool_loop_watch) is a separate mechanism and is untouched.
+	if h.TokenSaver.LoopGuardHintEnabled() {
+		if hint := detectRequestLoop(body); hint != "" {
+			if next, did := inject(out, hint); did {
+				out = next
+			}
+		}
+	}
+	// Custom prompt (port of VansRouter's TokenSaver custom prompt): the
+	// operator's own instruction, independent of Caveman/Ponytail, injected
+	// with the same injector (so a Claude-native body gets it in the
+	// top-level system field, not as a rejected role:system message).
+	if h.TokenSaver.CustomPromptEnabled() {
+		if prompt := strings.TrimSpace(h.TokenSaver.CustomPrompt()); prompt != "" {
+			if next, did := inject(out, prompt); did {
+				out = next
+			}
+		}
+	}
 	// Headroom runs after the in-process savers and before the GLOBAL prompt.
 	// It therefore DOES receive the style prompts injected above (caveman,
 	// ponytail, adhd, antislop) as part of the messages it forwards, and it

@@ -15,6 +15,19 @@ import (
 // in apikeys.go; these setters are the only writers, so a dashboard edit and
 // an engine-side accounting bump cannot disagree about the row shape.
 
+// SetApiKeyAllowedLists stores the key's VansRouter ACL lists: the providers,
+// combos and service kinds the key may call, each a JSON array of names. ""
+// clears the axis (unrestricted); a stored "[]" means "nothing allowed".
+// The JSON is validated by the dashboard handler before it reaches here.
+func (r *Repo) SetApiKeyAllowedLists(id, providers, combos, kinds string) error {
+	_, err := r.db.Exec(`UPDATE apiKeys SET allowedProviders = ?, allowedCombos = ?, allowedKinds = ? WHERE id = ?`,
+		providers, combos, kinds, id)
+	if err != nil {
+		return fmt.Errorf("set api key allowed lists %s: %w", id, err)
+	}
+	return nil
+}
+
 // SetApiKeyDailyCostLimit sets the USD-per-UTC-day ceiling for a key. 0 means
 // unlimited — the same "0 is not set" convention every numeric limit column
 // on this table uses.

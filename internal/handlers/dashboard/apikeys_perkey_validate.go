@@ -60,3 +60,28 @@ func validateAPIKeyPermissions(raw string) error {
 	}
 	return nil
 }
+
+// validateAPIKeyAllowedList accepts "" or a JSON array of names for one
+// VansRouter ACL list (allowedProviders / allowedCombos / allowedKinds).
+// When kinds is true every entry must name a known service kind, so a typo
+// cannot silently lock the key out of the kind the operator meant to allow
+// — the same reason validateAPIKeyPermissions refuses unknown families.
+// Provider and combo names are free strings: a custom node prefix or a
+// combo name cannot be checked against a registry at write time.
+func validateAPIKeyAllowedList(field, raw string, kinds bool) error {
+	if raw == "" {
+		return nil
+	}
+	list, err := models.ParseAllowedList(raw)
+	if err != nil {
+		return fmt.Errorf("%s: %w", field, err)
+	}
+	if kinds {
+		for _, name := range list {
+			if !models.IsValidKeyServiceKind(name) {
+				return fmt.Errorf("%s: unknown service kind %q", field, name)
+			}
+		}
+	}
+	return nil
+}

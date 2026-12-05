@@ -18,6 +18,35 @@ Release history up to the fork point is archived in the upstream repo's
 
 All Telegram buttons and links are gone from the dashboard, and the login
 page gets a bright new look that no longer follows the dashboard theme.
+Three VansRouter features are ported in as well: LoopGuard sequence and
+text-loop detection, a custom RTK system prompt, and per-key ACL lists.
+
+### Added
+- **LoopGuard sequence + text-loop detection (port of VansRouter)** — the
+  existing tool-loop watchdog only caught one tool-call signature repeated
+  in a row; two new request-side detectors now also catch a repeating
+  tool-call *sequence* (e.g. fetchA→fetchB→fetchA→fetchB) and a model that
+  keeps re-planning in text without ever acting, over the last 40 tool
+  calls / 20 messages. When a loop is found, a short "stop repeating"
+  hint is injected into the request instead of only breaking it. The
+  hint is off by default and toggled in Settings > TokenSaver
+  ("LoopGuard hint"); the existing off/log/break watchdog is unchanged.
+- **RTK custom system prompt (port of VansRouter)** — an operator-authored
+  instruction appended to the TokenSaver prompt, independent of
+  Caveman/Ponytail. Toggle + textarea in Settings > TokenSaver
+  ("Custom prompt", saved on blur). Empty by default, so nothing changes
+  unless the operator writes one.
+- **API-key ACL lists (port of VansRouter)** — a key can now be restricted
+  to named providers, named combos, and/or service kinds (`llm`,
+  `embedding`, `image`, `tts`, `stt`, `video`, `web`, `systemone`),
+  stored as `allowedProviders` / `allowedCombos` / `allowedKinds` on the
+  key (new `apiKeys` columns, empty = unrestricted, `[]` = nothing
+  allowed). The kind is enforced on every engine route, the
+  provider/combo lists at chat dispatch and in the `/v1/models` listing,
+  with 403 `provider_not_allowed` / `combo_not_allowed` /
+  `permission_denied` when a key steps outside its lists. Edited in the
+  key's policy modal ("Allowed providers / combos / kinds"); keys without
+  lists behave exactly as before.
 
 ### Removed
 - **Telegram Group card** from the TopBar resources menu, and the
@@ -40,6 +69,13 @@ page gets a bright new look that no longer follows the dashboard theme.
   The ASCII routing background now resolves its palette from its own
   element, so it follows the pinned login palette instead of the document
   theme.
+
+### Fixed
+- **CSP script hash updated for the rebuilt login page** — the login
+  redesign changed the theme-bootstrap inline script in `dist/index.html`
+  without updating `CSPScriptHash`, so the served Content-Security-Policy
+  would have blocked that script in the browser (dark mode would break on
+  first paint). The hash now matches the embedded page again.
 
 ## [v1.5.82] - 2026-12-05
 

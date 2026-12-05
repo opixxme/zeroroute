@@ -441,6 +441,15 @@ var goOnlyColumns = [][3]string{
 	{"apiKeys", "usedRequests", "INTEGER DEFAULT 0"},
 	{"apiKeys", "requestResetInterval", "INTEGER DEFAULT 0"},
 	{"apiKeys", "requestResetAt", "TEXT DEFAULT ''"},
+	// VansRouter ACL (allowedProviders/allowedCombos/allowedKinds): JSON
+	// arrays naming what one key may call. "" means unrestricted — the same
+	// "empty is not set" convention permissions and ipWhitelist use — so a
+	// key written before these columns existed keeps working untouched. A
+	// stored "[]" means "nothing allowed", which is the operator's explicit
+	// choice, not an accident of the migration.
+	{"apiKeys", "allowedProviders", "TEXT DEFAULT ''"},
+	{"apiKeys", "allowedCombos", "TEXT DEFAULT ''"},
+	{"apiKeys", "allowedKinds", "TEXT DEFAULT ''"},
 	// Per-custom-provider capacity limits (docs/provider-limits-plan.md). These
 	// bound what one upstream endpoint tolerates, which is a different axis from
 	// the apiKeys limits above (what one caller may spend): a custom provider is

@@ -105,6 +105,9 @@ type KeyMeta struct {
 	IPWhitelist          string  `json:"ipWhitelist,omitempty"`
 	SystemPrompt         string  `json:"systemPrompt,omitempty"`
 	Permissions          string  `json:"permissions,omitempty"`
+	AllowedProviders     string  `json:"allowedProviders,omitempty"`
+	AllowedCombos        string  `json:"allowedCombos,omitempty"`
+	AllowedKinds         string  `json:"allowedKinds,omitempty"`
 	RequestLimit         int64   `json:"requestLimit,omitempty"`
 	RequestResetInterval int     `json:"requestResetInterval,omitempty"`
 	BillingTeamID        string  `json:"billingTeamId,omitempty"`
@@ -271,6 +274,9 @@ func exportAPIKeys(repo *db.Repo) ([]KeyMeta, error) {
 			IPWhitelist:          k.IPWhitelist,
 			SystemPrompt:         k.SystemPrompt,
 			Permissions:          k.Permissions,
+			AllowedProviders:     k.AllowedProviders,
+			AllowedCombos:        k.AllowedCombos,
+			AllowedKinds:         k.AllowedKinds,
 			RequestLimit:         k.RequestLimit,
 			RequestResetInterval: k.RequestResetInterval,
 		}

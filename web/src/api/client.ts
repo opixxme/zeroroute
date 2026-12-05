@@ -281,6 +281,10 @@ export interface APIKey {
   systemPrompt?: string
   /** JSON object of endpoint permissions. Empty allows every family. */
   permissions?: string
+  /** VansRouter ACL lists (port). JSON arrays; empty allows everything, [] allows nothing. */
+  allowedProviders?: string
+  allowedCombos?: string
+  allowedKinds?: string
   /** Requests per interval. 0 = unlimited. */
   requestLimit?: number
   usedRequests?: number
@@ -312,6 +316,10 @@ export interface APIKeyPolicy {
   systemPrompt?: string
   /** JSON object of endpoint permissions. An empty string allows every family. */
   permissions?: string
+  /** VansRouter ACL lists (port). JSON arrays; an empty string allows everything, [] allows nothing. */
+  allowedProviders?: string
+  allowedCombos?: string
+  allowedKinds?: string
   /** Requests per interval. 0 = unlimited. */
   requestLimit?: number
   /** Window length in minutes. 0 makes the cap lifetime. */
@@ -505,6 +513,11 @@ export interface Settings {
   adhdEnabled?: boolean
   adhdLevel?: string
   antislopLevel?: string
+  /** Operator's own TokenSaver instruction (port of VansRouter custom prompt). */
+  customPromptEnabled?: boolean
+  customPrompt?: string
+  /** Request-side loop-guard hint (port of VansRouter loopGuard). */
+  loopGuardHintEnabled?: boolean
   headroomEnabled?: boolean
   headroomUrl?: string
   headroomTimeoutMs?: number

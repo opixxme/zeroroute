@@ -35,6 +35,15 @@ type TokenSaverConfig struct {
 	adhdEnabled             bool
 	adhdLevel               string
 	antislopLevel           string
+	// Custom prompt (port of VansRouter's TokenSaver custom prompt): the
+	// operator's own instruction, injected alongside Caveman/Ponytail when
+	// enabled. Empty by default.
+	customPromptEnabled bool
+	customPrompt        string
+	// LoopGuardHintEnabled arms the request-side loop detectors (sequence +
+	// text loops): a detected loop gets one "stop repeating" hint injected
+	// into the request. Off by default.
+	loopGuardHintEnabled bool
 	systemPromptEnabled     bool
 	systemPromptPrefix      string
 	systemPromptSuffix      string
@@ -210,6 +219,44 @@ func (c *TokenSaverConfig) SetAntislopLevel(lvl string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.antislopLevel = lvl
+}
+
+// CustomPromptEnabled reports whether the operator's custom TokenSaver
+// prompt is injected.
+func (c *TokenSaverConfig) CustomPromptEnabled() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.customPromptEnabled
+}
+
+// CustomPrompt returns the operator's custom TokenSaver instruction.
+func (c *TokenSaverConfig) CustomPrompt() string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.customPrompt
+}
+
+// SetCustomPrompt updates the custom prompt and its switch atomically.
+func (c *TokenSaverConfig) SetCustomPrompt(enabled bool, prompt string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.customPromptEnabled = enabled
+	c.customPrompt = prompt
+}
+
+// LoopGuardHintEnabled reports whether request-side loop detection injects a
+// "stop repeating" hint into looping requests.
+func (c *TokenSaverConfig) LoopGuardHintEnabled() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.loopGuardHintEnabled
+}
+
+// SetLoopGuardHint toggles request-side loop-hint injection.
+func (c *TokenSaverConfig) SetLoopGuardHint(v bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.loopGuardHintEnabled = v
 }
 
 // SystemPromptEnabled reports whether global system prompt injection is on.
@@ -414,6 +461,9 @@ func (c *TokenSaverConfig) UpdateFromSettings(s *db.SettingsData) {
 	if s.AntislopLevel != "" {
 		c.antislopLevel = s.AntislopLevel
 	}
+	c.customPromptEnabled = s.CustomPromptEnabled
+	c.customPrompt = s.CustomPrompt
+	c.loopGuardHintEnabled = s.LoopGuardHintEnabled
 	c.systemPromptEnabled = s.SystemPromptEnabled
 	c.systemPromptPrefix = s.SystemPromptPrefix
 	c.systemPromptSuffix = s.SystemPromptSuffix

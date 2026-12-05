@@ -113,6 +113,13 @@ type APIKey struct {
 	IPWhitelist          string  `json:"ipWhitelist,omitempty"`
 	SystemPrompt         string  `json:"systemPrompt,omitempty"`
 	Permissions          string  `json:"permissions,omitempty"`
+	// VansRouter ACL (allowedProviders/allowedCombos/allowedKinds): JSON
+	// arrays naming what the key may call. "" means unrestricted — every key
+	// written before these columns existed keeps working. "[]" means nothing
+	// is allowed.
+	AllowedProviders string `json:"allowedProviders,omitempty"`
+	AllowedCombos    string `json:"allowedCombos,omitempty"`
+	AllowedKinds     string `json:"allowedKinds,omitempty"`
 	RequestLimit         int64   `json:"requestLimit,omitempty"`
 	UsedRequests         int64   `json:"usedRequests,omitempty"`
 	RequestResetInterval int     `json:"requestResetInterval,omitempty"`

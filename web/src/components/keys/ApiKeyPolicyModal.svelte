@@ -36,6 +36,12 @@
   let ipDraft = $state('')
   let systemPrompt = $state(apiKey.systemPrompt ?? '')
   let permissions = $state(prettyPermissions(apiKey.permissions))
+  // VansRouter ACL lists (port): JSON arrays naming what the key may call.
+  // Empty means unrestricted; "[]" means nothing allowed. Pretty-printed
+  // like permissions so a saved list stays readable on reopen.
+  let allowedProviders = $state(prettyPermissions(apiKey.allowedProviders))
+  let allowedCombos = $state(prettyPermissions(apiKey.allowedCombos))
+  let allowedKinds = $state(prettyPermissions(apiKey.allowedKinds))
 
   // expiresAt is stored as RFC3339. The input is a plain datetime-local because
   // the browser needs a local time and the server needs UTC; convert at the edge
@@ -126,6 +132,28 @@
     if (!value || ipEntries.includes(value)) return
     ipEntries = [...ipEntries, value]
     ipDraft = ''
+  }
+
+  // VansRouter ACL lists: each must be a JSON array of strings when set.
+  // Returns the problem, or null when the value is fine. Kinds entries must
+  // name a known service kind.
+  function validateAllowedList(value: string, kinds: boolean): string | null {
+    const v = value.trim()
+    if (!v) return null
+    try {
+      const parsed = JSON.parse(v)
+      if (!Array.isArray(parsed) || parsed.some((x) => typeof x !== 'string')) {
+        return 'must be a JSON array of strings, e.g. ["openai"]'
+      }
+      if (kinds) {
+        const known = ['llm', 'embedding', 'image', 'tts', 'stt', 'video', 'web', 'systemone']
+        const bad = parsed.find((x) => !known.includes(x))
+        if (bad) return `unknown service kind "${bad}" — allowed: ${known.join(', ')}`
+      }
+    } catch {
+      return 'is not valid JSON'
+    }
+    return null
   }
 
   async function loadModels() {
@@ -250,6 +278,24 @@
       }
     }
 
+    // VansRouter ACL lists. Each must be a JSON array of strings when set;
+    // kinds entries must name a known service kind, so a typo is refused
+    // before the server does it.
+    const allowedProvidersValue = allowedProviders.trim()
+    const allowedCombosValue = allowedCombos.trim()
+    const allowedKindsValue = allowedKinds.trim()
+    for (const [label, value, kinds] of [
+      ['Allowed providers', allowedProvidersValue, false],
+      ['Allowed combos', allowedCombosValue, false],
+      ['Allowed kinds', allowedKindsValue, true],
+    ] as const) {
+      const problem = validateAllowedList(value, kinds)
+      if (problem) {
+        error = `${label} ${problem}`
+        return
+      }
+    }
+
     try {
       isSaving = true
       const policy: APIKeyPolicy = {
@@ -272,6 +318,10 @@
         ipWhitelist: ipEntries.length ? JSON.stringify(ipEntries) : '',
         systemPrompt,
         permissions: permissionsValue,
+        // VansRouter ACL lists (port).
+        allowedProviders: allowedProvidersValue,
+        allowedCombos: allowedCombosValue,
+        allowedKinds: allowedKindsValue,
       }
       await api.updateApiKeyPolicy(apiKey.id, policy)
       // The allowlist is part of the same policy the operator pressed Save for.
@@ -576,6 +626,50 @@
           placeholder={'{\n  "endpoints": ["chat"],\n  "admin": false\n}'}
           class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-[11px] text-text-main x9-field resize-y"
         ></textarea>
+      </section>
+
+      <!-- VansRouter ACL lists: providers, combos and service kinds the key
+           may call. An empty value allows everything; [] allows nothing. -->
+      <section class="space-y-3">
+        <div>
+          <h3 class="font-headline text-xs font-bold text-text-main">{t('Allowed providers / combos / kinds')}</h3>
+          <p class="text-text-subtle mt-0.5">{t('JSON arrays naming what the key may call. Empty allows everything;')}<span class="font-code">[]</span>{t('allows nothing. Providers take ids, aliases or node prefixes (')}<span class="font-code">gonka</span>{t(',')}<span class="font-code">ag</span>{t('); combos take names (')}<span class="font-code">Gretonger</span>{t('); kinds take')}<span class="font-code">llm</span>{t(',')}<span class="font-code">embedding</span>{t(',')}<span class="font-code">image</span>{t(',')}<span class="font-code">tts</span>{t(',')}<span class="font-code">stt</span>{t(',')}<span class="font-code">video</span>{t(',')}<span class="font-code">web</span>{t(',')}<span class="font-code">systemone</span>{t('.')}</p>
+        </div>
+        <div class="grid grid-cols-1 gap-3">
+          <div>
+            <label for="pol-allowed-providers" class="block font-semibold text-text-muted mb-1">{t('Allowed providers')}</label>
+            <textarea
+              id="pol-allowed-providers"
+              bind:value={allowedProviders}
+              rows="2"
+              spellcheck="false"
+              placeholder={'["gonka", "openai"]'}
+              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-[11px] text-text-main x9-field resize-y"
+            ></textarea>
+          </div>
+          <div>
+            <label for="pol-allowed-combos" class="block font-semibold text-text-muted mb-1">{t('Allowed combos')}</label>
+            <textarea
+              id="pol-allowed-combos"
+              bind:value={allowedCombos}
+              rows="2"
+              spellcheck="false"
+              placeholder={'["Gretonger"]'}
+              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-[11px] text-text-main x9-field resize-y"
+            ></textarea>
+          </div>
+          <div>
+            <label for="pol-allowed-kinds" class="block font-semibold text-text-muted mb-1">{t('Allowed service kinds')}</label>
+            <textarea
+              id="pol-allowed-kinds"
+              bind:value={allowedKinds}
+              rows="2"
+              spellcheck="false"
+              placeholder={'["llm"]'}
+              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-[11px] text-text-main x9-field resize-y"
+            ></textarea>
+          </div>
+        </div>
       </section>
 
       <!-- Expiry -->

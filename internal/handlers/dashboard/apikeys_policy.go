@@ -84,6 +84,12 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 		IPWhitelist          *string  `json:"ipWhitelist"`
 		SystemPrompt         *string  `json:"systemPrompt"`
 		Permissions          *string  `json:"permissions"`
+		// VansRouter ACL lists (port). Same pointer rule: omitted leaves the
+		// stored list alone, "" is a deliberate "unrestricted", a JSON array
+		// restricts. Validated as JSON arrays before the first write.
+		AllowedProviders *string `json:"allowedProviders"`
+		AllowedCombos    *string `json:"allowedCombos"`
+		AllowedKinds     *string `json:"allowedKinds"`
 		RequestLimit         *int64   `json:"requestLimit"`
 		RequestResetInterval *int     `json:"requestResetInterval"`
 	}
@@ -259,6 +265,30 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 			return
 		}
 	}
+	// VansRouter ACL lists, validated before the first write like the
+	// serenhope fields above.
+	allowedProviders, allowedCombos, allowedKinds := "", "", ""
+	if req.AllowedProviders != nil {
+		allowedProviders = strings.TrimSpace(*req.AllowedProviders)
+		if err := validateAPIKeyAllowedList("allowedProviders", allowedProviders, false); err != nil {
+			handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+	if req.AllowedCombos != nil {
+		allowedCombos = strings.TrimSpace(*req.AllowedCombos)
+		if err := validateAPIKeyAllowedList("allowedCombos", allowedCombos, false); err != nil {
+			handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+	if req.AllowedKinds != nil {
+		allowedKinds = strings.TrimSpace(*req.AllowedKinds)
+		if err := validateAPIKeyAllowedList("allowedKinds", allowedKinds, true); err != nil {
+			handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
 	// The request cap and its interval are one axis and one setter, so an
 	// omitted side merges from the stored row like every other pair.
 	requestLimit := existing.RequestLimit
@@ -301,6 +331,15 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 	}
 	if req.Access != nil {
 		after["access"] = accessPatterns
+	}
+	if req.AllowedProviders != nil {
+		after["allowedProviders"] = allowedProviders
+	}
+	if req.AllowedCombos != nil {
+		after["allowedCombos"] = allowedCombos
+	}
+	if req.AllowedKinds != nil {
+		after["allowedKinds"] = allowedKinds
 	}
 	h.recordAudit(r, AuditActionUpdateKey, id, apiKeyAuditState(existing), after)
 
@@ -373,6 +412,24 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 	}
 	if req.Permissions != nil {
 		if err := h.Repo.SetApiKeyPermissions(id, permissions); err != nil {
+			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	// The ACL lists write through one setter, but only when at least one
+	// list was sent: an edit that touches one list must never reset the
+	// others, so omitted sides merge from the stored row first.
+	if req.AllowedProviders != nil || req.AllowedCombos != nil || req.AllowedKinds != nil {
+		if req.AllowedProviders == nil {
+			allowedProviders = existing.AllowedProviders
+		}
+		if req.AllowedCombos == nil {
+			allowedCombos = existing.AllowedCombos
+		}
+		if req.AllowedKinds == nil {
+			allowedKinds = existing.AllowedKinds
+		}
+		if err := h.Repo.SetApiKeyAllowedLists(id, allowedProviders, allowedCombos, allowedKinds); err != nil {
 			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 			return
 		}

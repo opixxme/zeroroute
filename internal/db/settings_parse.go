@@ -22,6 +22,7 @@ func parseSettings(rawData string) (*SettingsData, bool) {
 	s := DefaultSettings()
 	applyRTKSettings(s, raw)
 	applyPromptSettings(s, raw)
+	applyLoopGuardHintSettings(s, raw)
 	applyTokenSaverExclusions(s, raw)
 	applyHeadroomSettings(s, raw)
 	applyCacheSettings(s, raw)
@@ -192,6 +193,25 @@ func applyPromptSettings(s *SettingsData, raw map[string]any) {
 	}
 	if v := handlerutil.GetString(raw, "systemPromptSuffix"); v != "" {
 		s.SystemPromptSuffix = v
+	}
+	// Custom prompt (port of VansRouter's TokenSaver custom prompt): the
+	// operator's own instruction, independent of Caveman/Ponytail. The text
+	// is only read when non-empty — an empty write leaves the stored text
+	// alone, and the toggle decides whether it is injected at all.
+	if v, ok := raw["customPromptEnabled"].(bool); ok {
+		s.CustomPromptEnabled = v
+	}
+	if v := handlerutil.GetString(raw, "customPrompt"); v != "" {
+		s.CustomPrompt = v
+	}
+}
+
+// applyLoopGuardHintSettings reads the request-side loop-guard hint switch.
+// Absent or wrongly typed means off: a hand-edited settings blob must never
+// arm a new injection by accident.
+func applyLoopGuardHintSettings(s *SettingsData, raw map[string]any) {
+	if v, ok := raw["loopGuardHintEnabled"].(bool); ok {
+		s.LoopGuardHintEnabled = v
 	}
 }
 

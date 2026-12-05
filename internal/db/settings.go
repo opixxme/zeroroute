@@ -120,6 +120,18 @@ type SettingsData struct {
 	ADHDEnabled             bool            `json:"adhdEnabled"`
 	ADHDLevel               string          `json:"adhdLevel"`
 	AntislopLevel           string          `json:"antislopLevel,omitempty"`
+	// CustomPrompt is the operator's own TokenSaver instruction (port of
+	// VansRouter's TokenSaver custom prompt): injected like Caveman/Ponytail
+	// when CustomPromptEnabled, independent of them. Empty by default, so a
+	// key that never wrote it changes nothing.
+	CustomPromptEnabled bool   `json:"customPromptEnabled"`
+	CustomPrompt        string `json:"customPrompt,omitempty"`
+	// LoopGuardHintEnabled arms the request-side loop detectors (sequence +
+	// text loops, port of VansRouter loopGuard.js): a detected loop gets one
+	// "stop repeating" system-prompt hint injected into the request instead
+	// of burning another turn. Off by default; the response-side watchdog
+	// (chat.tool_loop_watch) is untouched.
+	LoopGuardHintEnabled bool `json:"loopGuardHintEnabled"`
 	SystemPromptEnabled     bool            `json:"systemPromptEnabled"`
 	SystemPromptPrefix      string          `json:"systemPromptPrefix,omitempty"`
 	SystemPromptSuffix      string          `json:"systemPromptSuffix,omitempty"`

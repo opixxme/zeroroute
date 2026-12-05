@@ -90,6 +90,9 @@ func (p *KeyPolicy) Middleware(next http.Handler) http.Handler {
 		if refuseDisallowedEndpoint(w, r, apiKey) {
 			return
 		}
+		if refuseDisallowedKind(w, r, apiKey) {
+			return
+		}
 		if p.refuseDailyCost(w, r, apiKey) {
 			return
 		}
@@ -98,6 +101,52 @@ func (p *KeyPolicy) Middleware(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// refuseDisallowedKind answers a key whose allowedKinds list does not name
+// the service kind the request path belongs to (port of VansRouter's
+// isKindAllowed checks in chat.js, tts.js, videoGeneration.js, systemone.js
+// and friends). Empty allowedKinds allow every kind — the column stores a
+// restriction list, not a grant list, so keys that predate it keep working.
+// A path that maps to no kind (the model catalog, files, batches) is never
+// kind-gated. A stored value that fails to parse fails OPEN and warns, the
+// same contract the endpoint permissions keep.
+func refuseDisallowedKind(w http.ResponseWriter, r *http.Request, apiKey *models.APIKey) bool {
+	if !models.HasAllowedKinds(apiKey) {
+		return false
+	}
+	kind, ok := models.ServiceKindForPath(r.URL.Path)
+	if !ok {
+		return false
+	}
+	allowed, err := models.ParseAllowedList(apiKey.AllowedKinds)
+	if err != nil {
+		log.Warn("rate limit", "key allowed kinds unparsable; allowing", "key", apiKey.ID, "error", err)
+		return false
+	}
+	for _, name := range allowed {
+		if models.KeyServiceKind(name) == kind {
+			return false
+		}
+	}
+	clientIP := auth.LoginClientIP(r)
+	log.Warn("rate limit", "service kind not permitted for key", "key", apiKey.ID,
+		"path", r.URL.Path, "kind", string(kind))
+	observ.IncRateLimitReject("kind", apiKey.ID)
+	securitylog.Record(securitylog.Entry{
+		Type:      "permission_denied",
+		Severity:  "warn",
+		IP:        clientIP,
+		Actor:     apiKey.ID,
+		Method:    r.Method,
+		Path:      r.URL.Path,
+		Status:    http.StatusForbidden,
+		Detail:    fmt.Sprintf("Service kind %s not allowed for key", kind),
+		UserAgent: r.UserAgent(),
+	})
+	handlerutil.WriteJSONErrorCode(w, http.StatusForbidden, "permission_denied",
+		fmt.Sprintf("This API key does not have permission for %s requests", kind))
+	return true
 }
 
 // refuseDisallowedEndpoint answers a key whose permissions column does not

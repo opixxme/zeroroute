@@ -216,6 +216,9 @@ func importAPIKeys(repo *db.Repo, keys []KeyMeta, count *SectionCount) error {
 		if err := repo.SetApiKeyPermissions(k.ID, k.Permissions); err != nil {
 			return fmt.Errorf("syncbundle.Import: api key %s: permissions: %w", k.ID, err)
 		}
+		if err := repo.SetApiKeyAllowedLists(k.ID, k.AllowedProviders, k.AllowedCombos, k.AllowedKinds); err != nil {
+			return fmt.Errorf("syncbundle.Import: api key %s: allowed lists: %w", k.ID, err)
+		}
 		if err := repo.SetApiKeyRequestLimit(k.ID, k.RequestLimit, k.RequestResetInterval); err != nil {
 			return fmt.Errorf("syncbundle.Import: api key %s: request limit: %w", k.ID, err)
 		}

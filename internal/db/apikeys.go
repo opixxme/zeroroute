@@ -52,6 +52,7 @@ const apiKeyColumnsLegacy = `SELECT id, key, name, machineId, isActive, createdA
 const apiKeyColumnsPerKey = apiKeyColumns + `,
 	dailyCostLimit, costSpent, costDay,
 	ipWhitelist, systemPrompt, permissions,
+	allowedProviders, allowedCombos, allowedKinds,
 	requestLimit, usedRequests, requestResetInterval, requestResetAt`
 
 // apiKeySchemaLevel names how much of the apiKeys governance column set the
@@ -228,6 +229,7 @@ func apiKeyScan(k *models.APIKey, level apiKeySchemaLevel) (dest []any, apply fu
 	// values — the same "0 means unset" convention the budget columns use.
 	var dailyCostLimit, costSpent float64
 	var costDay, ipWhitelist, systemPrompt, permissions string
+	var allowedProviders, allowedCombos, allowedKinds string
 	var requestLimit, usedRequests int64
 	var requestResetInterval int
 	var requestResetAt string
@@ -240,6 +242,7 @@ func apiKeyScan(k *models.APIKey, level apiKeySchemaLevel) (dest []any, apply fu
 	if level >= apiKeySchemaPerKey {
 		dest = append(dest, &dailyCostLimit, &costSpent, &costDay,
 			&ipWhitelist, &systemPrompt, &permissions,
+			&allowedProviders, &allowedCombos, &allowedKinds,
 			&requestLimit, &usedRequests, &requestResetInterval, &requestResetAt)
 	}
 	apply = func() {
@@ -259,6 +262,9 @@ func apiKeyScan(k *models.APIKey, level apiKeySchemaLevel) (dest []any, apply fu
 			k.IPWhitelist = ipWhitelist
 			k.SystemPrompt = systemPrompt
 			k.Permissions = permissions
+			k.AllowedProviders = allowedProviders
+			k.AllowedCombos = allowedCombos
+			k.AllowedKinds = allowedKinds
 			k.RequestLimit = requestLimit
 			k.UsedRequests = usedRequests
 			k.RequestResetInterval = requestResetInterval

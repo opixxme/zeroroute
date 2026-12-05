@@ -34,8 +34,7 @@ import (
 //     TLS (directly or through a proxy that set x-forwarded-proto=https).
 //     Sending HSTS on plain HTTP is ignored by browsers, so it is simply
 //     omitted until it can do anything.
-const CSPScriptHash = "'sha256-yC3teMaUd0wLo+qGl2KiePSK47yGJtlnyw9H63LTbwk='"
-
+const CSPScriptHash = "'sha256-MWkA3GQ1u1ZCMUhFVRA8oXFi85YEfKtDvjy/8T5IBzM='"
 // contentSecurityPolicy is one string so the header and its test cannot drift
 // apart: the test asserts the pinned script hash still matches the inline
 // script embedded in the SPA build.

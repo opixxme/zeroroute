@@ -42,6 +42,7 @@ func TestApiKeyPerKeyColumnsBackfilled(t *testing.T) {
 	for _, want := range []string{
 		"dailyCostLimit", "costSpent", "costDay",
 		"ipWhitelist", "systemPrompt", "permissions",
+		"allowedProviders", "allowedCombos", "allowedKinds",
 		"requestLimit", "usedRequests", "requestResetInterval", "requestResetAt",
 	} {
 		if !found[want] {
@@ -66,6 +67,7 @@ func TestApiKeyPerKeyRoundTrip(t *testing.T) {
 	}
 	if fresh.DailyCostLimit != 0 || fresh.CostSpent != 0 || fresh.CostDay != "" ||
 		fresh.IPWhitelist != "" || fresh.SystemPrompt != "" || fresh.Permissions != "" ||
+		fresh.AllowedProviders != "" || fresh.AllowedCombos != "" || fresh.AllowedKinds != "" ||
 		fresh.RequestLimit != 0 || fresh.UsedRequests != 0 ||
 		fresh.RequestResetInterval != 0 || fresh.RequestResetAt != "" {
 		t.Fatalf("fresh key carries per-key values: %+v", fresh)
@@ -79,6 +81,9 @@ func TestApiKeyPerKeyRoundTrip(t *testing.T) {
 		{"ipWhitelist", func() error { return r.SetApiKeyIPWhitelist("k1", `["10.0.0.0/8","1.2.3.4"]`) }},
 		{"systemPrompt", func() error { return r.SetApiKeySystemPrompt("k1", "You are terse.") }},
 		{"permissions", func() error { return r.SetApiKeyPermissions("k1", `{"endpoints":["chat"],"admin":false}`) }},
+		{"allowedLists", func() error {
+			return r.SetApiKeyAllowedLists("k1", `["gonka","openai"]`, `["Gretonger"]`, `["llm"]`)
+		}},
 		{"requestLimit", func() error { return r.SetApiKeyRequestLimit("k1", 500, 1440) }},
 	}
 	for _, s := range sets {
@@ -111,6 +116,10 @@ func TestApiKeyPerKeyRoundTrip(t *testing.T) {
 	}
 	if got.Permissions != `{"endpoints":["chat"],"admin":false}` {
 		t.Errorf("Permissions = %q", got.Permissions)
+	}
+	if got.AllowedProviders != `["gonka","openai"]` || got.AllowedCombos != `["Gretonger"]` || got.AllowedKinds != `["llm"]` {
+		t.Errorf("AllowedProviders/AllowedCombos/AllowedKinds = %q/%q/%q, want [\"gonka\",\"openai\"]/[\"Gretonger\"]/[\"llm\"]",
+			got.AllowedProviders, got.AllowedCombos, got.AllowedKinds)
 	}
 	if got.RequestLimit != 500 || got.RequestResetInterval != 1440 {
 		t.Errorf("RequestLimit/RequestResetInterval = %d/%d, want 500/1440", got.RequestLimit, got.RequestResetInterval)

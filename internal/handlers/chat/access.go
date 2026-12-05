@@ -70,6 +70,39 @@ func IsModelNotAllowed(err error) bool {
 	return errors.As(err, &target)
 }
 
+// ErrProviderNotAllowed is the typed 403 when a key's allowedProviders list
+// does not name the provider serving the requested model (port of
+// VansRouter's isProviderAllowed denial).
+type ErrProviderNotAllowed struct {
+	Provider string
+}
+
+func (e *ErrProviderNotAllowed) Error() string {
+	return "provider not permitted for this API key: " + e.Provider
+}
+
+// IsProviderNotAllowed reports whether err is the typed provider denial.
+func IsProviderNotAllowed(err error) bool {
+	var target *ErrProviderNotAllowed
+	return errors.As(err, &target)
+}
+
+// ErrComboNotAllowed is the typed 403 when a key's allowedCombos list does
+// not name the requested combo (port of VansRouter's isComboAllowed denial).
+type ErrComboNotAllowed struct {
+	Combo string
+}
+
+func (e *ErrComboNotAllowed) Error() string {
+	return "combo not permitted for this API key: " + e.Combo
+}
+
+// IsComboNotAllowed reports whether err is the typed combo denial.
+func IsComboNotAllowed(err error) bool {
+	var target *ErrComboNotAllowed
+	return errors.As(err, &target)
+}
+
 // effectiveAllowedModels is the ONE loader a key's allowlist passes through.
 // Both dispatch (checkModelAccess) and listing (filterModelsByAccess) go
 // through it, so a client can never list a model it may not call.
@@ -337,10 +370,65 @@ func (h *ChatHandler) checkModelAccess(key *models.APIKey, modelID string) error
 	if err != nil {
 		return err
 	}
-	if modelAllowed(patterns, h.accessCandidates(modelID)...) {
+	if !modelAllowed(patterns, h.accessCandidates(modelID)...) {
+		return &ErrModelNotAllowed{Model: modelID}
+	}
+	// The allowlist passed; the VansRouter ACL lists get their say next.
+	return h.checkAllowedLists(key, modelID)
+}
+
+// checkAllowedLists enforces the key's VansRouter ACL lists
+// (allowedProviders / allowedCombos) on one dispatch. It runs after the
+// model allowlist, so a key with no lists pays nothing and behaves exactly
+// as before — and a key WITH lists gets the same verdict on every endpoint,
+// because every model-taking entrypoint funnels through checkModelAccess
+// (chat) or EnforceModelAccess (media).
+//
+// A combo name is its own access unit: the combo check decides, and the
+// member models are the combo's own business — VansRouter checks the combo
+// name only, before any provider check. Otherwise the provider is whatever
+// the model resolves to; an unresolvable model is not a policy question
+// (dispatch answers 400 for it below), so a failed resolution skips the
+// check rather than inventing a denial.
+func (h *ChatHandler) checkAllowedLists(key *models.APIKey, modelID string) error {
+	if key == nil || (!models.HasAllowedProviders(key) && !models.HasAllowedCombos(key)) {
 		return nil
 	}
-	return &ErrModelNotAllowed{Model: modelID}
+	if h.Repo == nil {
+		log.Error("chat", "nil repo, fail-closed", "apiKeyId", key.ID)
+		return &ErrPolicyUnavailable{Message: "Policy service temporarily unavailable"}
+	}
+	bare := stripModelContextMarker(strings.TrimSpace(modelID))
+	if clean, _ := thinking.ParseSuffix(bare); clean != "" {
+		bare = clean
+	}
+	combo, err := h.Repo.GetComboByName(bare)
+	if err != nil {
+		log.Error("chat", "combo lookup failed, fail-closed", "error", err, "apiKeyId", key.ID)
+		return &ErrPolicyUnavailable{Message: "Policy service temporarily unavailable"}
+	}
+	if combo != nil {
+		if !models.IsComboAllowed(key, bare) {
+			return &ErrComboNotAllowed{Combo: bare}
+		}
+		return nil
+	}
+	info, err := h.resolveModel(bare)
+	if err != nil || info == nil || info.Provider == "" {
+		return nil
+	}
+	candidates := []string{
+		info.Provider,
+		providers.ResolveAlias(info.Provider),
+		providers.GetProviderAlias(info.Provider),
+	}
+	if first, _, _ := strings.Cut(bare, "/"); first != "" {
+		candidates = append(candidates, first)
+	}
+	if !models.IsProviderAllowed(key, candidates...) {
+		return &ErrProviderNotAllowed{Provider: info.Provider}
+	}
+	return nil
 }
 
 // writeModelAccessError maps a gate error onto the wire: a policy failure is 503,
@@ -388,6 +476,22 @@ func writeModelAccessError(w http.ResponseWriter, err error) {
 		handlerutil.WriteJSONErrorCode(w, http.StatusForbidden, "model_not_allowed", modelAccessDeniedMessage(denied.Model))
 		return
 	}
+	// VansRouter ACL denials (allowedProviders / allowedCombos): the same
+	// 403 envelope, with their own codes so a client can tell "wrong
+	// provider/combo" from "wrong model" — and the message names the
+	// provider/combo, never the key or its lists.
+	var providerDenied *ErrProviderNotAllowed
+	if errors.As(err, &providerDenied) {
+		handlerutil.WriteJSONErrorCode(w, http.StatusForbidden, "provider_not_allowed",
+			`Provider "`+providerDenied.Provider+`" is not allowed for this API key`)
+		return
+	}
+	var comboDenied *ErrComboNotAllowed
+	if errors.As(err, &comboDenied) {
+		handlerutil.WriteJSONErrorCode(w, http.StatusForbidden, "combo_not_allowed",
+			`Combo "`+comboDenied.Combo+`" is not allowed for this API key`)
+		return
+	}
 	handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
 }
 
@@ -423,6 +527,12 @@ func (h *ChatHandler) enforceModelAccess(w http.ResponseWriter, r *http.Request,
 	}
 	if IsModelNotAllowed(err) {
 		log.Info("chat", "model denied by api key allowlist", "model", modelID)
+	}
+	if IsProviderNotAllowed(err) {
+		log.Info("chat", "provider denied by api key allowed list", "model", modelID)
+	}
+	if IsComboNotAllowed(err) {
+		log.Info("chat", "combo denied by api key allowed list", "model", modelID)
 	}
 	if IsModelHidden(err) {
 		// Logged for the operator only; the wire answer is a plain 404.
@@ -463,7 +573,39 @@ func (h *ChatHandler) filterModelsByAccess(key *models.APIKey, data []ModelInfoO
 			}
 		}
 	}
+	// The VansRouter ACL lists narrow the listing the same way they narrow
+	// dispatch, so a model a key may not call is not listed for it either.
+	out = h.filterModelsByAllowedLists(key, out)
 	return h.filterModelsByHidden(key, out), nil
+}
+
+// filterModelsByAllowedLists narrows a published model list to what the
+// key's allowedProviders/allowedCombos permit. Combo entries (OwnedBy ==
+// "combo") are matched on their name; provider entries on their owner — the
+// same spellings dispatch checks — plus the id's first segment, which is the
+// prefix a client would actually send. A key with no lists keeps the list
+// untouched.
+func (h *ChatHandler) filterModelsByAllowedLists(key *models.APIKey, data []ModelInfoObject) []ModelInfoObject {
+	if key == nil || (!models.HasAllowedProviders(key) && !models.HasAllowedCombos(key)) {
+		return data
+	}
+	out := make([]ModelInfoObject, 0, len(data))
+	for _, m := range data {
+		if strings.TrimSpace(m.OwnedBy) == "combo" {
+			if models.IsComboAllowed(key, m.ID) {
+				out = append(out, m)
+			}
+			continue
+		}
+		candidates := []string{strings.TrimSpace(m.OwnedBy)}
+		if first, _, _ := strings.Cut(strings.TrimSpace(m.ID), "/"); first != "" {
+			candidates = append(candidates, first)
+		}
+		if models.IsProviderAllowed(key, candidates...) {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 // modelEntryCandidates returns the id spellings a listing entry can be

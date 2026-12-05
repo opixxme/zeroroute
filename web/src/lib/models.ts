@@ -4224,6 +4224,148 @@ export const BUILTIN_MODELS_BY_PROVIDER: Record<string, ProviderModel[]> = {
       "name": "Gemini 4 Neon"
     }
   ],
+  "gfree": [
+    {
+      "id": "gemini-3.1-pro",
+      "name": "Gemini 3.1 Pro"
+    },
+    {
+      "id": "gemini-3.1-flash",
+      "name": "Gemini 3.1 Flash"
+    },
+    {
+      "id": "gemini-3.1-flash-lite",
+      "name": "Gemini 3.1 Flash Lite"
+    },
+    {
+      "id": "gemini-2.5-pro",
+      "name": "Gemini 2.5 Pro"
+    },
+    {
+      "id": "gemini-2.5-flash",
+      "name": "Gemini 2.5 Flash"
+    },
+    {
+      "id": "gemini-2.0-flash-thinking",
+      "name": "Gemini 2.0 Flash Thinking"
+    }
+  ],
+  "ccode": [
+    {
+      "id": "claude-opus-5-5",
+      "name": "Claude Opus 5.5"
+    },
+    {
+      "id": "claude-fable-5-2",
+      "name": "Claude Fable 5.2"
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "name": "GPT 6.2 Sol"
+    },
+    {
+      "id": "glm-5.4",
+      "name": "GLM 5.4"
+    },
+    {
+      "id": "glm-5.3",
+      "name": "GLM 5.3"
+    },
+    {
+      "id": "glm-5.3-flash",
+      "name": "GLM 5.3 Flash"
+    },
+    {
+      "id": "qwen-4-max",
+      "name": "Qwen 4 Max"
+    },
+    {
+      "id": "qwen-3.8-max",
+      "name": "Qwen 3.8 Max"
+    },
+    {
+      "id": "kimi-k3.1-pro",
+      "name": "Kimi K3.1 Pro"
+    },
+    {
+      "id": "deepseek-v4.1-flash",
+      "name": "DeepSeek V4.1 Flash"
+    },
+    {
+      "id": "glm-5.4-free",
+      "name": "GLM 5.4 Free"
+    },
+    {
+      "id": "glm-5.3-free",
+      "name": "GLM 5.3 Free"
+    },
+    {
+      "id": "glm-5.3-flash-free",
+      "name": "GLM 5.3 Flash Free"
+    },
+    {
+      "id": "qwen-4-max-free",
+      "name": "Qwen 4 Max Free"
+    },
+    {
+      "id": "qwen-3.8-max-free",
+      "name": "Qwen 3.8 Max Free"
+    },
+    {
+      "id": "kimi-k3.1-pro-free",
+      "name": "Kimi K3.1 Pro Free"
+    },
+    {
+      "id": "deepseek-v4.1-flash-free",
+      "name": "DeepSeek V4.1 Flash Free"
+    }
+  ],
+  "deepai-free": [
+    {
+      "id": "deepseek-v4.1-flash",
+      "name": "DeepSeek V4.1 Flash"
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "name": "Claude Haiku 5.5"
+    },
+    {
+      "id": "gpt-6-luna",
+      "name": "GPT 6 Luna"
+    },
+    {
+      "id": "qwen3.8-flash",
+      "name": "Qwen 3.8 Flash"
+    },
+    {
+      "id": "glm-5.3-flash",
+      "name": "GLM 5.3 Flash"
+    },
+    {
+      "id": "tencent-hy3",
+      "name": "Tencent HY3"
+    },
+    {
+      "id": "gemma-4",
+      "name": "Gemma 4"
+    },
+    {
+      "id": "gpt-oss-120b",
+      "name": "GPT OSS 120B"
+    },
+    {
+      "id": "llama-3.3-70b-instruct",
+      "name": "Llama 3.3 70B Instruct"
+    },
+    {
+      "id": "llama-3.1-8b-instant",
+      "name": "Llama 3.1 8B Instant"
+    },
+    {
+      "id": "standard",
+      "name": "Standard"
+    }
+  ],
   "gh": [
     {
       "id": "gpt-5-mini",

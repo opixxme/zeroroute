@@ -262,6 +262,161 @@
     }
   }
 
+  // Proxy harvester daemon (serenhope port): pulls 24 public proxy
+  // lists, probes the candidates, and imports the live ones as ordinary
+  // pools. Off by default and off across restarts — only the config is
+  // saved. The form fields are synced from the server once; the status
+  // poll below refreshes only the live fields, so typing is never
+  // clobbered by a poll.
+  interface HarvesterCycle {
+    at: string
+    added: number
+    tested: number
+    proxies: { hostPort: string; latencyMs: number; egressIp?: string; loc?: string }[]
+  }
+  interface HarvesterState {
+    running: boolean
+    targetCount: number
+    maxCandidates: number
+    customFeeds: string[]
+    builtInFeedsCount: number
+    loopIntervalMinutes: number
+    lastRunAt: string
+    lastAdded: number
+    lastTested: number
+    lastMessage: string
+    history: HarvesterCycle[]
+  }
+  let harvester = $state<HarvesterState>({
+    running: false,
+    targetCount: 5,
+    maxCandidates: 1000,
+    customFeeds: [],
+    builtInFeedsCount: 24,
+    loopIntervalMinutes: 0,
+    lastRunAt: '',
+    lastAdded: 0,
+    lastTested: 0,
+    lastMessage: 'Idle',
+    history: [],
+  })
+  let harvesterBusy = $state(false)
+  let harvesterFormSynced = $state(false)
+  let harvesterTarget = $state(5)
+  let harvesterMaxScan = $state(1000)
+  let harvesterLoop = $state(0)
+  let customFeedsDraft = $state<string[]>([])
+  let newCustomFeed = $state('')
+
+  async function fetchHarvester() {
+    try {
+      const wasRunning = harvester.running
+      const res = await api.getProxyHarvester()
+      harvester = res
+      if (!harvesterFormSynced) {
+        harvesterTarget = res.targetCount
+        harvesterMaxScan = res.maxCandidates
+        harvesterLoop = res.loopIntervalMinutes
+        customFeedsDraft = [...(res.customFeeds || [])]
+        harvesterFormSynced = true
+      }
+      // A cycle that just finished may have imported pools: refresh the
+      // list once instead of leaving the new rows invisible.
+      if (wasRunning && !res.running) fetchProxyPools()
+    } catch (err) {
+      console.error('Error fetching proxy harvester status:', err)
+    }
+  }
+
+  function syncHarvesterForm(res: HarvesterState) {
+    harvester = res
+    harvesterTarget = res.targetCount
+    harvesterMaxScan = res.maxCandidates
+    harvesterLoop = res.loopIntervalMinutes
+    customFeedsDraft = [...(res.customFeeds || [])]
+    harvesterFormSynced = true
+  }
+
+  async function startHarvester() {
+    harvesterBusy = true
+    try {
+      const res = await api.controlProxyHarvester({
+        action: 'start',
+        target: harvesterTarget,
+        maxCandidates: harvesterMaxScan,
+        loopMinutes: harvesterLoop,
+        customFeeds: customFeedsDraft,
+      })
+      syncHarvesterForm(res)
+      notifications.success(res.message || 'Harvester started')
+    } catch (err) {
+      console.error('Error starting proxy harvester:', err)
+      notifications.error('Failed to start proxy harvester')
+    } finally {
+      harvesterBusy = false
+    }
+  }
+
+  async function stopHarvester() {
+    harvesterBusy = true
+    try {
+      const res = await api.controlProxyHarvester({ action: 'stop' })
+      syncHarvesterForm(res)
+      notifications.success(res.message || 'Harvester stopped')
+      await fetchProxyPools()
+    } catch (err) {
+      console.error('Error stopping proxy harvester:', err)
+      notifications.error('Failed to stop proxy harvester')
+    } finally {
+      harvesterBusy = false
+    }
+  }
+
+  async function saveHarvesterConfig() {
+    harvesterBusy = true
+    try {
+      const res = await api.controlProxyHarvester({
+        action: 'configure',
+        target: harvesterTarget,
+        maxCandidates: harvesterMaxScan,
+        loopMinutes: harvesterLoop,
+        customFeeds: customFeedsDraft,
+      })
+      syncHarvesterForm(res)
+      notifications.success('Harvester config saved')
+    } catch (err) {
+      console.error('Error saving harvester config:', err)
+      notifications.error('Failed to save harvester config')
+    } finally {
+      harvesterBusy = false
+    }
+  }
+
+  function addCustomFeed() {
+    const feed = newCustomFeed.trim()
+    if (!feed) return
+    if (!/^https?:\/\//i.test(feed)) {
+      notifications.error('Custom feed must start with http:// or https://')
+      return
+    }
+    if (!customFeedsDraft.includes(feed)) customFeedsDraft = [...customFeedsDraft, feed]
+    newCustomFeed = ''
+  }
+
+  function removeCustomFeed(feed: string) {
+    customFeedsDraft = customFeedsDraft.filter((f) => f !== feed)
+  }
+
+  // While a cycle runs, poll the status so the progress message and the
+  // history update without a manual refresh.
+  $effect(() => {
+    if (!harvester.running) return
+    const timer = setInterval(() => {
+      fetchHarvester()
+    }, 5000)
+    return () => clearInterval(timer)
+  })
+
   async function fetchProxyPools() {
     try {
       proxyPools = sortPools(await api.getProxyPools(true))
@@ -276,6 +431,7 @@
     fetchProxyPools()
     fetchFitness()
     fetchWarp()
+    fetchHarvester()
   })
 
   // Close the Deploy Relay menu on outside click (upstream parity).
@@ -1234,6 +1390,149 @@
       <p class="mt-2 text-xs text-text-muted">
         Eksperimen — rotasi WARP tidak menjamin lolos blokir; VansRouter melaporkan OpenCode tetap 429
         dari semua alamat WARP yang dicoba.
+      </p>
+    </Card>
+
+    <!-- Proxy harvester daemon (serenhope port): pulls the built-in public
+         proxy lists (plus the operator's custom feeds), TCP-prechecks and
+         probes the candidates, and imports the live ones as ordinary
+         pools. Off by default and off across restarts — only the config
+         is saved, and the daemon never points a lane at what it finds. -->
+    <Card>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold">{t('Proxy Harvester')}</h2>
+          <p class="text-xs text-text-muted">
+            {t(
+              'Pulls public proxy lists, probes the candidates, and imports the live ones as ordinary pools.'
+            )}
+            {harvester.builtInFeedsCount}
+            {t('built-in feeds.')}
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <Button size="sm" variant="secondary" disabled={harvesterBusy} onclick={() => fetchHarvester()}>
+            <span class="material-symbols-outlined text-[18px]">refresh</span>{t('Refresh')}
+          </Button>
+          <Button size="sm" variant="secondary" disabled={harvesterBusy} onclick={() => saveHarvesterConfig()}>
+            {t('Save config')}
+          </Button>
+          {#if harvester.running}
+            <Button size="sm" variant="danger" disabled={harvesterBusy} onclick={() => stopHarvester()}>
+              {t('Stop')}
+            </Button>
+          {:else}
+            <Button size="sm" variant="primary" disabled={harvesterBusy} onclick={() => startHarvester()}>
+              {t('Start')}
+            </Button>
+          {/if}
+        </div>
+      </div>
+
+      <div class="mt-3 flex flex-wrap items-end gap-3">
+        <label class="flex flex-col gap-1 text-xs text-text-muted">
+          {t('Target live proxies')} (1–500)
+          <input
+            type="number"
+            min="1"
+            max="500"
+            bind:value={harvesterTarget}
+            disabled={harvesterBusy}
+            class="h-8 w-24 rounded-lg border border-border-subtle bg-surface-2 px-2 text-sm text-text-main outline-none"
+            aria-label={t('Target live proxies')}
+          />
+        </label>
+        <label class="flex flex-col gap-1 text-xs text-text-muted">
+          {t('Max scan')} (50–50000)
+          <input
+            type="number"
+            min="50"
+            max="50000"
+            step="50"
+            bind:value={harvesterMaxScan}
+            disabled={harvesterBusy}
+            class="h-8 w-28 rounded-lg border border-border-subtle bg-surface-2 px-2 text-sm text-text-main outline-none"
+            aria-label={t('Max scan')}
+          />
+        </label>
+        <label class="flex flex-col gap-1 text-xs text-text-muted">
+          {t('Loop every (minutes, 0 = once)')}
+          <input
+            type="number"
+            min="0"
+            bind:value={harvesterLoop}
+            disabled={harvesterBusy}
+            class="h-8 w-24 rounded-lg border border-border-subtle bg-surface-2 px-2 text-sm text-text-main outline-none"
+            aria-label={t('Loop every minutes')}
+          />
+        </label>
+      </div>
+
+      <div class="mt-3">
+        <p class="text-xs font-medium text-text-main">{t('Custom feeds')} (http/https)</p>
+        <div class="mt-1 flex gap-2">
+          <input
+            type="url"
+            bind:value={newCustomFeed}
+            disabled={harvesterBusy}
+            placeholder="https://example.com/proxies.txt"
+            class="h-8 min-w-0 flex-1 rounded-lg border border-border-subtle bg-surface-2 px-2 text-sm text-text-main outline-none"
+            aria-label={t('Add custom feed')}
+            onkeydown={(e) => {
+              if (e.key === 'Enter') addCustomFeed()
+            }}
+          />
+          <Button size="sm" variant="secondary" disabled={harvesterBusy || !newCustomFeed.trim()} onclick={() => addCustomFeed()}>
+            {t('Add')}
+          </Button>
+        </div>
+        {#if customFeedsDraft.length > 0}
+          <ul class="mt-2 space-y-1">
+            {#each customFeedsDraft as feed (feed)}
+              <li class="flex items-center justify-between gap-2 text-xs text-text-main">
+                <span class="min-w-0 truncate">{feed}</span>
+                <Button size="sm" variant="secondary" disabled={harvesterBusy} onclick={() => removeCustomFeed(feed)}>
+                  {t('Remove')}
+                </Button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+
+      <p class="mt-3 text-sm text-text-muted">
+        {#if harvester.running}
+          {t('Running')} ·
+        {:else}
+          {t('Stopped')} ·
+        {/if}
+        {t('last run')}
+        {formatDateTime(harvester.lastRunAt)} · {harvester.lastAdded} {t('added')} / {harvester.lastTested}
+        {t('tested')}
+      </p>
+      <p class="mt-1 text-sm text-text-main">{harvester.lastMessage}</p>
+
+      {#if harvester.history.length > 0}
+        <ul class="mt-3 space-y-2">
+          {#each harvester.history as cycle (cycle.at)}
+            <li class="rounded-lg border border-border-subtle bg-surface-2 px-3 py-2 text-xs text-text-main">
+              <span class="font-medium">{formatDateTime(cycle.at)}</span>
+              {' · '}
+              {cycle.added} {t('added')} / {cycle.tested} {t('tested')}
+              {#if cycle.proxies.length > 0}
+                <span class="mt-1 block text-text-muted">
+                  {cycle.proxies
+                    .map((p) => `${p.hostPort}${p.loc ? ` [${p.loc}]` : ''} (${p.latencyMs}ms)`)
+                    .join(', ')}
+                </span>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      <p class="mt-2 text-xs text-text-muted">
+        Proxy publik gratis kebanyakan mati/lambat; range IP datacenter sudah habis untuk OpenCode —
+        harvester mengisi pool umum, bukan jalan pintas kuota OpenCode.
       </p>
     </Card>
 

@@ -176,6 +176,10 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		r.Get("/proxy-pools/warp", h.HandleGetWarpEgress)
 		r.Post("/proxy-pools/warp/rotate", h.HandleRotateWarpEgress)
 		r.Post("/proxy-pools/warp/mode", h.HandleSetWarpEgressMode)
+		// Proxy harvester daemon (serenhope port): status, start/stop/
+		// configure (mirrored in the real router).
+		r.Get("/proxy-pools/harvester", h.HandleGetProxyHarvester)
+		r.Post("/proxy-pools/harvester", h.HandlePostProxyHarvester)
 		// N14: bulk ingest + probe (mirrored in the real router — a route
 		// added to one table alone 404s on the other).
 		r.Post("/proxy-pools/{id}/harvest", h.HandleHarvestProxyPool)

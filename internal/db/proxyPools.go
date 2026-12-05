@@ -173,6 +173,12 @@ type ProxyPoolData struct {
 	StrictProxy  bool    `json:"strictProxy"`
 	LastTestedAt *string `json:"lastTestedAt"`
 	LastError    *string `json:"lastError"`
+	// EgressIP / Loc are recorded by the proxy harvester for the pools it
+	// imports, so the next cycle can dedupe on the egress address (two
+	// pools leaving from one address share one quota bucket). Empty for
+	// pools created any other way.
+	EgressIP string `json:"egressIp,omitempty"`
+	Loc      string `json:"loc,omitempty"`
 }
 
 // InsertProxyPool inserts a new proxy pool row and returns the pool object in

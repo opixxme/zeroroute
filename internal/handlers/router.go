@@ -364,6 +364,9 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	r.Get("/api/proxy-pools/warp", dashH.HandleGetWarpEgress)
 	r.Post("/api/proxy-pools/warp/rotate", dashH.HandleRotateWarpEgress)
 	r.Post("/api/proxy-pools/warp/mode", dashH.HandleSetWarpEgressMode)
+	// Proxy harvester daemon (serenhope port): status + start/stop/configure.
+	r.Get("/api/proxy-pools/harvester", dashH.HandleGetProxyHarvester)
+	r.Post("/api/proxy-pools/harvester", dashH.HandlePostProxyHarvester)
 	// N14: bulk ingest + probe, keeping the alive entries.
 	r.Post("/api/proxy-pools/{id}/harvest", dashH.HandleHarvestProxyPool)
 	// Free proxy list import: pull a public list into the pool.

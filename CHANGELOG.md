@@ -40,7 +40,9 @@ serenhope ports close the release: FreePI keyless search, the ZCode
 bonus claim, four aggregator providers, the Anthropic live catalog,
 bulk edit for custom models and API keys, a cookie-format guide in the
 connect modal, and Gemini Free through a public relay. One more
-VansRouter port follows: a WARP egress lane for OpenCode free.
+VansRouter port follows: a WARP egress lane for OpenCode free. One more
+serenhope port follows: a proxy harvester daemon that pulls public proxy
+lists, probes the candidates, and imports the live ones as ordinary pools.
 
 ### Added
 - **LoopGuard sequence + text-loop detection (port of VansRouter)** — the
@@ -450,6 +452,26 @@ VansRouter port follows: a WARP egress lane for OpenCode free.
   `WARP_EGRESS_CONTAINER/PORT/IMAGE` match the reference. **Eksperimen
   — rotasi WARP tidak menjamin lolos blokir; VansRouter melaporkan
   OpenCode tetap 429 dari semua alamat WARP yang dicoba.**
+- **Proxy harvester daemon (port of serenhope)** — pulls 24 built-in
+  public proxy lists (plus operator custom feeds, http/https only),
+  fetches them in parallel with a 4s timeout, shuffles the candidates
+  before capping the scan window (taking them in feed order used to scan
+  a stale first feed forever and find 0/500), TCP-prechecks each one
+  with an 800ms timeout, and probes the survivors through
+  `https://1.1.1.1/cdn-cgi/trace` with a 2500ms timeout, destroying the
+  probe connection explicitly instead of a graceful close that can hang.
+  Live proxies are imported as ordinary pools named
+  `FreeProxy-<ip>_<port>[-<loc>]` (type http, active, testStatus
+  working, egress IP + country recorded), deduped by URL and by egress
+  IP so quota buckets stay distinct, with a 50-worker pool that stops
+  early at the target. Off by default and off across restarts — only
+  the config (target 1–500, max scan 50–50000, loop interval, custom
+  feeds) is saved in settings; the daemon itself only runs while an
+  operator holds it on. Status, start/stop/configure live on the Proxy
+  Pools page (`GET/POST /api/proxy-pools/harvester`) with a per-cycle
+  history. **Proxy publik gratis kebanyakan mati/lambat; range IP
+  datacenter sudah habis untuk OpenCode — harvester mengisi pool umum,
+  bukan jalan pintas kuota OpenCode.**
 
 ### Removed
 - **Telegram Group card** from the TopBar resources menu, and the

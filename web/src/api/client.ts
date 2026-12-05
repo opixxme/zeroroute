@@ -3367,6 +3367,48 @@ export const api = {
       `/api/proxy-pools/${encodeURIComponent(id)}/import-free`,
       { method: 'POST', body: JSON.stringify(payload), signal }
     ),
+  // Proxy harvester daemon (serenhope port): pulls 24 public proxy lists,
+  // probes the candidates, and imports the live ones as ordinary pools.
+  // Off by default and off across restarts — only the config is saved.
+  getProxyHarvester: () =>
+    request<{
+      running: boolean
+      targetCount: number
+      maxCandidates: number
+      customFeeds: string[]
+      builtInFeedsCount: number
+      loopIntervalMinutes: number
+      lastRunAt: string
+      lastAdded: number
+      lastTested: number
+      lastMessage: string
+      history: { at: string; added: number; tested: number; proxies: { hostPort: string; latencyMs: number; egressIp?: string; loc?: string }[] }[]
+    }>('/api/proxy-pools/harvester'),
+  controlProxyHarvester: (payload: {
+    action: 'start' | 'stop' | 'configure'
+    target?: number
+    maxCandidates?: number
+    loopMinutes?: number
+    customFeeds?: string[]
+  }) =>
+    request<{
+      success: boolean
+      message?: string
+      running: boolean
+      targetCount: number
+      maxCandidates: number
+      customFeeds: string[]
+      builtInFeedsCount: number
+      loopIntervalMinutes: number
+      lastRunAt: string
+      lastAdded: number
+      lastTested: number
+      lastMessage: string
+      history: { at: string; added: number; tested: number; proxies: { hostPort: string; latencyMs: number; egressIp?: string; loc?: string }[] }[]
+    }>('/api/proxy-pools/harvester', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   deployVercelRelay: (payload: { vercelToken: string; projectName?: string }) =>
     request<{ success?: boolean; proxyUrl?: string; deployUrl?: string; error?: string }>('/api/proxy-pools/vercel-deploy', {
       method: 'POST',

@@ -2311,6 +2311,7 @@ var KnownProviders = map[string]ProviderConfig{
 		AuthHeader:    "Authorization",
 		AuthScheme:    "bearer",
 		LocalByDesign: true,
+		TTSURL:        "http://localhost:11434/v1/audio/speech",
 		SystemoneURL:  "http://localhost:11434/v1/systemone",
 		// Saved host (providerSpecificData.baseUrl) is joined with this path.
 		SystemonePath: "/v1/systemone",
@@ -2761,9 +2762,9 @@ var KnownProviders = map[string]ProviderConfig{
 		ImageURL: "http://localhost:7860/sdapi/v1/txt2img",
 	},
 	"searxng": {
-		BaseURL:      "http://localhost:4000/search",
+		BaseURL:      "http://127.0.0.1:8888/search",
 		NoAuth:       true,
-		SearchURL:    "http://localhost:4000/search",
+		SearchURL:    "http://127.0.0.1:8888/search",
 		SearchMethod: "GET",
 	},
 	"comfyui": {

@@ -117,7 +117,9 @@ func (h *MediaHandler) HandleEmbeddings(w http.ResponseWriter, r *http.Request) 
 	}
 
 	apiKey := chat.ExtractAPIKey(connData)
-	if apiKey == "" {
+	// LocalByDesign providers (ollama-local, lm-studio, ...) are keyless by
+	// design: an empty key must not 401 this lane.
+	if apiKey == "" && !providerCfg.LocalByDesign {
 		handlerutil.WriteJSONError(w, http.StatusUnauthorized, "no API key found")
 		return
 	}
@@ -137,7 +139,9 @@ func (h *MediaHandler) HandleEmbeddings(w http.ResponseWriter, r *http.Request) 
 	}
 
 	req.Header.Set(constants.HeaderContentType, constants.ContentTypeJSON)
-	handlerutil.SetAuthHeader(req, apiKey, providerCfg.AuthHeader, providerCfg.AuthScheme)
+	if apiKey != "" {
+		handlerutil.SetAuthHeader(req, apiKey, providerCfg.AuthHeader, providerCfg.AuthScheme)
+	}
 	for k, v := range providerCfg.StaticHeaders {
 		if req.Header.Get(k) == "" {
 			req.Header.Set(k, v)
@@ -240,7 +244,9 @@ func (h *MediaHandler) HandleRerank(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	apiKey := chat.ExtractAPIKey(connData)
-	if apiKey == "" {
+	// LocalByDesign providers (ollama-local, lm-studio, ...) are keyless by
+	// design: an empty key must not 401 this lane.
+	if apiKey == "" && !providerCfg.LocalByDesign {
 		handlerutil.WriteJSONError(w, http.StatusUnauthorized, "no API key found")
 		return
 	}
@@ -252,7 +258,9 @@ func (h *MediaHandler) HandleRerank(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Header.Set(constants.HeaderContentType, constants.ContentTypeJSON)
-	handlerutil.SetAuthHeader(req, apiKey, providerCfg.AuthHeader, providerCfg.AuthScheme)
+	if apiKey != "" {
+		handlerutil.SetAuthHeader(req, apiKey, providerCfg.AuthHeader, providerCfg.AuthScheme)
+	}
 	for k, v := range providerCfg.StaticHeaders {
 		if req.Header.Get(k) == "" {
 			req.Header.Set(k, v)
@@ -400,9 +408,13 @@ func (h *MediaHandler) forwardSystemoneRequest(w http.ResponseWriter, r *http.Re
 	}
 	apiKey := chat.ExtractAPIKey(connData)
 	if apiKey == "" {
-		if providerCfg != nil && providerCfg.DefaultAPIKey != "" {
+		switch {
+		case providerCfg != nil && providerCfg.DefaultAPIKey != "":
 			apiKey = providerCfg.DefaultAPIKey
-		} else {
+		case providerCfg != nil && providerCfg.LocalByDesign:
+			// Keyless by design (ollama-local, lm-studio, ...): proceed
+			// without a credential instead of 401ing.
+		default:
 			handlerutil.WriteJSONError(w, http.StatusUnauthorized, "no API key found")
 			return
 		}
@@ -434,7 +446,9 @@ func (h *MediaHandler) forwardSystemoneRequest(w http.ResponseWriter, r *http.Re
 		return
 	}
 	req.Header.Set(constants.HeaderContentType, constants.ContentTypeJSON)
-	handlerutil.SetAuthHeader(req, apiKey, providerCfg.AuthHeader, providerCfg.AuthScheme)
+	if apiKey != "" {
+		handlerutil.SetAuthHeader(req, apiKey, providerCfg.AuthHeader, providerCfg.AuthScheme)
+	}
 	for k, v := range providerCfg.StaticHeaders {
 		if req.Header.Get(k) == "" {
 			req.Header.Set(k, v)
@@ -944,6 +958,14 @@ func (h *MediaHandler) forwardMediaRequest(w http.ResponseWriter, r *http.Reques
 					continue
 				}
 			}
+			if searxngEndpoint(endpoint) && isSearxngProvider(subInfo.Provider) {
+				if err := h.handleSearxng(w, r, body, endpoint, subInfo); err == nil {
+					return
+				} else {
+					lastErr, lastStatus = searchErrorParts(err)
+					continue
+				}
+			}
 			if (endpoint == "/v1/images/generations" || endpoint == "/images/generations" ||
 				endpoint == "/v1/images/edits" || endpoint == "/images/edits") && (subInfo.Provider == "antigravity" || subInfo.Provider == "ag") {
 				if err := h.handleAntigravityImage(w, r, body, subInfo); err == nil {
@@ -1230,6 +1252,14 @@ func (h *MediaHandler) forwardMediaRequest(w http.ResponseWriter, r *http.Reques
 	// key (a /public path), so its lanes are adapted rather than forwarded.
 	if keenableEndpoint(endpoint) && isKeenableProvider(modelInfo.Provider) {
 		if err := h.handleKeenable(w, r, body, endpoint, modelInfo); err != nil {
+			writeSearchError(w, err)
+		}
+		return
+	}
+	// SearXNG answers its own JSON shape from the operator's instance and
+	// needs no key, so its search lane is adapted rather than forwarded.
+	if searxngEndpoint(endpoint) && isSearxngProvider(modelInfo.Provider) {
+		if err := h.handleSearxng(w, r, body, endpoint, modelInfo); err != nil {
 			writeSearchError(w, err)
 		}
 		return

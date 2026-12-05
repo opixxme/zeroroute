@@ -3,7 +3,7 @@
 <script lang="ts">
   import { t } from '../../lib/i18n.svelte'
   import { onMount, onDestroy } from 'svelte'
-  import { buildTTSBody, buildTTSCurl, getTTSAudioExtension, GEMINI_TTS_LANGUAGES, type TTSAudioExtension } from '../../lib/ttsPlayground'
+  import { buildTTSBody, buildTTSCurl, getTTSAudioExtension, pcmToWavBlob, GEMINI_TTS_LANGUAGES, type TTSAudioExtension, type TTSResponseFormat } from '../../lib/ttsPlayground'
   import { api, getStoredAPIKey, type APIKey, type ProviderConnection } from '../../api/client'
   import { copyToClipboard } from '../../lib/clipboard'
   import { getModelKind, getModelsByProviderId } from '../../lib/models'
@@ -37,10 +37,18 @@
   let input = $state('Hello, this is a text to speech test.')
   let style = $state('')
   let languageHint = $state('')
-  let responseFormat = $state<'mp3' | 'json'>('mp3')
+  let responseFormat = $state<TTSResponseFormat>((config.defaultFormat as TTSResponseFormat) || 'mp3')
   let audioUrl = $state('')
   let audioExtension = $state<TTSAudioExtension>('mp3')
   let binaryExtension = $derived(getTTSAudioExtension(providerId))
+  // Ollama-local (MIBP port) offers wav/pcm instead of the mp3/json default;
+  // other providers keep the two stock options.
+  let formatOptions = $derived(
+    config.formatOptions || [
+      { value: 'mp3', label: binaryExtension === 'wav' ? 'WAV (Binary)' : t('MP3 (Binary)') },
+      { value: 'json', label: t('JSON (base64 audio)') },
+    ]
+  )
   let responseExample = $derived(providerId === 'gemini' ? '// Audio will appear here after running.\n// JSON (Base64) returns WAV audio:\n{\n  "format": "wav",\n  "audio": "UklGR..."\n}' : DEFAULT_TTS_RESPONSE_EXAMPLE)
   let availableVoices = $derived(config.voicesPerModel && config.voiceKey ? getModelsByProviderId(config.voiceKey).filter((m) => getModelKind(m) === 'tts').map((m) => ({ id: m.id, name: m.name || m.id })) : countryVoices)
 
@@ -195,10 +203,13 @@
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }
       if (activeApiKey) headers['Authorization'] = `Bearer ${activeApiKey}`
       const url = `${effectiveEndpoint}/v1/audio/speech`
+      // wav/pcm are sent as response_format (MIBP parity); mp3 stays the
+      // implicit binary default and json keeps its envelope.
+      const requestBody = responseFormat === 'mp3' ? ttsBody : { ...ttsBody, response_format: responseFormat }
       const res = await fetch(url, {
         method: 'POST',
         headers,
-        body: JSON.stringify(responseFormat === 'json' ? { ...ttsBody, response_format: 'json' } : ttsBody),
+        body: JSON.stringify(requestBody),
       })
       latency = Math.round(performance.now() - start)
       if (!res.ok) {
@@ -214,11 +225,24 @@
         const json = await res.json()
         jsonResponse = json
         if (json.audio) {
-          audioExtension = getTTSAudioExtension(providerId, json.format === 'wav' ? 'audio/wav' : json.format === 'ogg' ? 'audio/ogg' : 'audio/mpeg')
-          const b64 = json.audio
-          const mime = json.format === 'wav' ? 'audio/wav' : json.format === 'ogg' ? 'audio/ogg' : 'audio/mpeg'
-          audioUrl = `data:${mime};base64,${b64}`
+          if (json.format === 'pcm') {
+            // Raw PCM cannot play directly: wrap it in a WAV header.
+            const pcmBytes = Uint8Array.from(atob(json.audio), (c) => c.charCodeAt(0))
+            audioExtension = 'wav'
+            audioUrl = URL.createObjectURL(pcmToWavBlob(pcmBytes.buffer))
+          } else {
+            audioExtension = getTTSAudioExtension(providerId, json.format === 'wav' ? 'audio/wav' : json.format === 'ogg' ? 'audio/ogg' : 'audio/mpeg')
+            const b64 = json.audio
+            const mime = json.format === 'wav' ? 'audio/wav' : json.format === 'ogg' ? 'audio/ogg' : 'audio/mpeg'
+            audioUrl = `data:${mime};base64,${b64}`
+          }
         }
+      } else if (responseFormat === 'pcm') {
+        // Raw PCM cannot play directly: wrap it in a WAV header so the
+        // <audio> player works (the download is the playable WAV).
+        const pcmBuffer = await res.arrayBuffer()
+        audioExtension = 'wav'
+        audioUrl = URL.createObjectURL(pcmToWavBlob(pcmBuffer))
       } else {
         const blob = await res.blob()
         audioExtension = getTTSAudioExtension(providerId, blob.type)
@@ -370,7 +394,7 @@
         <div class="w-full min-w-0 flex-1">
           <input
             bind:value={voiceId}
-            placeholder={providerId === 'selfhosted-tts' ? 'e.g. af_heart or vivian (optional)' : 'Custom voice ID or name...'}
+            placeholder={providerId === 'selfhosted-tts' ? 'e.g. af_heart or vivian (optional)' : providerId === 'ollama-local' ? 'e.g. Zoey, Easton, Freya, or default' : 'Custom voice ID or name...'}
             class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main font-mono"
           />
         </div>
@@ -407,8 +431,9 @@
           bind:value={responseFormat}
           class="w-full px-3 py-1.5 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary text-text-main"
         >
-          <option value="mp3">{binaryExtension === 'wav' ? 'WAV (Binary)' : t('MP3 (Binary)')}</option>
-          <option value="json">{t('JSON (base64 audio)')}</option>
+          {#each formatOptions as opt (opt.value)}
+            <option value={opt.value}>{opt.label}</option>
+          {/each}
         </select>
       </div>
     </div>

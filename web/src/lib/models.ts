@@ -1936,7 +1936,31 @@ export const BUILTIN_MODELS_BY_PROVIDER: Record<string, ProviderModel[]> = {
     {
       "id": "kwaipilot/kat-coder-pro",
       "name": "KAT Coder Pro"
-    }
+    },
+    {
+      "id": "cline-free/step-5-preview",
+      "name": "Step 5 Preview (Free)"
+    },
+    {
+      "id": "cline-free/mimo-v2.6-flash",
+      "name": "MiMo V2.6 Flash (Free)"
+    },
+    {
+      "id": "cline-free/muse-spark-1.3-contributor",
+      "name": "Muse Spark 1.3 (Free)"
+    },
+    {
+      "id": "cline-free/solar-mini4",
+      "name": "Solar Mini 4 (Free)"
+    },
+    {
+      "id": "cline-free/deepseek-v4.1-flash",
+      "name": "DeepSeek V4.1 Flash (Free)"
+    },
+    {
+      "id": "cline-free/gemini-3.8-flash",
+      "name": "Gemini 3.8 Flash (Free)"
+    },
   ],
   "clinepass": [
     {
@@ -8598,6 +8622,578 @@ export const BUILTIN_MODELS_BY_PROVIDER: Record<string, ProviderModel[]> = {
       "id": "clef:cloud",
       "name": "Clef (Cloud)",
       "kind": "systemone"
+    }
+  ],
+  "ollama-local": [
+    {
+      "id": "clef",
+      "name": "Clef",
+      "kind": "systemone"
+    },
+    {
+      "id": "clef-flash",
+      "name": "Clef Flash",
+      "kind": "systemone"
+    },
+    {
+      "id": "phonon:latest",
+      "name": "Phonon Latest",
+      "kind": "tts"
+    },
+    {
+      "id": "phonon",
+      "name": "Phonon",
+      "kind": "tts"
+    },
+    {
+      "id": "phonon:multilingual",
+      "name": "Phonon Multilingual",
+      "kind": "tts"
+    },
+    {
+      "id": "phonon:40m-multilingual",
+      "name": "Phonon 40M Multilingual",
+      "kind": "tts"
+    },
+    {
+      "id": "phonon:en",
+      "name": "Phonon En",
+      "kind": "tts"
+    },
+    {
+      "id": "phonon:31m-en",
+      "name": "Phonon 31M En",
+      "kind": "tts"
+    },
+    {
+      "id": "phonon:40m-en",
+      "name": "Phonon 40M En",
+      "kind": "tts"
+    },
+    {
+      "id": "phonon:de",
+      "name": "Phonon De",
+      "kind": "tts"
+    },
+    {
+      "id": "phonon:40m-de",
+      "name": "Phonon 40M De",
+      "kind": "tts"
+    },
+    {
+      "id": "phonon:es",
+      "name": "Phonon Es",
+      "kind": "tts"
+    },
+    {
+      "id": "phonon:40m-es",
+      "name": "Phonon 40M Es",
+      "kind": "tts"
+    },
+    {
+      "id": "phonon:fr",
+      "name": "Phonon Fr",
+      "kind": "tts"
+    },
+    {
+      "id": "phonon:40m-fr",
+      "name": "Phonon 40M Fr",
+      "kind": "tts"
+    },
+    {
+      "id": "phonon:pt",
+      "name": "Phonon Pt",
+      "kind": "tts"
+    },
+    {
+      "id": "phonon:40m-pt",
+      "name": "Phonon 40M Pt",
+      "kind": "tts"
+    },
+    {
+      "id": "nomic-embed-text",
+      "name": "Nomic Embed Text",
+      "kind": "embedding"
+    },
+    {
+      "id": "nomic-embed-text:latest",
+      "name": "Nomic Embed Text Latest",
+      "kind": "embedding"
+    },
+    {
+      "id": "nomic-embed-text:v1.5",
+      "name": "Nomic Embed Text V1.5",
+      "kind": "embedding"
+    },
+    {
+      "id": "nomic-embed-text:137m-v1.5-fp16",
+      "name": "Nomic Embed Text 137M V1.5 FP16",
+      "kind": "embedding"
+    },
+    {
+      "id": "nomic-embed-text-v2-moe",
+      "name": "Nomic Embed Text V2 Moe",
+      "kind": "embedding"
+    },
+    {
+      "id": "nomic-embed-text-v2-moe:latest",
+      "name": "Nomic Embed Text V2 Moe Latest",
+      "kind": "embedding"
+    },
+    {
+      "id": "qwen3-embedding",
+      "name": "Qwen3 Embedding",
+      "kind": "embedding"
+    },
+    {
+      "id": "qwen3-embedding:latest",
+      "name": "Qwen3 Embedding Latest",
+      "kind": "embedding"
+    },
+    {
+      "id": "qwen3-embedding:8b",
+      "name": "Qwen3 Embedding 8b",
+      "kind": "embedding"
+    },
+    {
+      "id": "qwen3-embedding:8b-q4_K_M",
+      "name": "Qwen3 Embedding 8b Q4 K M",
+      "kind": "embedding"
+    },
+    {
+      "id": "qwen3-embedding:8b-q8_0",
+      "name": "Qwen3 Embedding 8b Q8 0",
+      "kind": "embedding"
+    },
+    {
+      "id": "qwen3-embedding:8b-fp16",
+      "name": "Qwen3 Embedding 8b FP16",
+      "kind": "embedding"
+    },
+    {
+      "id": "qwen3-embedding:4b",
+      "name": "Qwen3 Embedding 4b",
+      "kind": "embedding"
+    },
+    {
+      "id": "qwen3-embedding:4b-q4_K_M",
+      "name": "Qwen3 Embedding 4b Q4 K M",
+      "kind": "embedding"
+    },
+    {
+      "id": "qwen3-embedding:4b-q8_0",
+      "name": "Qwen3 Embedding 4b Q8 0",
+      "kind": "embedding"
+    },
+    {
+      "id": "qwen3-embedding:4b-fp16",
+      "name": "Qwen3 Embedding 4b FP16",
+      "kind": "embedding"
+    },
+    {
+      "id": "qwen3-embedding:0.6b",
+      "name": "Qwen3 Embedding 0.6b",
+      "kind": "embedding"
+    },
+    {
+      "id": "qwen3-embedding:0.6b-q8_0",
+      "name": "Qwen3 Embedding 0.6b Q8 0",
+      "kind": "embedding"
+    },
+    {
+      "id": "qwen3-embedding:0.6b-fp16",
+      "name": "Qwen3 Embedding 0.6b FP16",
+      "kind": "embedding"
+    },
+    {
+      "id": "bge-m3",
+      "name": "Bge M3",
+      "kind": "embedding"
+    },
+    {
+      "id": "bge-m3:latest",
+      "name": "Bge M3 Latest",
+      "kind": "embedding"
+    },
+    {
+      "id": "bge-m3:567m",
+      "name": "Bge M3 567M",
+      "kind": "embedding"
+    },
+    {
+      "id": "bge-m3:567m-fp16",
+      "name": "Bge M3 567M FP16",
+      "kind": "embedding"
+    },
+    {
+      "id": "bge-large",
+      "name": "Bge Large",
+      "kind": "embedding"
+    },
+    {
+      "id": "bge-large:latest",
+      "name": "Bge Large Latest",
+      "kind": "embedding"
+    },
+    {
+      "id": "bge-large:335m",
+      "name": "Bge Large 335M",
+      "kind": "embedding"
+    },
+    {
+      "id": "bge-large:335m-en-v1.5-fp16",
+      "name": "Bge Large 335M En V1.5 FP16",
+      "kind": "embedding"
+    },
+    {
+      "id": "mxbai-embed-large",
+      "name": "Mxbai Embed Large",
+      "kind": "embedding"
+    },
+    {
+      "id": "mxbai-embed-large:latest",
+      "name": "Mxbai Embed Large Latest",
+      "kind": "embedding"
+    },
+    {
+      "id": "mxbai-embed-large:335m",
+      "name": "Mxbai Embed Large 335M",
+      "kind": "embedding"
+    },
+    {
+      "id": "mxbai-embed-large:v1",
+      "name": "Mxbai Embed Large V1",
+      "kind": "embedding"
+    },
+    {
+      "id": "mxbai-embed-large:335m-v1-fp16",
+      "name": "Mxbai Embed Large 335M V1 FP16",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma",
+      "name": "Embeddinggemma",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma:latest",
+      "name": "Embeddinggemma Latest",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma:300m",
+      "name": "Embeddinggemma 300M",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma:300m-bf16",
+      "name": "Embeddinggemma 300M BF16",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma:300m-qat-q4_0",
+      "name": "Embeddinggemma 300M Qat Q4 0",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma:300m-qat-q8_0",
+      "name": "Embeddinggemma 300M Qat Q8 0",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma-2",
+      "name": "Embeddinggemma 2",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma-2:latest",
+      "name": "Embeddinggemma 2 Latest",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma-2:740m",
+      "name": "Embeddinggemma 2 740M",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma-2:740m-bf16",
+      "name": "Embeddinggemma 2 740M BF16",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma-2:740m-q8_0",
+      "name": "Embeddinggemma 2 740M Q8 0",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma-2:570m",
+      "name": "Embeddinggemma 2 570M",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma-2:570m-bf16-text-audio",
+      "name": "Embeddinggemma 2 570M BF16 Text Audio",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma-2:570m-q8_0-text-audio",
+      "name": "Embeddinggemma 2 570M Q8 0 Text Audio",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma-2:440m",
+      "name": "Embeddinggemma 2 440M",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma-2:440m-bf16-text-vision",
+      "name": "Embeddinggemma 2 440M BF16 Text Vision",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma-2:440m-q8_0-text-vision",
+      "name": "Embeddinggemma 2 440M Q8 0 Text Vision",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma-2:270m",
+      "name": "Embeddinggemma 2 270M",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma-2:270m-bf16-text",
+      "name": "Embeddinggemma 2 270M BF16 Text",
+      "kind": "embedding"
+    },
+    {
+      "id": "embeddinggemma-2:270m-q8_0-text",
+      "name": "Embeddinggemma 2 270M Q8 0 Text",
+      "kind": "embedding"
+    },
+    {
+      "id": "all-minilm",
+      "name": "All Minilm",
+      "kind": "embedding"
+    },
+    {
+      "id": "all-minilm:latest",
+      "name": "All Minilm Latest",
+      "kind": "embedding"
+    },
+    {
+      "id": "all-minilm:33m",
+      "name": "All Minilm 33M",
+      "kind": "embedding"
+    },
+    {
+      "id": "all-minilm:22m",
+      "name": "All Minilm 22M",
+      "kind": "embedding"
+    },
+    {
+      "id": "all-minilm:l12-v2",
+      "name": "All Minilm L12 V2",
+      "kind": "embedding"
+    },
+    {
+      "id": "all-minilm:l6-v2",
+      "name": "All Minilm L6 V2",
+      "kind": "embedding"
+    },
+    {
+      "id": "all-minilm:33m-l12-v2-fp16",
+      "name": "All Minilm 33M L12 V2 FP16",
+      "kind": "embedding"
+    },
+    {
+      "id": "all-minilm:22m-l6-v2-fp16",
+      "name": "All Minilm 22M L6 V2 FP16",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed",
+      "name": "Snowflake Arctic Embed",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed:latest",
+      "name": "Snowflake Arctic Embed Latest",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed:335m",
+      "name": "Snowflake Arctic Embed 335M",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed:137m",
+      "name": "Snowflake Arctic Embed 137M",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed:110m",
+      "name": "Snowflake Arctic Embed 110M",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed:33m",
+      "name": "Snowflake Arctic Embed 33M",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed:22m",
+      "name": "Snowflake Arctic Embed 22M",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed:l",
+      "name": "Snowflake Arctic Embed L",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed:m",
+      "name": "Snowflake Arctic Embed M",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed:m-long",
+      "name": "Snowflake Arctic Embed M Long",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed:s",
+      "name": "Snowflake Arctic Embed S",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed:xs",
+      "name": "Snowflake Arctic Embed Xs",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed:335m-l-fp16",
+      "name": "Snowflake Arctic Embed 335M L FP16",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed:137m-m-long-fp16",
+      "name": "Snowflake Arctic Embed 137M M Long FP16",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed:110m-m-fp16",
+      "name": "Snowflake Arctic Embed 110M M FP16",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed:33m-s-fp16",
+      "name": "Snowflake Arctic Embed 33M S FP16",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed:22m-xs-fp16",
+      "name": "Snowflake Arctic Embed 22M Xs FP16",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed2",
+      "name": "Snowflake Arctic Embed2",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed2:latest",
+      "name": "Snowflake Arctic Embed2 Latest",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed2:568m",
+      "name": "Snowflake Arctic Embed2 568M",
+      "kind": "embedding"
+    },
+    {
+      "id": "snowflake-arctic-embed2:568m-l-fp16",
+      "name": "Snowflake Arctic Embed2 568M L FP16",
+      "kind": "embedding"
+    },
+    {
+      "id": "granite-embedding",
+      "name": "Granite Embedding",
+      "kind": "embedding"
+    },
+    {
+      "id": "granite-embedding:latest",
+      "name": "Granite Embedding Latest",
+      "kind": "embedding"
+    },
+    {
+      "id": "granite-embedding:278m",
+      "name": "Granite Embedding 278M",
+      "kind": "embedding"
+    },
+    {
+      "id": "granite-embedding:30m",
+      "name": "Granite Embedding 30M",
+      "kind": "embedding"
+    },
+    {
+      "id": "granite-embedding:30m-en",
+      "name": "Granite Embedding 30M En",
+      "kind": "embedding"
+    },
+    {
+      "id": "granite-embedding:278m-fp16",
+      "name": "Granite Embedding 278M FP16",
+      "kind": "embedding"
+    },
+    {
+      "id": "granite-embedding:30m-en-fp16",
+      "name": "Granite Embedding 30M En FP16",
+      "kind": "embedding"
+    },
+    {
+      "id": "paraphrase-multilingual",
+      "name": "Paraphrase Multilingual",
+      "kind": "embedding"
+    },
+    {
+      "id": "paraphrase-multilingual:latest",
+      "name": "Paraphrase Multilingual Latest",
+      "kind": "embedding"
+    },
+    {
+      "id": "paraphrase-multilingual:278m",
+      "name": "Paraphrase Multilingual 278M",
+      "kind": "embedding"
+    },
+    {
+      "id": "paraphrase-multilingual:278m-mpnet-base-v2-fp16",
+      "name": "Paraphrase Multilingual 278M Mpnet Base V2 FP16",
+      "kind": "embedding"
+    },
+    {
+      "id": "laya",
+      "name": "Laya",
+      "kind": "embedding"
+    },
+    {
+      "id": "laya:latest",
+      "name": "Laya Latest",
+      "kind": "embedding"
+    },
+    {
+      "id": "laya:421m-english-bf16",
+      "name": "Laya 421M English BF16",
+      "kind": "embedding"
+    },
+    {
+      "id": "laya:322m-multilingual-bf16",
+      "name": "Laya 322M Multilingual BF16",
+      "kind": "embedding"
+    },
+    {
+      "id": "laya:421m-typed-decisions-bf16",
+      "name": "Laya 421M Typed Decisions BF16",
+      "kind": "embedding"
     }
   ],
   "openai": [

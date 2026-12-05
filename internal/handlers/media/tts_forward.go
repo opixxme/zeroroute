@@ -102,6 +102,12 @@ func (h *MediaHandler) forwardTTSRequest(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
+	// Ollama-local Phonon TTS (local server, wav/pcm only).
+	if providers.ResolveAlias(modelInfo.Provider) == "ollama-local" {
+		h.handleOllamaLocalTTS(w, r, body, modelInfo, req.Input, req.Voice, req.ResponseFormat)
+		return
+	}
+
 	// 4. Default OpenAI-compatible TTS
 	h.forwardMediaRequest(w, r, body, "tts-1", "/v1/audio/speech")
 }

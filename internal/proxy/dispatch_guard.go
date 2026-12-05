@@ -94,7 +94,7 @@ const allowPrivateURLsHint = "Set allowPrivateProviderURLs (or the ALLOW_PRIVATE
 var localDispatchProviders = map[string]bool{
 	"ollama-local": true, // registry endpoint http://localhost:11434
 	"sdwebui":      true, // registry endpoint http://localhost:7860
-	"searxng":      true, // registry endpoint http://localhost:4000
+	"searxng":      true, // registry endpoint http://127.0.0.1:8888
 	"comfyui":      true, // registry endpoint http://localhost:8188
 	"tortoise":     true, // registry endpoint http://localhost:5000
 	"lmstudio":     true, // documented self-hosted OpenAI-compatible server

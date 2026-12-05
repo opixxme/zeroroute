@@ -1,10 +1,45 @@
 export type TTSAudioExtension = 'wav' | 'mp3' | 'ogg'
+export type TTSResponseFormat = 'mp3' | 'json' | 'wav' | 'pcm'
 
 export function getTTSAudioExtension(providerId: string, mime = ''): TTSAudioExtension {
   if (/audio\/(x-)?wav/i.test(mime)) return 'wav'
   if (/audio\/(mpeg|mp3)/i.test(mime)) return 'mp3'
   if (/audio\/ogg/i.test(mime)) return 'ogg'
-  return providerId === 'gemini' ? 'wav' : 'mp3'
+  return providerId === 'gemini' || providerId === 'ollama-local' ? 'wav' : 'mp3'
+}
+
+// pcmToWavBlob wraps raw 16-bit PCM samples in a WAV header so the browser
+// <audio> tag can play them. Port of the MIBP TtsExampleCard helper: Ollama's
+// Phonon TTS answers pcm at 24000 Hz, mono, 16-bit, and the dashboard previews
+// it by wrapping the bytes instead of asking the gateway to transcode.
+export function pcmToWavBlob(pcmArrayBuffer: ArrayBuffer, sampleRate = 24000, numChannels = 1): Blob {
+  const bytesPerSample = 2 // 16-bit
+  const blockAlign = numChannels * bytesPerSample
+  const byteRate = sampleRate * blockAlign
+  const dataSize = pcmArrayBuffer.byteLength
+  const buffer = new ArrayBuffer(44 + dataSize)
+  const view = new DataView(buffer)
+
+  function writeString(offset: number, text: string) {
+    for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i))
+  }
+
+  writeString(0, 'RIFF')
+  view.setUint32(4, 36 + dataSize, true)
+  writeString(8, 'WAVE')
+  writeString(12, 'fmt ')
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true) // PCM format
+  view.setUint16(22, numChannels, true)
+  view.setUint32(24, sampleRate, true)
+  view.setUint32(28, byteRate, true)
+  view.setUint16(32, blockAlign, true)
+  view.setUint16(34, 16, true) // 16-bit
+  writeString(36, 'data')
+  view.setUint32(40, dataSize, true)
+
+  new Uint8Array(buffer, 44).set(new Uint8Array(pcmArrayBuffer))
+  return new Blob([buffer], { type: 'audio/wav' })
 }
 
 export function buildTTSBody(providerId: string, model: string, input: string, language: string, style: string): Record<string, string> {
@@ -17,8 +52,8 @@ export function buildTTSBody(providerId: string, model: string, input: string, l
   return body
 }
 
-export function buildTTSCurl(endpoint: string, key: string, body: Record<string, unknown>, format: 'mp3' | 'json', extension: TTSAudioExtension): string {
-  const payload = format === 'json' ? { ...body, response_format: 'json' } : body
+export function buildTTSCurl(endpoint: string, key: string, body: Record<string, unknown>, format: TTSResponseFormat, extension: TTSAudioExtension): string {
+  const payload = format === 'mp3' ? body : { ...body, response_format: format }
   const quoted = JSON.stringify(payload).replaceAll("'", "'\\''")
   const lines = [
     `curl -X POST ${endpoint.replace(/\/$/, '')}/v1/audio/speech`,
@@ -26,7 +61,7 @@ export function buildTTSCurl(endpoint: string, key: string, body: Record<string,
     `  -H "Authorization: Bearer ${key}"`,
     `  -d '${quoted}'`,
   ]
-  if (format !== 'json') lines.push(`  --output speech.${extension}`)
+  if (format !== 'json') lines.push(`  --output speech.${format === 'pcm' ? 'pcm' : extension}`)
   return lines.join(' \\\n')
 }
 

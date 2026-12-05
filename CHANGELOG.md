@@ -85,6 +85,58 @@ text-loop detection, a custom RTK system prompt, and per-key ACL lists.
   prompt and aspect ratio inputs for image kind, and the curl example
   includes them. Requests without a reference image behave exactly as
   before.
+- **Nace Drex models (port of MIBP)** — the System One lane already knew
+  the provider, and the catalog now carries the models it serves
+  (`drex`, `drex-v2.0`, `drex-max` from console.nace.ai, API key Bearer);
+  `drex-max` also accepts an array of images. Verified by the existing
+  System One wire-contract test only — no live Nace key exists on this VM.
+- **Ollama-local TTS / Phonon (port of MIBP)** — a dedicated TTS lane for
+  a local Ollama instance: the 15 Phonon tags (`phonon`, `phonon:latest`,
+  `phonon:multilingual`, `phonon:40m-multilingual`, `phonon:en`,
+  `phonon:31m-en`, `phonon:40m-en`, `phonon:de`, `phonon:40m-de`,
+  `phonon:es`, `phonon:40m-es`, `phonon:fr`, `phonon:40m-fr`, `phonon:pt`,
+  `phonon:40m-pt`) with 38 preset voices, format normalized to `wav`
+  unless `pcm` is requested. A 404 for a tag discovers the installed
+  Phonon tag via `GET /api/tags` and retries once, then falls back
+  through `phonon` → `phonon:multilingual` → `phonon:latest`; a
+  voice-not-found 400 retries once with voice `default`; a dead Ollama
+  answers 502 naming the host and `ollama serve`. The TTS playground
+  offers WAV / PCM for this provider and wraps raw PCM in a WAV header
+  (24000 Hz, mono, 16-bit) so the `<audio>` preview plays.
+- **Ollama-local embeddings (port of MIBP)** — the 14 embedding families
+  from local Ollama are now in the catalog (97 ids: nomic-embed-text,
+  nomic-embed-text-v2-moe, qwen3-embedding, bge-m3, bge-large,
+  mxbai-embed-large, embeddinggemma, embeddinggemma-2, all-minilm,
+  snowflake-arctic-embed, snowflake-arctic-embed2, granite-embedding,
+  paraphrase-multilingual, laya) alongside the 2 `clef` System One
+  models. The embeddings / rerank / System One lanes no longer 401 on an
+  empty API key for local-by-design providers, and a host written with a
+  `/v1` suffix is normalized before the request.
+- **TokenRouter (port of MIBP)** — the OpenAI-compatible aggregator
+  (300+ models, exact pricing for 110) was already registered with its
+  catalog and pricing; it now also carries a `ModelsFetcher`
+  (`https://api.tokenrouter.com/v1/models`, OpenAI shape), so Sync
+  Catalog works for it like any other provider with a models endpoint.
+- **Cline-free models (port of MIBP)** — the free Cline tier is now in
+  the static catalog: `cline-free/step-5-preview`,
+  `cline-free/mimo-v2.6-flash`, `cline-free/muse-spark-1.3-contributor`,
+  `cline-free/solar-mini4`, `cline-free/deepseek-v4.1-flash`,
+  `cline-free/gemini-3.8-flash` (zero price), and the `cline` registry
+  entry now declares `AuthModes: ["oauth", "apikey"]` like upstream.
+- **SearXNG search provider (port of VansRouter)** — a second,
+  account-free web-search provider beside Keenable, shooting at the
+  operator's own SearXNG instance. Base resolution: connection `baseUrl`
+  override → `ZROUTERX_SEARXNG_URL` / `SEARXNG_URL` env → registry
+  default `http://127.0.0.1:8888/search` (the old registry default
+  `http://localhost:4000/search` is replaced). Search (`/v1/search`,
+  `general`/`news`, up to 50 results, paged) maps SearXNG results onto
+  the gateway search shape; no running instance answers 502 naming the
+  base and the `SEARXNG_URL` setting. Fixed in this batch: the rotation
+  loop treated the virtual `noauth` connection of a NoAuth provider as a
+  real account, so a retryable failure against a dead instance re-returned
+  the same virtual row forever and spun at 100% CPU — the virtual row is
+  now collapsed to the keyless path, and a rotation regression test pins
+  the single-attempt behaviour.
 
 ### Removed
 - **Telegram Group card** from the TopBar resources menu, and the

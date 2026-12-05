@@ -14,6 +14,8 @@ export interface TTSProviderConfig {
   voicesPerModel?: boolean
   apiEndpoint?: string
   defaultVoiceId?: string
+  defaultFormat?: string
+  formatOptions?: { value: string; label: string }[]
 }
 
 export const TTS_PROVIDER_CONFIG: Record<string, TTSProviderConfig> = {
@@ -166,5 +168,21 @@ export const TTS_PROVIDER_CONFIG: Record<string, TTSProviderConfig> = {
     voiceSource: 'hardcoded',
     modelKey: 'xiaomi-mimo-tts-models',
     voicesPerModel: true,
+  },
+  // Ollama-local Phonon TTS (MIBP port): the model selector lists the phonon:*
+  // tags from the static catalog; the voice is typed by hand (Phonon preset
+  // voices such as Zoey, Easton, Freya, or "default"). Ollama only produces
+  // wav and pcm, so the format options are those two — never mp3.
+  'ollama-local': {
+    hasModelSelector: true,
+    hasBrowseButton: false,
+    hasVoiceIdInput: true,
+    voiceSource: 'manual',
+    defaultVoiceId: 'default',
+    defaultFormat: 'wav',
+    formatOptions: [
+      { value: 'wav', label: 'WAV (Binary)' },
+      { value: 'pcm', label: 'PCM (Raw)' },
+    ],
   },
 }

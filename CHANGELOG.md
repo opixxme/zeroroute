@@ -547,6 +547,10 @@ device-flow sign-in for the opencode.ai console account.
   without updating `CSPScriptHash`, so the served Content-Security-Policy
   would have blocked that script in the browser (dark mode would break on
   first paint). The hash now matches the embedded page again.
+- **Windows cross-build fix** — the new OpenCode daemon used Unix-only
+  `syscall.Setpgid`/`syscall.Kill`, which broke the `windows-amd64`
+  release build; the process starter is now split per platform
+  (`starter_unix.go` / `starter_windows.go`).
 
 ## [v1.5.82] - 2026-12-05
 

@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"zrouterx/proxy/internal/branddns"
 	"zrouterx/proxy/internal/constants"
 	"zrouterx/proxy/internal/netguard"
 )
@@ -418,6 +419,10 @@ func NewSafeTransportForProxy(proxyURL string) *http.Transport {
 		if u, err := url.Parse(proxyURL); err == nil && u.Host != "" {
 			t.Proxy = http.ProxyURL(u)
 			t.DialContext = newSafeDialerForProxyWithCache(proxyAllowlistForHost(u.Host), sharedAddrCache).DialContext
+			// The dialer receives the proxy's own address here, never a
+			// brand host, so the pin below is a no-op on this leg — it
+			// is wrapped uniformly so the direct leg cannot drift.
+			t.DialContext = branddns.DialContext(t.DialContext)
 			return t
 		}
 	}
@@ -426,5 +431,6 @@ func NewSafeTransportForProxy(proxyURL string) *http.Transport {
 	// does not mean "use the environment".
 	t.Proxy = proxyFromEnvironment
 	t.DialContext = newSafeDialerForProxyWithCache(ambientProxyAllowlist(), sharedAddrCache).DialContext
+	t.DialContext = branddns.DialContext(t.DialContext)
 	return t
 }

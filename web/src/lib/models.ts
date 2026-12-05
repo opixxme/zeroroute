@@ -1526,6 +1526,26 @@ export const BUILTIN_MODELS_BY_PROVIDER: Record<string, ProviderModel[]> = {
       "upstreamModelId": "gemini-4-argon-medium(medium)"
     },
     {
+      "id": "gemini-4-carbon-high",
+      "name": "Gemini 4 Carbon (High)",
+      "upstreamModelId": "gemini-4-carbon-high(high)"
+    },
+    {
+      "id": "gemini-4-carbon-medium",
+      "name": "Gemini 4 Carbon (Medium)",
+      "upstreamModelId": "gemini-4-carbon-medium(medium)"
+    },
+    {
+      "id": "gemini-4-carbon-low",
+      "name": "Gemini 4 Carbon (Low)",
+      "upstreamModelId": "gemini-4-carbon-low(low)"
+    },
+    {
+      "id": "gemini-4-carbon",
+      "name": "Gemini 4 Carbon",
+      "upstreamModelId": "gemini-4-carbon-medium(medium)"
+    },
+    {
       "id": "gemini-3.8-flash-high",
       "name": "Gemini 3.8 Flash (High)",
       "upstreamModelId": "gemini-3.8-flash-high(high)"

@@ -236,6 +236,9 @@ func IsAntigravityModelBlocked(connectionID, model string) bool {
 	if model == "gemini-4-argon" {
 		checkModels = append(checkModels, "gemini-4-argon-high", "gemini-4-argon-medium")
 	}
+	if model == "gemini-4-carbon" {
+		checkModels = append(checkModels, "gemini-4-carbon-high", "gemini-4-carbon-medium")
+	}
 
 	now := time.Now().UTC()
 	for _, m := range checkModels {
@@ -250,7 +253,16 @@ func IsAntigravityModelBlocked(connectionID, model string) bool {
 	// Check family weekly + 5h-session quotas (parity with
 	// decolua/9router#4209: session exhaustion blocks the family even when
 	// weekly remains).
-	if strings.Contains(model, "argon") {
+	if strings.Contains(model, "carbon") {
+		for _, key := range []string{"carbon_weekly", "carbon_session"} {
+			if wq, exists := modelsMap[key]; exists {
+				if quotaEntryExhausted(wq, now) {
+					agQuotaMu.RUnlock()
+					return true
+				}
+			}
+		}
+	} else if strings.Contains(model, "argon") {
 		for _, key := range []string{"argon_weekly", "argon_session"} {
 			if wq, exists := modelsMap[key]; exists {
 				if quotaEntryExhausted(wq, now) {
@@ -617,9 +629,10 @@ func ParseWeeklyQuotaSummary(raw []byte) map[string]AntigravityWeeklyQuota {
 	for _, g := range groups {
 		gName := g.DisplayName
 		isArgon := strings.Contains(strings.ToLower(gName), "argon")
-		isGemini := !isArgon && strings.Contains(strings.ToLower(gName), "gemini")
+		isCarbon := strings.Contains(strings.ToLower(gName), "carbon")
+		isGemini := !isArgon && !isCarbon && strings.Contains(strings.ToLower(gName), "gemini")
 		isClaudeGPT := strings.Contains(strings.ToLower(gName), "claude") || strings.Contains(strings.ToLower(gName), "gpt")
-		if !isArgon && !isGemini && !isClaudeGPT {
+		if !isArgon && !isCarbon && !isGemini && !isClaudeGPT {
 			continue
 		}
 
@@ -676,6 +689,9 @@ func ParseWeeklyQuotaSummary(raw []byte) map[string]AntigravityWeeklyQuota {
 			if isArgon {
 				key = "argon_weekly"
 				dName = "Gemini 4 Argon (Weekly)"
+			} else if isCarbon {
+				key = "carbon_weekly"
+				dName = "Gemini 4 Carbon (Weekly)"
 			} else if isClaudeGPT {
 				key = "claude_gpt_weekly"
 				dName = "Claude & GPT (Weekly)"
@@ -684,6 +700,9 @@ func ParseWeeklyQuotaSummary(raw []byte) map[string]AntigravityWeeklyQuota {
 				if isArgon {
 					key = "argon_session"
 					dName = "Gemini 4 Argon (5h)"
+				} else if isCarbon {
+					key = "carbon_session"
+					dName = "Gemini 4 Carbon (5h)"
 				} else if strings.HasPrefix(key, "gemini") {
 					key = "gemini_session"
 					dName = "Gemini (5h)"

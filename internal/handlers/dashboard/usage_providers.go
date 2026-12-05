@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"zrouterx/proxy/internal/branddns"
 	"zrouterx/proxy/internal/providers"
 	"zrouterx/proxy/internal/proxy"
 )
@@ -265,7 +266,7 @@ func usagePost(ctx context.Context, rawURL string, payload map[string]any, heade
 // http.DefaultClient has no direct-connection fallback, so those fetchers failed
 // on hosts that chat traffic reaches fine. Sharing one client fixes them all at
 // the sender instead of one provider at a time.
-var usageHTTPClient = &http.Client{Transport: proxy.NewFallbackTransport(http.DefaultTransport)}
+var usageHTTPClient = &http.Client{Transport: proxy.NewFallbackTransport(branddns.PinnedDefaultTransport())}
 
 // usageUserAgent is sent when a fetcher does not set its own, so a request does
 // not announce Go's default "Go-http-client/1.1" to WAF-fronted hosts. Fetchers
@@ -1110,10 +1111,12 @@ var (
 )
 
 var codebuddyIntlHeaders = map[string]string{
-	"User-Agent":          "IDE/2.108.1 CodeBuddy/2.108.1",
+	"User-Agent":          "CodeBuddyIDE/4.12.1 CodeBuddy/1.106.1",
 	"X-Product":           "SaaS",
-	"X-IDE-Type":          "IDE",
-	"X-IDE-Name":          "IDE",
+	"X-IDE-Type":          "CodeBuddyIDE",
+	"X-IDE-Name":          "CodeBuddyIDE",
+	"X-IDE-Version":       "4.12.1",
+	"X-Product-Version":   "1.106.1",
 	"X-Requested-With":    "XMLHttpRequest",
 	"X-Codebuddy-Request": "1",
 	"Content-Type":        "application/json",
@@ -1943,6 +1946,8 @@ func fetchAntigravityDashboardUsage(ctx context.Context, accessToken, projectID 
 				antigravityReconcileFamily(quotas, "gemini-", "image", wq)
 			} else if key == "argon_weekly" {
 				antigravityReconcileFamily(quotas, "gemini-4-argon", "", wq)
+			} else if key == "carbon_weekly" {
+				antigravityReconcileFamily(quotas, "gemini-4-carbon", "", wq)
 			} else if key == "claude_gpt_weekly" {
 				antigravityReconcileFamily(quotas, "claude-", "", wq)
 			}
@@ -2016,6 +2021,11 @@ func fetchAntigravityDashboardWeekly(ctx context.Context, accessToken, projectID
 			pattern: "argon",
 			weekly:  familyTarget{"argon_weekly", "Gemini 4 Argon (Weekly)", "weekly"},
 			session: familyTarget{"argon_session", "Gemini 4 Argon (5h)", "5h"},
+		},
+		{
+			pattern: "carbon",
+			weekly:  familyTarget{"carbon_weekly", "Gemini 4 Carbon (Weekly)", "weekly"},
+			session: familyTarget{"carbon_session", "Gemini 4 Carbon (5h)", "5h"},
 		},
 		{
 			pattern: "gemini",

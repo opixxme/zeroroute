@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"zrouterx/proxy/internal/branddns"
 	"zrouterx/proxy/internal/db"
 	"zrouterx/proxy/internal/models"
 	"zrouterx/proxy/internal/providers"
@@ -39,6 +40,17 @@ var (
 	bgMu      sync.Mutex
 	bgStarted bool
 )
+
+// backgroundRefreshClient is the one shared client for background token
+// refreshes (a client built per refresh would leak one connection pool per
+// tick). Its transport is a brand-pinned clone of the default transport:
+// the CodeBuddy refresh endpoint lives on www.codebuddy.ai, and a
+// poisoned system answer for that host fails the refresh after a 10s
+// connect timeout. Non-brand hosts dial exactly as before.
+var backgroundRefreshClient = &http.Client{
+	Transport: branddns.PinnedDefaultTransport(),
+	Timeout:   15 * time.Second,
+}
 
 // ConnectionNeedingRefresh mirrors upstream selectConnectionsNeedingRefresh:
 // an active OAuth connection with a refreshToken whose access token expires
@@ -163,7 +175,7 @@ func runBackgroundRefreshTick(ctx context.Context, repo *db.Repo) {
 // result back to the row (fail-open: errors only logged).
 func refreshBackgroundConnection(ctx context.Context, repo *db.Repo, c ConnectionNeedingRefresh) {
 	result, err := Refresh(ctx, &Params{
-		Client:               &http.Client{Timeout: 15 * time.Second},
+		Client:               backgroundRefreshClient,
 		Provider:             c.Provider,
 		RefreshToken:         c.RefreshToken,
 		AccessToken:          c.AccessToken,

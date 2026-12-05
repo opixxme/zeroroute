@@ -20,6 +20,9 @@ All Telegram buttons and links are gone from the dashboard, and the login
 page gets a bright new look that no longer follows the dashboard theme.
 Three VansRouter features are ported in as well: LoopGuard sequence and
 text-loop detection, a custom RTK system prompt, and per-key ACL lists.
+Three 9capn features are ported in too: the real CodeBuddy IDE client
+identity, Antigravity Gemini 4 Carbon tiers, and a DNS blackhole pin for
+the CodeBuddy/WorkBuddy hosts.
 
 ### Added
 - **LoopGuard sequence + text-loop detection (port of VansRouter)** — the
@@ -137,6 +140,46 @@ text-loop detection, a custom RTK system prompt, and per-key ACL lists.
   the same virtual row forever and spun at 100% CPU — the virtual row is
   now collapsed to the keyless path, and a rotation regression test pins
   the single-attempt behaviour.
+- **CodeBuddy real client identity (port of 9capn)** — the intl lane
+  presented a CLI identity no shipped client sends (`CLI/2.108.1`,
+  `X-IDE-Type: CLI`), which the gateway's risk engine can read as a
+  bot client (a plausible trigger for 11140 "account restricted due to
+  unusual activity"). It now presents the real IDE 4.12.1 identity read
+  from the shipped client bundle: `User-Agent: CodeBuddyIDE/4.12.1
+  CodeBuddy/1.106.1`, `X-IDE-Type`/`X-IDE-Name: CodeBuddyIDE`,
+  `X-IDE-Version: 4.12.1`, `X-Product-Version: 1.106.1`, plus the
+  W3C/B3 trace family (`X-Trace-ID`, `X-B3-TraceId`, `X-B3-ParentSpanId`,
+  `X-B3-SpanId`, `X-B3-Sampled: 1`, `b3`), `X-User-Id` from the
+  connection's `providerSpecificData.userId` (omitted when absent, never
+  fabricated), and `X-Model-ID` from the requested model. The registry,
+  usage meter, and OAuth refresh UA for codebuddy-intl carry the same
+  identity. The CN lane (`CLI/2.133.1`) and the WorkBuddy `ck_` branch
+  are unchanged, as is the stable conversation-id derivation.
+  `X-Device-Token` is deliberately NOT sent: it is minted by the Tencent
+  Turing Shield SDK inside the IDE and cannot be synthesized — a
+  fabricated value would be worse than none.
+- **Antigravity Gemini 4 Carbon tiers (port of 9capn v0.5.119)** — the
+  `ag`/`antigravity` catalogs now carry `gemini-4-carbon-high`,
+  `gemini-4-carbon-medium`, `gemini-4-carbon-low`, and the bare
+  `gemini-4-carbon` alias resolving to medium, with the tiers tracked in
+  the Antigravity quota list (`carbon_weekly` / `carbon_session`,
+  "Gemini 4 Carbon (Weekly)" / "(5h)") and the Quota Tracker UI, priced
+  at the Argon rate ($2/$10). Caps, thinking levels (low/medium/high,
+  minimal clamps to low), and the 1M context window follow the existing
+  `gemini-4*` patterns.
+- **DNS blackhole pin for CodeBuddy/WorkBuddy hosts (port of 9capn)** —
+  the CDN behind `*.codebuddy.ai` / `*.workbuddy.ai` answers `0.0.0.1`
+  for some resolvers, and every call to the poisoned host then died as a
+  10s connect timeout (device flow: "no device code for
+  codebuddy-intl"). Brand hosts are now resolved through the public
+  resolvers (1.1.1.1, 1.0.0.1, 8.8.8.8, over TCP) and the socket is
+  pinned to the first usable address; blackhole, loopback, and private
+  answers are refused, successful answers are cached for 5 minutes, and
+  failures are never cached. TLS still verifies the hostname. Fail-safe
+  by design: a brand host that cannot be resolved is left to the system
+  resolver, and non-brand hosts never touch the pin. Wired into the
+  chat transports (direct + fallback legs), the device flow, the usage
+  fetcher, and token refresh (background + reactive).
 
 ### Removed
 - **Telegram Group card** from the TopBar resources menu, and the

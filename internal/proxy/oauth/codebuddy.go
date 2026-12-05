@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"zrouterx/proxy/internal/branddns"
 	"zrouterx/proxy/internal/log"
 	"zrouterx/proxy/internal/providers"
 )
@@ -18,8 +19,15 @@ type codebuddySite struct {
 
 var codebuddySites = map[string]codebuddySite{
 	"codebuddy-cn":   {"https://copilot.tencent.com/v2/plugin/auth/token/refresh", "copilot.tencent.com", "CLI/2.63.2 CodeBuddy/2.63.2"},
-	"codebuddy-intl": {"https://www.codebuddy.ai/v2/plugin/auth/token/refresh", "www.codebuddy.ai", "IDE/2.63.2 CodeBuddy/2.63.2"},
+	"codebuddy-intl": {"https://www.codebuddy.ai/v2/plugin/auth/token/refresh", "www.codebuddy.ai", "CodeBuddyIDE/4.12.1 CodeBuddy/1.106.1"},
 }
+
+// codebuddyRefreshClient is the fallback when a refresh call passes no
+// client: a brand-pinned clone of the default transport, so the refresh to
+// www.codebuddy.ai / copilot.tencent.com is not left to a poisoned system
+// resolver. The reactive path always passes h.Client, which is pinned
+// through NewSafeTransport; this covers the remaining callers.
+var codebuddyRefreshClient = &http.Client{Transport: branddns.PinnedDefaultTransport()}
 
 func init() {
 	Register("codebuddy-cn", refreshCodebuddyCN)
@@ -53,7 +61,7 @@ func refreshCodebuddy(ctx context.Context, p *Params, provider string) (*TokenRe
 	request.Header.Set("Content-Type", "application/json")
 	client := p.Client
 	if client == nil {
-		client = http.DefaultClient
+		client = codebuddyRefreshClient
 	}
 	response, err := client.Do(request)
 	if err != nil {

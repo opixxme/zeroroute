@@ -379,6 +379,12 @@ var AntigravityModelSynonyms = map[string]string{
 	"gemini-4-argon-high":   "gemini-4-argon-high",
 	"gemini-4-argon-medium": "gemini-4-argon-medium",
 	"gemini-4-argon-low":    "gemini-4-argon-low",
+	// Gemini 4 Carbon serves one backend id per tier. The bare catalog id is
+	// the medium tier.
+	"gemini-4-carbon":        "gemini-4-carbon-medium",
+	"gemini-4-carbon-high":   "gemini-4-carbon-high",
+	"gemini-4-carbon-medium": "gemini-4-carbon-medium",
+	"gemini-4-carbon-low":    "gemini-4-carbon-low",
 	// Upstream decolua/9router#24034f69 retired the gemini-3.5 family and
 	// gemini-3-flash; the default moved to the 3.8 medium tier.
 	"gemini-default":             "gemini-3.8-flash-medium",
@@ -450,6 +456,12 @@ var antigravityUpstreamModelIDs = map[string]string{
 	"gemini-4-argon-high":   "gemini-4-argon-high",
 	"gemini-4-argon-medium": "gemini-4-argon-medium",
 	"gemini-4-argon-low":    "gemini-4-argon-low",
+	// Gemini 4 Carbon serves one backend id per tier. The bare catalog id is
+	// the medium tier.
+	"gemini-4-carbon":        "gemini-4-carbon-medium",
+	"gemini-4-carbon-high":   "gemini-4-carbon-high",
+	"gemini-4-carbon-medium": "gemini-4-carbon-medium",
+	"gemini-4-carbon-low":    "gemini-4-carbon-low",
 	// The 3.8 family serves one backend id per tier. The bare catalog id is
 	// the medium tier.
 	"gemini-3.8-flash":        "gemini-3.8-flash-medium",

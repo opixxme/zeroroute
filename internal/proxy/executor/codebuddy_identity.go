@@ -26,6 +26,33 @@ import (
 // Source: @tencent-ai/codebuddy-code product.json (CLI 2.133.1).
 const codebuddyCLIVersion = "2.133.1"
 
+// CodeBuddy intl IDE identity (port of 9capn
+// open-sse/config/codebuddyIdentity.js).
+//
+// Every value was read out of the shipped 4.12.1 client bundle, not
+// guessed: product.json -> nameShort "CodeBuddy", version "1.106.1";
+// product-ide.json -> platform "CodeBuddyIDE"; out/codebuddy/main.js ->
+// buildUserAgent(), deploymentType "SaaS". The platform version is
+// inferred: genieVersion is the only 4-part version in the bundle, so
+// treat the exact number as approximate and the shape as certain.
+//
+// Why it matters: the gateway's risk engine scores client identity, and
+// the previous values (User-Agent "IDE/2.108.1", X-IDE-Type "IDE") are
+// sent by no shipped client — a plausible trigger for 11140 "account
+// restricted due to unusual activity".
+const (
+	// codebuddyIntlPlatform is the IDE platform name.
+	codebuddyIntlPlatform = "CodeBuddyIDE"
+	// codebuddyIntlPlatformVersion is the IDE platform version.
+	codebuddyIntlPlatformVersion = "4.12.1"
+	// codebuddyIntlProductVersion is the CodeBuddy product version.
+	codebuddyIntlProductVersion = "1.106.1"
+	// codebuddyIntlUserAgent mirrors the client's buildUserAgent():
+	// the product name is unshifted first, then the platform, so the
+	// platform lands at the front.
+	codebuddyIntlUserAgent = "CodeBuddyIDE/4.12.1 CodeBuddy/1.106.1"
+)
+
 type codebuddyBuildInfo struct {
 	ReleaseDate int64
 	Commit      string

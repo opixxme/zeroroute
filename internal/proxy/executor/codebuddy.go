@@ -287,16 +287,25 @@ func transformCodebuddyBody(body []byte) ([]byte, error) {
 }
 
 func codebuddyHeaders(req *Request, cfg *providers.ProviderConfig, body []byte) map[string]string {
-	reqID := strings.ReplaceAll(uuid.NewString(), "-", "")
-	convReqID := strings.ReplaceAll(uuid.NewString(), "-", "")
+	reqID := hex32ID()
+	convReqID := hex32ID()
+
+	isIntl := req != nil && req.Provider == "codebuddy-intl"
 
 	// The CN lane tracks the current Tencent CLI build (anti-ban: an outdated
-	// UA reads as a silent/bot client); the intl lane keeps its own identity,
-	// which is set where the provider is configured. Mirrors upstream registry
-	// #3257 (codebuddy-cn.js: CLI/2.133.1 + X-IDE-Version).
+	// UA reads as a silent/bot client); the intl lane presents the real IDE
+	// 4.12.1 identity (see codebuddy_identity.go), which is set where the
+	// provider is configured. Mirrors upstream registry #3257
+	// (codebuddy-cn.js: CLI/2.133.1 + X-IDE-Version).
 	cliVersion := "2.108.1"
 	if req != nil && req.Provider == "codebuddy-cn" {
 		cliVersion = codebuddyCLIVersion
+	}
+	userAgent := "CLI/" + cliVersion + " CodeBuddy/" + cliVersion
+	ideType, ideName, ideVersion := "CLI", "CLI", cliVersion
+	if isIntl {
+		userAgent = codebuddyIntlUserAgent
+		ideType, ideName, ideVersion = codebuddyIntlPlatform, codebuddyIntlPlatform, codebuddyIntlPlatformVersion
 	}
 
 	sessionKey := req.SessionID
@@ -330,12 +339,12 @@ func codebuddyHeaders(req *Request, cfg *providers.ProviderConfig, body []byte) 
 
 	h := map[string]string{
 		"Content-Type":                "application/json; charset=utf-8",
-		"User-Agent":                  "CLI/" + cliVersion + " CodeBuddy/" + cliVersion,
+		"User-Agent":                  userAgent,
 		"X-Product":                   "SaaS",
 		"X-App":                       "cli",
-		"X-IDE-Type":                  "CLI",
-		"X-IDE-Name":                  "CLI",
-		"X-IDE-Version":               cliVersion,
+		"X-IDE-Type":                  ideType,
+		"X-IDE-Name":                  ideName,
+		"X-IDE-Version":               ideVersion,
 		"X-Private-Data":              "false",
 		"X-Requested-With":            "XMLHttpRequest",
 		"X-CodeBuddy-Request":         "1",
@@ -354,6 +363,44 @@ func codebuddyHeaders(req *Request, cfg *providers.ProviderConfig, body []byte) 
 		"X-Conversation-Message-ID":   reqID,
 		"X-Agent-Intent":              "craft",
 		"X-Agent-Purpose":             "conversation",
+	}
+	if isIntl {
+		h["X-Product-Version"] = codebuddyIntlProductVersion
+
+		// W3C/B3 trace family (port of 9capn codebuddy-intl.js
+		// withConversationHeaders): the client sends all of it, and a
+		// request carrying none of it is another shape no real IDE
+		// produces.
+		traceID := hex32ID()
+		spanID := hex16ID()
+		parentSpanID := hex32ID()
+		h["X-Trace-ID"] = traceID
+		h["X-B3-TraceId"] = traceID
+		h["X-B3-ParentSpanId"] = parentSpanID
+		h["X-B3-SpanId"] = spanID
+		h["X-B3-Sampled"] = "1"
+		h["b3"] = traceID + "-" + spanID + "-1-" + parentSpanID
+
+		// X-User-Id, only when the connection carries one: the value
+		// comes from the credential's providerSpecificData.userId and
+		// must never be fabricated. (The ck_ branch below sets its own
+		// anonymous id for API-key auth.)
+		if req.ConnData != nil {
+			if uid, ok := req.ConnData["userId"].(string); ok && uid != "" {
+				h["X-User-Id"] = uid
+			}
+		}
+		// X-Model-ID from the requested model; the transformed body
+		// keeps the top-level "model" field.
+		if m := bodyModel(body); m != "" {
+			h["X-Model-ID"] = m
+		}
+
+		// NOTE: the real client also sends X-Device-Token, minted by
+		// the Tencent Turing Shield SDK inside the IDE. That token
+		// cannot be synthesized — a fabricated value would be worse
+		// than none, so it is deliberately left out; the header set
+		// above is everything the gateway can honestly derive.
 	}
 	if req != nil && strings.HasPrefix(req.APIKey, "ck_") {
 		h["Authorization"] = "Bearer " + req.APIKey
@@ -375,6 +422,29 @@ func last8(s string) string {
 
 func codebuddyConversationHeaders(req *Request, body []byte) map[string]string {
 	return codebuddyHeaders(req, nil, body)
+}
+
+// hex32ID returns 32 lowercase hex chars — the shape the client uses for
+// trace and request ids (it strips the dashes from a UUID before sending).
+func hex32ID() string {
+	return strings.ReplaceAll(uuid.NewString(), "-", "")
+}
+
+// hex16ID returns 16 hex chars, the B3 span-id width.
+func hex16ID() string {
+	return hex32ID()[:16]
+}
+
+// bodyModel extracts the top-level "model" from an OpenAI-shaped body.
+// The transformed CodeBuddy body keeps the field, so this is the model the
+// caller asked for; "" when absent or unparseable.
+func bodyModel(body []byte) string {
+	var reqMap map[string]any
+	if err := json.Unmarshal(body, &reqMap); err != nil {
+		return ""
+	}
+	m, _ := reqMap["model"].(string)
+	return m
 }
 
 // stableConversationUUID derives an RFC-4122-v5-shaped UUID from key via

@@ -165,8 +165,9 @@ func TestCodeBuddyCNHeaders_TrackOrigin(t *testing.T) {
 	}
 }
 
-// The intl lane must keep exactly what it sent before the refactor: the IDE
-// identity against the .ai origin.
+// The intl lane must send the real IDE 4.12.1 identity (port of 9capn
+// codebuddyIdentity.js) against the .ai origin — and nothing else may
+// drift it silently.
 func TestFetchCodeBuddyUsage_IntlIdentityUnchanged(t *testing.T) {
 	seen := withCodeBuddyMeterServer(t, "codebuddy-intl", http.StatusOK, codebuddyMeterBody)
 
@@ -178,10 +179,16 @@ func TestFetchCodeBuddyUsage_IntlIdentityUnchanged(t *testing.T) {
 	if req == nil {
 		t.Fatal("no request reached the fake billing endpoint")
 	}
-	if got := req.Header.Get("X-IDE-Type"); got != "IDE" {
-		t.Errorf("X-IDE-Type = %q, want IDE", got)
+	if got := req.Header.Get("X-IDE-Type"); got != "CodeBuddyIDE" {
+		t.Errorf("X-IDE-Type = %q, want CodeBuddyIDE", got)
 	}
-	if got := req.Header.Get("User-Agent"); got != "IDE/2.108.1 CodeBuddy/2.108.1" {
+	if got := req.Header.Get("X-IDE-Name"); got != "CodeBuddyIDE" {
+		t.Errorf("X-IDE-Name = %q, want CodeBuddyIDE", got)
+	}
+	if got := req.Header.Get("X-IDE-Version"); got != "4.12.1" {
+		t.Errorf("X-IDE-Version = %q, want 4.12.1", got)
+	}
+	if got := req.Header.Get("User-Agent"); got != "CodeBuddyIDE/4.12.1 CodeBuddy/1.106.1" {
 		t.Errorf("User-Agent = %q, want the IDE identity", got)
 	}
 	if got := req.Header.Get("X-Domain"); got != "" {

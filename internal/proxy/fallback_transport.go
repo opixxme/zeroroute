@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 
+	"zrouterx/proxy/internal/branddns"
 	"zrouterx/proxy/internal/constants"
 	"zrouterx/proxy/internal/log"
 )
@@ -24,6 +25,9 @@ var defaultDirectTransport = newDirectSafeTransport()
 func newDirectSafeTransport() *http.Transport {
 	t := constants.DefaultHTTPTransportConfig.NewTransport()
 	t.DialContext = newSafeDialerForProxyWithCache(nil, sharedAddrCache).DialContext
+	// The escape leg dials the target itself, so a brand host retried here
+	// gets the same public-DNS pin as the base leg.
+	t.DialContext = branddns.DialContext(t.DialContext)
 	return t
 }
 

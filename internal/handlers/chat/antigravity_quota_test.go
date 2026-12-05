@@ -437,6 +437,74 @@ func TestAntigravityQuota_ArgonIsolation(t *testing.T) {
 	}
 }
 
+func TestParseWeeklyQuotaSummary_Carbon(t *testing.T) {
+	raw := []byte(`{
+		"groups": [
+			{
+				"displayName": "Gemini 4 Carbon",
+				"buckets": [
+					{
+						"bucketId": "gemini-carbon-wtu-weekly",
+						"displayName": "Gemini 4 Carbon Weekly Limit",
+						"remainingFraction": 0.9,
+						"resetTime": "2026-10-23T09:42:31Z",
+						"window": "weekly"
+					}
+				]
+			}
+		]
+	}`)
+
+	parsed := ParseWeeklyQuotaSummary(raw)
+	cw, ok := parsed["carbon_weekly"]
+	if !ok {
+		t.Fatal("expected carbon_weekly to be parsed")
+	}
+	if cw.Used != 100 || cw.Total != 1000 || cw.RemainingPercentage != 90.0 {
+		t.Errorf("unexpected carbon_weekly: %+v", cw)
+	}
+	// A carbon group must not leak into the generic gemini bucket.
+	if _, ok := parsed["gemini_weekly"]; ok {
+		t.Error("carbon group must not also parse as gemini_weekly")
+	}
+}
+
+func TestAntigravityQuota_CarbonIsolation(t *testing.T) {
+	connID := "test-conn-carbon-iso"
+	ClearAntigravityQuotaCache()
+
+	futureReset := time.Now().UTC().Add(1 * time.Hour)
+	agQuotaMu.Lock()
+	agQuotaCache[connID] = map[string]AntigravityModelQuota{
+		"carbon_weekly": {
+			RemainingPercentage: 0,
+			ResetAt:             futureReset,
+		},
+		"gemini_weekly": {
+			RemainingPercentage: 100,
+			ResetAt:             futureReset,
+		},
+	}
+	agQuotaMu.Unlock()
+
+	// carbon models must be blocked due to carbon_weekly
+	if !IsAntigravityModelBlocked(connID, "gemini-4-carbon") {
+		t.Errorf("gemini-4-carbon should be blocked by carbon_weekly")
+	}
+	if !IsAntigravityModelBlocked(connID, "gemini-4-carbon-high") {
+		t.Errorf("gemini-4-carbon-high should be blocked by carbon_weekly")
+	}
+
+	// argon models must NOT be blocked because carbon_weekly is a separate family
+	if IsAntigravityModelBlocked(connID, "gemini-4-argon-high") {
+		t.Errorf("gemini-4-argon-high should NOT be blocked by carbon_weekly")
+	}
+	// standard gemini models must NOT be blocked because gemini_weekly is 100%
+	if IsAntigravityModelBlocked(connID, "gemini-3.8-flash-high") {
+		t.Errorf("gemini-3.8-flash-high should NOT be blocked by carbon_weekly")
+	}
+}
+
 // TestAntigravityQuota_StaleLockLifts is the other half of the exhaustion
 // predicate: a cached entry only blocks until its reset time. The nine tests
 // that came before all used a reset in the future, so the `ResetAt.After(now)`

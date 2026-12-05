@@ -458,11 +458,12 @@ export function parseQuotaData(provider: string, data: unknown): NormalizedQuota
       case 'antigravity':
         if (d.quotas) {
           const entries = Object.entries(d.quotas)
-          const weeklyKeys = new Set(['gemini_weekly', 'claude_gpt_weekly', 'argon_weekly'])
-          const sessionKeys = new Set(['gemini_session', 'claude_gpt_session', 'argon_session'])
+          const weeklyKeys = new Set(['gemini_weekly', 'claude_gpt_weekly', 'argon_weekly', 'carbon_weekly'])
+          const sessionKeys = new Set(['gemini_session', 'claude_gpt_session', 'argon_session', 'carbon_session'])
           const summaryKeys = new Set([...weeklyKeys, ...sessionKeys])
-          const geminiModels = entries.filter(([k]) => k.startsWith('gemini-') && !k.includes('image') && !k.includes('argon'))
+          const geminiModels = entries.filter(([k]) => k.startsWith('gemini-') && !k.includes('image') && !k.includes('argon') && !k.includes('carbon'))
           const argonModels = entries.filter(([k]) => k.includes('argon'))
+          const carbonModels = entries.filter(([k]) => k.includes('carbon'))
           const claudeModels = entries.filter(([k]) => k.startsWith('claude-'))
           const imageModels = entries.filter(([k]) => k.includes('image'))
           const summaryModels = entries.filter(([k]) => summaryKeys.has(k))
@@ -472,6 +473,7 @@ export function parseQuotaData(provider: string, data: unknown): NormalizedQuota
               !k.startsWith('claude-') &&
               !k.includes('image') &&
               !k.includes('argon') &&
+              !k.includes('carbon') &&
               !summaryKeys.has(k),
           )
 
@@ -479,6 +481,8 @@ export function parseQuotaData(provider: string, data: unknown): NormalizedQuota
           const hasGeminiSession = Boolean(d.quotas.gemini_session)
           const hasArgonWeekly = Boolean(d.quotas.argon_weekly)
           const hasArgonSession = Boolean(d.quotas.argon_session)
+          const hasCarbonWeekly = Boolean(d.quotas.carbon_weekly)
+          const hasCarbonSession = Boolean(d.quotas.carbon_session)
           const hasClaudeWeekly = Boolean(d.quotas.claude_gpt_weekly)
           const hasClaudeSession = Boolean(d.quotas.claude_gpt_session)
 
@@ -571,6 +575,57 @@ export function parseQuotaData(provider: string, data: unknown): NormalizedQuota
           if (hasArgonWeekly) {
             summaryModels
               .filter(([k]) => k === 'argon_weekly')
+              .forEach(([modelKey, quota]) => {
+                normalizedQuotas.push({
+                  name: (quota.displayName as string) || modelKey,
+                  modelKey,
+                  used: Number(quota.used) || 0,
+                  total: Number(quota.total) || 0,
+                  resetAt: (quota.resetAt as string) || null,
+                  remainingPercentage: quota.remainingPercentage !== undefined ? Number(quota.remainingPercentage) : undefined,
+                  window: (quota.window as string) || (modelKey.includes('weekly') ? 'weekly' : '5h'),
+                })
+              })
+          }
+
+          // 2b. Gemini 4 Carbon Family
+          if (hasCarbonSession) {
+            summaryModels
+              .filter(([k]) => k === 'carbon_session')
+              .forEach(([modelKey, quota]) => {
+                normalizedQuotas.push({
+                  name: (quota.displayName as string) || modelKey,
+                  modelKey,
+                  used: Number(quota.used) || 0,
+                  total: Number(quota.total) || 0,
+                  resetAt: (quota.resetAt as string) || null,
+                  remainingPercentage: quota.remainingPercentage !== undefined ? Number(quota.remainingPercentage) : undefined,
+                  window: (quota.window as string) || (modelKey.includes('weekly') ? 'weekly' : '5h'),
+                })
+              })
+          } else if (carbonModels.length > 0) {
+            const rep = carbonModels.reduce((min, cur) =>
+              (cur[1].remainingPercentage as number ?? 100) < (min[1].remainingPercentage as number ?? 100) ? cur : min,
+            )[1]
+            const weeklyResetAt = d.quotas.carbon_weekly?.resetAt
+            const isDuplicateOfWeekly =
+              hasCarbonWeekly && rep.resetAt === weeklyResetAt && (rep.remainingPercentage ?? 0) === 0
+            if (!isDuplicateOfWeekly) {
+              normalizedQuotas.push({
+                name: 'Gemini 4 Carbon',
+                modelKey: 'gemini-4-carbon',
+                used: Number(rep.used) || 0,
+                total: Number(rep.total) || 0,
+                resetAt: (rep.resetAt as string) || null,
+                remainingPercentage: rep.remainingPercentage !== undefined ? Number(rep.remainingPercentage) : undefined,
+              })
+            }
+          }
+
+          // Show Carbon weekly row if present
+          if (hasCarbonWeekly) {
+            summaryModels
+              .filter(([k]) => k === 'carbon_weekly')
               .forEach(([modelKey, quota]) => {
                 normalizedQuotas.push({
                   name: (quota.displayName as string) || modelKey,

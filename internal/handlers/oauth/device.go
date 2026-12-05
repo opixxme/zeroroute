@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"zrouterx/proxy/internal/branddns"
 	"zrouterx/proxy/internal/handlerutil"
 	"zrouterx/proxy/internal/providers"
 	"zrouterx/proxy/internal/proxy"
@@ -56,7 +57,11 @@ var awsRegionPattern = regexp.MustCompile(`^[a-z]{2}-[a-z]+-\d{1,2}$`)
 // retry, so a Qoder login could open the login page and then fail every poll
 // with exactly that message, leaving the modal stuck on "waiting".
 var deviceClient = &http.Client{
-	Transport: proxy.NewFallbackTransport(http.DefaultTransport),
+	// The base is a brand-pinned clone of the default transport, not the
+	// default itself: the device flow dials www.codebuddy.ai /
+	// www.workbuddy.ai directly, and a poisoned system answer for those
+	// hosts surfaces as "no device code" after a 10s connect timeout.
+	Transport: proxy.NewFallbackTransport(branddns.PinnedDefaultTransport()),
 	Timeout:   15 * time.Second,
 }
 

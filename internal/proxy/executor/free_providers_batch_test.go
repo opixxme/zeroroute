@@ -80,6 +80,12 @@ func TestFreeProvidersBatchStatic(t *testing.T) {
 		"inner-ai": {"https://chatapi.innerai.com/chat", "in-ai", false},
 		"twinmind": {"https://api2.twinmind.com/api/v3", "tm", false},
 		"promptql": {"https://data.prompt.ql.app/promptql/playground-v2-hge/v1/graphql", "pql", false},
+		// serenhope batch (v1.5.83): CCode rides the generic OpenAI lane
+		// (the free-tier gate is its StaticHeaders UA), DeepAI Free has a
+		// dedicated form-post executor. deepai-free is the id because "dai"
+		// is already DIT.ai's alias and "deepai" is the image provider.
+		"ccode":       {"https://api.ccode.si/v1/chat/completions", "ccode", true},
+		"deepai-free": {"https://api.deepai.org", "deepai-free", true},
 	}
 	for id, want := range tests {
 		cfg, ok := KnownProvidersMap(id)

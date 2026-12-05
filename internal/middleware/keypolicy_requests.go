@@ -148,6 +148,14 @@ func (p *KeyPolicy) refuseRequestLimit(w http.ResponseWriter, r *http.Request, a
 	if apiKey.RequestLimit <= 0 {
 		return false
 	}
+	// A key is measured by exactly one budget once its operator chooses
+	// one (port(serenhope) limitKind): a key switched to tokens or cost
+	// is not request-gated, however many calls it has served — the
+	// unselected caps stay stored but unenforced. A key with no kind
+	// chosen keeps the legacy behaviour and is request-gated like before.
+	if !models.EffectiveLimitKind(apiKey).Enforces(models.LimitKindRequests) {
+		return false
+	}
 	exceeded, resetAt := p.windows.check(apiKey, p.now())
 	if !exceeded {
 		return false

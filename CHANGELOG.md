@@ -22,7 +22,9 @@ Three VansRouter features are ported in as well: LoopGuard sequence and
 text-loop detection, a custom RTK system prompt, and per-key ACL lists.
 Three 9capn features are ported in too: the real CodeBuddy IDE client
 identity, Antigravity Gemini 4 Carbon tiers, and a DNS blackhole pin for
-the CodeBuddy/WorkBuddy hosts.
+the CodeBuddy/WorkBuddy hosts. Three serenhope features are ported in as
+well: the CCode provider, DeepAI Free chat, and a per-key limit kind
+(tokens / cost / requests).
 
 ### Added
 - **LoopGuard sequence + text-loop detection (port of VansRouter)** — the
@@ -180,6 +182,52 @@ the CodeBuddy/WorkBuddy hosts.
   resolver, and non-brand hosts never touch the pin. Wired into the
   chat transports (direct + fallback legs), the device flow, the usage
   fetcher, and token refresh (background + reactive).
+- **CCode provider (port of serenhope)** — the coding-agent gateway at
+  `ccode.si`, one API key for 17 models: `claude-opus-5-5`,
+  `claude-fable-5-2`, `gpt-6.2-sol`, `glm-5.4`, `glm-5.3`,
+  `glm-5.3-flash`, `qwen-4-max`, `qwen-3.8-max`, `kimi-k3.1-pro`,
+  `deepseek-v4.1-flash`, plus a `-free` twin of each text model. OpenAI
+  lane with the client name the upstream free tier gates on —
+  `User-Agent: CCode/1.12.2 (macOS; arm64)` — sent on every request
+  (operator custom headers still win); without it the upstream answers
+  403 `plan_required`. Key-scoped `/v1/models` like the other providers.
+  A free key comes from app.ccode.si (link in the provider notice).
+  Not verified live — no CCode key exists on this VM — and the Claude
+  `/v1/messages` transport is not separately wired (OpenAI lane only).
+- **DeepAI Free chat (port of serenhope)** — the public DeepAI chat
+  endpoint, no account, no email, no captcha: the per-request `api-key`
+  is a signature built from an MD5-reversed chain over the browser user
+  agent and 11 random digits, posted as a form to
+  `https://api.deepai.org/hacking_is_a_serious_crime` with the chat
+  history as JSON. 11 models (`deepai-free/deepseek-v4.1-flash`,
+  `claude-haiku-5-5`, `gpt-6-luna`, `qwen3.8-flash`, `glm-5.3-flash`,
+  `tencent-hy3`, `gemma-4`, `gpt-oss-120b`, `llama-3.3-70b-instruct`,
+  `llama-3.1-8b-instant`, `standard`). Tool calling works through
+  prompt-folding: the tool schemas are folded into the conversation and
+  the reply is parsed back into standard `tool_calls`; a turn without
+  tools behaves exactly like a plain chat. The id is `deepai-free`,
+  not `dai` — `dai` is already the DIT.ai alias and `deepai` is the
+  image provider. Upstream removed this provider on 2026-11-30, so
+  whether it still answers is unverified live; unit tests cover the
+  signature, history folding, JSON/SSE replies, and tool-call recovery
+  against a fake upstream only.
+- **Per-key limit kind (port of serenhope)** — every API key now names
+  the single budget it is measured by: `tokens` (lifetime token quota),
+  `cost` (USD per UTC day), or `requests` (calls per reset interval).
+  Only the chosen kind is enforced — the cost gate, the request gate,
+  and the token-quota gate each skip a key measured by another kind,
+  and quota notifications follow the chosen kind (a key switched to
+  requests no longer nags about a cost cap it does not enforce). All
+  three caps stay stored, so switching back loses nothing. A key with
+  no kind chosen keeps the legacy behaviour where every configured cap
+  is enforced, so keys written before the column existed — and keys
+  that already carry a request or token cap — lose no limit until a
+  kind is picked (a single-kind default of "cost" would have silently
+  un-enforced those caps). New `apiKeys.limitKind` column, chosen in
+  the key policy modal ("Limit Type", with "All set limits" for the
+  legacy state; the caps that are not selected read as disabled), one
+  badge for the active budget in the keys table, and the kind travels
+  in syncbundles and in database backup/restore alongside the caps.
 
 ### Removed
 - **Telegram Group card** from the TopBar resources menu, and the

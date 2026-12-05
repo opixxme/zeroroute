@@ -1008,6 +1008,15 @@ func quotaCheck(w http.ResponseWriter, r *http.Request, apiKey *models.APIKey, l
 	if limits.TokenQuota <= 0 || usage == nil || apiKey == nil || apiKey.ID == "" {
 		return false
 	}
+	// A key is measured by exactly one budget once its operator chooses
+	// one (port(serenhope) limitKind): a key switched to cost or requests
+	// is not token-gated, however much of its lifetime quota it has spent
+	// — the unselected caps stay stored but unenforced. A key with no
+	// kind chosen keeps the legacy behaviour and is token-gated like
+	// before.
+	if !models.EffectiveLimitKind(apiKey).Enforces(models.LimitKindTokens) {
+		return false
+	}
 	// Short-TTL cache keyed by keyID+reset-mark (BP-4): the quota SUM used to
 	// scan a key's whole usage history on every request. The ledger drops the
 	// cache after every insert, and the reset mark is part of the key, so a

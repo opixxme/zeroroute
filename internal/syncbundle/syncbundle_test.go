@@ -348,3 +348,75 @@ func TestCombosCarryMatchRules(t *testing.T) {
 		t.Fatalf("combo rules lost on import: %q (%v)", rules, err)
 	}
 }
+
+// TestImportCarriesApiKeyLimitKind proves the budget kind travels in a
+// syncbundle (port(serenhope) limitKind): a bundle carrying "requests"
+// moves an existing key to it, and a bundle that predates the column
+// (empty kind) leaves the target's stored kind intact rather than zeroing
+// it — the same rule the import applies to the other per-key columns.
+func TestImportCarriesApiKeyLimitKind(t *testing.T) {
+	setTestMasterKey(t)
+	src := setupRepo(t)
+	seedRepo(t, src)
+	if err := src.SetApiKeyRequestLimit("k1", 500, 1440); err != nil {
+		t.Fatalf("seed request limit: %v", err)
+	}
+	if err := src.SetApiKeyLimitKind("k1", "requests"); err != nil {
+		t.Fatalf("seed limit kind: %v", err)
+	}
+
+	dst := setupRepo(t)
+	if err := dst.CreateApiKey("k1", "<redacted>", "main key", "mac-1"); err != nil {
+		t.Fatalf("dst api key: %v", err)
+	}
+	if err := dst.SetApiKeyLimitKind("k1", "cost"); err != nil {
+		t.Fatalf("dst limit kind: %v", err)
+	}
+
+	plain, err := Export(src)
+	if err != nil {
+		t.Fatalf("Export: %v", err)
+	}
+	blob, err := Encrypt(plain)
+	if err != nil {
+		t.Fatalf("Encrypt: %v", err)
+	}
+	if _, err := Import(dst, blob); err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	got, err := dst.GetApiKeyByID("k1")
+	if err != nil {
+		t.Fatalf("GetApiKeyByID: %v", err)
+	}
+	if got.LimitKind != "requests" {
+		t.Errorf("LimitKind after import = %q, want requests", got.LimitKind)
+	}
+	if got.RequestLimit != 500 || got.RequestResetInterval != 1440 {
+		t.Errorf("RequestLimit/RequestResetInterval after import = %d/%d, want 500/1440",
+			got.RequestLimit, got.RequestResetInterval)
+	}
+
+	// A bundle without the kind (an older export) must not clear the
+	// kind the target already chose.
+	if err := src.SetApiKeyLimitKind("k1", ""); err != nil {
+		t.Fatalf("clear src limit kind: %v", err)
+	}
+	plain, err = Export(src)
+	if err != nil {
+		t.Fatalf("Export: %v", err)
+	}
+	blob, err = Encrypt(plain)
+	if err != nil {
+		t.Fatalf("Encrypt: %v", err)
+	}
+	if _, err := Import(dst, blob); err != nil {
+		t.Fatalf("Import: %v", err)
+	}
+	got, err = dst.GetApiKeyByID("k1")
+	if err != nil {
+		t.Fatalf("GetApiKeyByID: %v", err)
+	}
+	if got.LimitKind != "requests" {
+		t.Errorf("LimitKind after kind-less import = %q, want requests (unchanged)", got.LimitKind)
+	}
+}

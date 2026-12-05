@@ -690,7 +690,12 @@ func (h *DashboardHandler) exportDatabase(ctx context.Context) (*databaseExport,
 	if out.APIKeys, err = selectRows(tx,
 		`SELECT id, key, keyHash, lookupHash, keyDisplay, name, machineId, isActive, createdAt,
 		        rateLimitRPM, rateLimitTPM, rateLimitConcurrency, tokenQuota, queueTimeoutMs,
-		        limitMicros, limitTokens, budgetPeriod, alertPct, hardCutoff
+		        limitMicros, limitTokens, budgetPeriod, alertPct, hardCutoff,
+		        dailyCostLimit, costSpent, costDay,
+		        ipWhitelist, systemPrompt, permissions,
+		        allowedProviders, allowedCombos, allowedKinds,
+		        requestLimit, usedRequests, requestResetInterval, requestResetAt,
+		        limitKind
 		   FROM apiKeys`); err != nil {
 		return nil, fmt.Errorf("export apiKeys: %w", err)
 	}
@@ -996,8 +1001,14 @@ func (h *DashboardHandler) importDatabase(ctx context.Context, payload map[strin
 		if _, err := tx.Exec(
 			`INSERT OR REPLACE INTO apiKeys(id, key, keyHash, lookupHash, keyDisplay, name, machineId, isActive, createdAt,
 			        rateLimitRPM, rateLimitTPM, rateLimitConcurrency, tokenQuota, queueTimeoutMs,
-			        limitMicros, limitTokens, budgetPeriod, alertPct, hardCutoff)
-			 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			        limitMicros, limitTokens, budgetPeriod, alertPct, hardCutoff,
+			        dailyCostLimit, costSpent, costDay,
+			        ipWhitelist, systemPrompt, permissions,
+			        allowedProviders, allowedCombos, allowedKinds,
+			        requestLimit, usedRequests, requestResetInterval, requestResetAt,
+			        limitKind)
+			 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+			        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			k["id"], k["key"],
 			// The verifier and its index travel with the row: a restore that
 			// kept only the sentinel `key` would bring back a key that can no
@@ -1022,6 +1033,23 @@ func (h *DashboardHandler) importDatabase(ctx context.Context, payload map[strin
 			intDefault(k["limitMicros"], 0), intDefault(k["limitTokens"], 0),
 			stringDefault(k["budgetPeriod"], ""), intDefault(k["alertPct"], 0),
 			boolToInt(k["hardCutoff"]),
+			// The serenhope per-key governance columns travel for the same
+			// reason, including the budget kind (limitKind): a restore that
+			// dropped them would hand a key a fresh budget it had already
+			// spent, and a kind that no longer matched the caps the
+			// dashboard shows. Missing columns coerce to their unset
+			// values, which is what an older backup carries. Counters
+			// (costSpent, usedRequests) travel with their stamps so the
+			// restored key resumes its budget instead of restarting it.
+			floatDefault(k["dailyCostLimit"], 0), floatDefault(k["costSpent"], 0),
+			stringDefault(k["costDay"], ""),
+			stringDefault(k["ipWhitelist"], ""), stringDefault(k["systemPrompt"], ""),
+			stringDefault(k["permissions"], ""),
+			stringDefault(k["allowedProviders"], ""), stringDefault(k["allowedCombos"], ""),
+			stringDefault(k["allowedKinds"], ""),
+			intDefault(k["requestLimit"], 0), intDefault(k["usedRequests"], 0),
+			intDefault(k["requestResetInterval"], 0), stringDefault(k["requestResetAt"], ""),
+			stringDefault(k["limitKind"], ""),
 		); err != nil {
 			return nil, err
 		}
@@ -1427,6 +1455,30 @@ func stringList(v any) []string {
 		}
 	}
 	return out
+}
+
+// floatDefault coerces a backup value to a non-negative amount, returning
+// fallback for anything else. It is intDefault for the REAL columns
+// (dailyCostLimit, costSpent): JSON has one number type (float64), so a
+// hand-edited or older backup can arrive as a float, a string, or nothing at
+// all; an unparseable amount restores as its fallback (0 = unlimited) rather
+// than failing the whole restore over one column.
+func floatDefault(v any, fallback float64) float64 {
+	switch t := v.(type) {
+	case float64:
+		if t >= 0 {
+			return t
+		}
+	case int:
+		if t >= 0 {
+			return float64(t)
+		}
+	case int64:
+		if t >= 0 {
+			return float64(t)
+		}
+	}
+	return fallback
 }
 
 // intDefault coerces a backup value to a whole non-negative count, returning

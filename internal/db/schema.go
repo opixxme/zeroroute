@@ -441,6 +441,11 @@ var goOnlyColumns = [][3]string{
 	{"apiKeys", "usedRequests", "INTEGER DEFAULT 0"},
 	{"apiKeys", "requestResetInterval", "INTEGER DEFAULT 0"},
 	{"apiKeys", "requestResetAt", "TEXT DEFAULT ''"},
+	// limitKind names the single budget a key is measured by (port(serenhope)
+	// limitKind): tokens, cost or requests. "" reads as "cost" at every
+	// enforcement point, so a row written before this column existed keeps
+	// the behaviour it has today — the cost gate it already lived under.
+	{"apiKeys", "limitKind", "TEXT DEFAULT ''"},
 	// VansRouter ACL (allowedProviders/allowedCombos/allowedKinds): JSON
 	// arrays naming what one key may call. "" means unrestricted — the same
 	// "empty is not set" convention permissions and ipWhitelist use — so a

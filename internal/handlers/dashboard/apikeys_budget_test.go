@@ -87,6 +87,82 @@ func TestUpdateApiKeyBudgetRoundTrip(t *testing.T) {
 	}
 }
 
+// TestUpdateApiKeyLimitKindRoundTrip proves the budget kind survives a PUT
+// and is reflected in the list, that an invalid kind is refused before any
+// write, that clearing the field returns the key to "not chosen", and that
+// an update omitting the kind leaves the stored kind alone.
+func TestUpdateApiKeyLimitKindRoundTrip(t *testing.T) {
+	repo, cleanup := setupTestDB(t)
+	defer cleanup()
+	if err := repo.UpdateSettingsRaw(map[string]any{"requireLogin": false}); err != nil {
+		t.Fatalf("disable requireLogin: %v", err)
+	}
+	router := setupTestRouter(repo)
+
+	id, _ := createTestKey(t, router, "Limit Kind Key")
+
+	put := func(t *testing.T, payload map[string]any) *httptest.ResponseRecorder {
+		t.Helper()
+		body, _ := json.Marshal(payload)
+		req := httptest.NewRequest(http.MethodPut, "/api/keys/"+id, bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// A fresh key lists no kind: "not chosen" (legacy, every cap enforced).
+	if got, _ := listKeys(t, router)["limitKind"].(string); got != "" {
+		t.Fatalf("fresh key limitKind = %q, want empty", got)
+	}
+
+	// Choosing requests persists and is reflected in the list and the
+	// response.
+	rec := put(t, map[string]any{"limitKind": "requests"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("update expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp struct {
+		LimitKind string `json:"limitKind"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal update response: %v", err)
+	}
+	if resp.LimitKind != "requests" {
+		t.Errorf("response limitKind = %q, want requests", resp.LimitKind)
+	}
+	if got, _ := listKeys(t, router)["limitKind"].(string); got != "requests" {
+		t.Errorf("listed limitKind = %q, want requests", got)
+	}
+
+	// An update omitting the kind must not wipe it.
+	rec = put(t, map[string]any{"name": "Renamed Key"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("rename expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if got, _ := listKeys(t, router)["limitKind"].(string); got != "requests" {
+		t.Errorf("limitKind after rename = %q, want requests (must be preserved)", got)
+	}
+
+	// An invalid kind is refused before any write.
+	rec = put(t, map[string]any{"limitKind": "bogus"})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid kind expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if got, _ := listKeys(t, router)["limitKind"].(string); got != "requests" {
+		t.Errorf("limitKind after invalid update = %q, want requests (unchanged)", got)
+	}
+
+	// Clearing the field returns the key to "not chosen".
+	rec = put(t, map[string]any{"limitKind": ""})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("clear expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if got, _ := listKeys(t, router)["limitKind"].(string); got != "" {
+		t.Errorf("listed limitKind after clear = %q, want empty", got)
+	}
+}
+
 // TestUpdateApiKeyRejectsNegativeBudget proves a negative quota or queue timeout
 // is refused rather than persisted as something the limiter would read as
 // "unlimited" while the dashboard showed a configured limit.

@@ -365,8 +365,14 @@
     }
     // The spent side travels with the ceiling (#365): a badge naming only the
     // limit leaves an operator unable to tell a key at 2% of its budget from one
-    // that is already refusing traffic, and exhausted reads as danger.
-    if ((k.tokenQuota ?? 0) > 0) {
+    // that is already refusing traffic, and exhausted reads as danger. Only
+    // the budget(s) the key is measured by (port(serenhope) limitKind)
+    // get a badge here: a key with a kind chosen shows that cap alone,
+    // and a key with no kind chosen shows every cap it has set — that
+    // is the legacy behaviour, where all of them are enforced. A kind
+    // whose cap is 0 is unlimited and shows no badge.
+    const kind = k.limitKind ?? ''
+    if ((kind === '' || kind === 'tokens') && (k.tokenQuota ?? 0) > 0) {
       const quota = k.tokenQuota ?? 0
       const used = k.usedTokens ?? 0
       badges.push({
@@ -381,7 +387,7 @@
     // convention as the token quota — a cost cap shows what today has already
     // charged, and an exhausted cap reads as danger. The whitelist, prompt and
     // permissions are restriction facts, not budgets, so they are plain info.
-    if ((k.dailyCostLimit ?? 0) > 0) {
+    if ((kind === '' || kind === 'cost') && (k.dailyCostLimit ?? 0) > 0) {
       const cap = k.dailyCostLimit ?? 0
       const spent = k.costDay === new Date().toISOString().slice(0, 10) ? k.costSpent ?? 0 : 0
       badges.push({
@@ -389,7 +395,7 @@
         tone: spent >= cap ? 'danger' : 'info',
       })
     }
-    if ((k.requestLimit ?? 0) > 0) {
+    if ((kind === '' || kind === 'requests') && (k.requestLimit ?? 0) > 0) {
       const cap = k.requestLimit ?? 0
       const iv = k.requestResetInterval ?? 0
       const used = k.usedRequests ?? 0

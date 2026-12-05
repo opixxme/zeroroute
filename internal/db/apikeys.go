@@ -53,7 +53,8 @@ const apiKeyColumnsPerKey = apiKeyColumns + `,
 	dailyCostLimit, costSpent, costDay,
 	ipWhitelist, systemPrompt, permissions,
 	allowedProviders, allowedCombos, allowedKinds,
-	requestLimit, usedRequests, requestResetInterval, requestResetAt`
+	requestLimit, usedRequests, requestResetInterval, requestResetAt,
+	limitKind`
 
 // apiKeySchemaLevel names how much of the apiKeys governance column set the
 // table in hand carries. The levels stack: a table that answers the per-key
@@ -233,6 +234,7 @@ func apiKeyScan(k *models.APIKey, level apiKeySchemaLevel) (dest []any, apply fu
 	var requestLimit, usedRequests int64
 	var requestResetInterval int
 	var requestResetAt string
+	var limitKind string
 	dest = []any{&k.ID, &k.Key, &nameVal, &machineVal, &k.IsActive, &k.CreatedAt,
 		&rateRPM, &rateTPM, &rateConc, &tokenQuota, &queueTimeout, &keyHash, &lookupHash, &keyDisplay,
 		&expiresAt, &lastUsedAt, &usedCount, &metadata, &planID}
@@ -243,7 +245,8 @@ func apiKeyScan(k *models.APIKey, level apiKeySchemaLevel) (dest []any, apply fu
 		dest = append(dest, &dailyCostLimit, &costSpent, &costDay,
 			&ipWhitelist, &systemPrompt, &permissions,
 			&allowedProviders, &allowedCombos, &allowedKinds,
-			&requestLimit, &usedRequests, &requestResetInterval, &requestResetAt)
+			&requestLimit, &usedRequests, &requestResetInterval, &requestResetAt,
+			&limitKind)
 	}
 	apply = func() {
 		applyApiKeyNulls(k, nameVal, machineVal, rateRPM, rateTPM, rateConc, tokenQuota, queueTimeout, usedCount,
@@ -269,6 +272,11 @@ func apiKeyScan(k *models.APIKey, level apiKeySchemaLevel) (dest []any, apply fu
 			k.UsedRequests = usedRequests
 			k.RequestResetInterval = requestResetInterval
 			k.RequestResetAt = requestResetAt
+			// A stored value outside the three kinds reads as cost at every
+			// enforcement point (models.EffectiveLimitKind), so keep the raw
+			// string here and let the reader decide — the column must round
+			// trip exactly what was written.
+			k.LimitKind = models.LimitKind(limitKind)
 		}
 	}
 	return dest, apply

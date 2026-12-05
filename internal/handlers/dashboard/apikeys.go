@@ -148,6 +148,13 @@ func (h *DashboardHandler) HandleGetApiKeys(w http.ResponseWriter, r *http.Reque
 			"usedRequests":         k.UsedRequests,
 			"requestResetInterval": k.RequestResetInterval,
 			"requestResetAt":       k.RequestResetAt,
+			// The single budget the key is measured by (port(serenhope)
+			// limitKind), as stored: "" means the operator has not chosen
+			// one, and the key keeps the legacy behaviour where every
+			// configured cap is enforced. It is NOT resolved to "cost"
+			// here — the frontend needs to tell "not chosen" apart from
+			// an explicit cost choice.
+			"limitKind": string(k.LimitKind),
 		})
 	}
 	handlerutil.WriteJSON(w, http.StatusOK, sanitized)

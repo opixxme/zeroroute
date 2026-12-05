@@ -110,7 +110,12 @@ type KeyMeta struct {
 	AllowedKinds         string  `json:"allowedKinds,omitempty"`
 	RequestLimit         int64   `json:"requestLimit,omitempty"`
 	RequestResetInterval int     `json:"requestResetInterval,omitempty"`
-	BillingTeamID        string  `json:"billingTeamId,omitempty"`
+	// LimitKind names the single budget the key is measured by
+	// (port(serenhope)): tokens, cost or requests. An absent value ("")
+	// leaves the live kind intact on import — a bundle that predates the
+	// column must not zero a kind the target already chose.
+	LimitKind     string `json:"limitKind,omitempty"`
+	BillingTeamID string `json:"billingTeamId,omitempty"`
 }
 
 // ConnectionMeta is one provider connection with its (hydrated) data payload.
@@ -279,6 +284,7 @@ func exportAPIKeys(repo *db.Repo) ([]KeyMeta, error) {
 			AllowedKinds:         k.AllowedKinds,
 			RequestLimit:         k.RequestLimit,
 			RequestResetInterval: k.RequestResetInterval,
+			LimitKind:            string(k.LimitKind),
 		}
 		// The billing attribution lives in its own table read per key; an
 		// error here degrades to "no team" rather than failing the export —

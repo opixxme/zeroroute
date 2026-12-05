@@ -5,6 +5,8 @@ package db
 import (
 	"testing"
 	"time"
+
+	"zrouterx/proxy/internal/models"
 )
 
 // apikeys_perkey_test.go covers the serenhope per-key governance columns
@@ -44,6 +46,7 @@ func TestApiKeyPerKeyColumnsBackfilled(t *testing.T) {
 		"ipWhitelist", "systemPrompt", "permissions",
 		"allowedProviders", "allowedCombos", "allowedKinds",
 		"requestLimit", "usedRequests", "requestResetInterval", "requestResetAt",
+		"limitKind",
 	} {
 		if !found[want] {
 			t.Errorf("column %s not backfilled onto legacy apiKeys", want)
@@ -134,6 +137,74 @@ func TestApiKeyPerKeyRoundTrip(t *testing.T) {
 	}
 	if len(keys) != 1 || keys[0].SystemPrompt != "You are terse." {
 		t.Errorf("listing lost the per-key columns: %+v", keys)
+	}
+}
+
+// TestApiKeyLimitKindRoundTrip proves the budget kind survives a write and
+// a read through the shared column list, that a fresh key reads as "" (not
+// chosen — legacy, every cap enforced), and that an invalid kind is refused
+// rather than stored as a value no gate recognises.
+func TestApiKeyLimitKindRoundTrip(t *testing.T) {
+	r := openEphemeralSchemaDB(t)
+
+	if err := r.CreateApiKey("k1", "<redacted>", "limit-kind", "machine-1"); err != nil {
+		t.Fatalf("CreateApiKey: %v", err)
+	}
+	fresh, err := r.GetApiKeyByID("k1")
+	if err != nil {
+		t.Fatalf("GetApiKeyByID: %v", err)
+	}
+	if fresh.LimitKind != "" {
+		t.Fatalf("fresh key LimitKind = %q, want empty (not chosen)", fresh.LimitKind)
+	}
+
+	if err := r.SetApiKeyLimitKind("k1", "requests"); err != nil {
+		t.Fatalf("SetApiKeyLimitKind requests: %v", err)
+	}
+	got, err := r.GetApiKeyByID("k1")
+	if err != nil {
+		t.Fatalf("GetApiKeyByID after set: %v", err)
+	}
+	if got.LimitKind != "requests" {
+		t.Errorf("LimitKind = %q, want requests", got.LimitKind)
+	}
+
+	// Clearing the choice back to "not chosen" round-trips too.
+	if err := r.SetApiKeyLimitKind("k1", ""); err != nil {
+		t.Fatalf("SetApiKeyLimitKind empty: %v", err)
+	}
+	cleared, err := r.GetApiKeyByID("k1")
+	if err != nil {
+		t.Fatalf("GetApiKeyByID after clear: %v", err)
+	}
+	if cleared.LimitKind != "" {
+		t.Errorf("LimitKind after clear = %q, want empty", cleared.LimitKind)
+	}
+
+	// An unknown value round-trips verbatim at this layer — validation
+	// lives at the HTTP boundary, not in the setter, the same contract
+	// the other per-key setters keep — and reads back as "not chosen"
+	// through EffectiveLimitKind, never as a kind no gate enforces.
+	if err := r.SetApiKeyLimitKind("k1", "bogus"); err != nil {
+		t.Fatalf("SetApiKeyLimitKind bogus: %v", err)
+	}
+	raw, err := r.GetApiKeyByID("k1")
+	if err != nil {
+		t.Fatalf("GetApiKeyByID after bogus: %v", err)
+	}
+	if raw.LimitKind != "bogus" {
+		t.Errorf("LimitKind after bogus write = %q, want bogus (verbatim round-trip)", raw.LimitKind)
+	}
+	if got := models.EffectiveLimitKind(raw); got != "" {
+		t.Errorf("EffectiveLimitKind(bogus) = %q, want empty (not chosen)", got)
+	}
+
+	keys, err := r.GetApiKeys()
+	if err != nil {
+		t.Fatalf("GetApiKeys: %v", err)
+	}
+	if len(keys) != 1 || keys[0].LimitKind != "bogus" {
+		t.Errorf("listing lost the limitKind column: %+v", keys)
 	}
 }
 

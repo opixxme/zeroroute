@@ -107,23 +107,88 @@ type APIKey struct {
 	// endpoint families the key may call. RequestLimit caps requests per
 	// RequestResetInterval minutes with UsedRequests/RequestResetAt tracking
 	// the counter and its window; a zero interval means the cap is lifetime.
-	DailyCostLimit       float64 `json:"dailyCostLimit,omitempty"`
-	CostSpent            float64 `json:"costSpent,omitempty"`
-	CostDay              string  `json:"costDay,omitempty"`
-	IPWhitelist          string  `json:"ipWhitelist,omitempty"`
-	SystemPrompt         string  `json:"systemPrompt,omitempty"`
-	Permissions          string  `json:"permissions,omitempty"`
+	DailyCostLimit float64 `json:"dailyCostLimit,omitempty"`
+	CostSpent      float64 `json:"costSpent,omitempty"`
+	CostDay        string  `json:"costDay,omitempty"`
+	IPWhitelist    string  `json:"ipWhitelist,omitempty"`
+	SystemPrompt   string  `json:"systemPrompt,omitempty"`
+	Permissions    string  `json:"permissions,omitempty"`
 	// VansRouter ACL (allowedProviders/allowedCombos/allowedKinds): JSON
 	// arrays naming what the key may call. "" means unrestricted — every key
 	// written before these columns existed keeps working. "[]" means nothing
 	// is allowed.
-	AllowedProviders string `json:"allowedProviders,omitempty"`
-	AllowedCombos    string `json:"allowedCombos,omitempty"`
-	AllowedKinds     string `json:"allowedKinds,omitempty"`
-	RequestLimit         int64   `json:"requestLimit,omitempty"`
-	UsedRequests         int64   `json:"usedRequests,omitempty"`
-	RequestResetInterval int     `json:"requestResetInterval,omitempty"`
-	RequestResetAt       string  `json:"requestResetAt,omitempty"`
+	AllowedProviders     string `json:"allowedProviders,omitempty"`
+	AllowedCombos        string `json:"allowedCombos,omitempty"`
+	AllowedKinds         string `json:"allowedKinds,omitempty"`
+	RequestLimit         int64  `json:"requestLimit,omitempty"`
+	UsedRequests         int64  `json:"usedRequests,omitempty"`
+	RequestResetInterval int    `json:"requestResetInterval,omitempty"`
+	RequestResetAt       string `json:"requestResetAt,omitempty"`
+	// LimitKind names the single budget this key is measured by
+	// (port(serenhope) limitKind): tokens (the lifetime tokenQuota), cost
+	// (the USD-per-UTC-day dailyCostLimit), or requests (the per-interval
+	// requestLimit). All three numbers stay stored so switching back loses
+	// nothing, but only the selected one is enforced — a stale, exhausted
+	// cap of another kind never blocks the key. "" means the operator has
+	// not chosen one: the key keeps the legacy behaviour where EVERY
+	// configured cap is enforced, so a key written before this column
+	// existed — or a key that already has a request/token cap — loses
+	// none of its limits until a kind is picked. (A single-kind default
+	// of "cost" would have silently un-enforced those caps; the
+	// pre-existing request-cap tests pin the legacy behaviour.)
+	LimitKind LimitKind `json:"limitKind,omitempty"`
+}
+
+// LimitKind is the closed set of per-key budget units.
+type LimitKind string
+
+const (
+	// LimitKindTokens measures the key in prompt+completion tokens
+	// (the lifetime tokenQuota gate).
+	LimitKindTokens LimitKind = "tokens"
+	// LimitKindCost measures the key in USD per UTC day (the
+	// dailyCostLimit gate). This is the kind the dashboard offers first
+	// for a new key; it is NOT the enforcement default — see
+	// EffectiveLimitKind.
+	LimitKindCost LimitKind = "cost"
+	// LimitKindRequests measures the key in calls per reset interval
+	// (the requestLimit gate).
+	LimitKindRequests LimitKind = "requests"
+)
+
+// IsValidLimitKind reports whether s names one of the three budget units.
+func IsValidLimitKind(s string) bool {
+	switch LimitKind(s) {
+	case LimitKindTokens, LimitKindCost, LimitKindRequests:
+		return true
+	default:
+		return false
+	}
+}
+
+// EffectiveLimitKind resolves the budget a key is measured by. A valid
+// stored value passes through; an empty or unknown one resolves to "" —
+// "not chosen" — which every gate reads as the legacy behaviour (all
+// configured caps enforced), never as one kind silently standing in for
+// the others. An unknown value resolves the same way on purpose: a
+// foreign backup that carries a kind this build does not know must fail
+// toward enforcing more, not less.
+func EffectiveLimitKind(k *APIKey) LimitKind {
+	if k == nil {
+		return ""
+	}
+	if IsValidLimitKind(string(k.LimitKind)) {
+		return k.LimitKind
+	}
+	return ""
+}
+
+// Enforces reports whether a key measured by kind is gated by the given
+// budget. An empty kind ("not chosen", see EffectiveLimitKind) enforces
+// every configured cap, exactly as keys behaved before the column
+// existed; a chosen kind enforces only itself.
+func (k LimitKind) Enforces(gate LimitKind) bool {
+	return k == "" || k == gate
 }
 
 // Combo represents a multi-model routing combinated alias.

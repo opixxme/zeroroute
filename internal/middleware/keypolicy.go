@@ -278,6 +278,15 @@ func (p *KeyPolicy) refuseDailyCost(w http.ResponseWriter, r *http.Request, apiK
 	if apiKey.DailyCostLimit <= 0 || p.costs == nil {
 		return false
 	}
+	// A key is measured by exactly one budget once its operator chooses
+	// one (port(serenhope) limitKind): a key switched to tokens or
+	// requests is not cost-gated, however much it has spent today — the
+	// unselected caps stay stored but unenforced, so switching back loses
+	// nothing. A key with no kind chosen keeps the legacy behaviour and
+	// is cost-gated like before.
+	if !models.EffectiveLimitKind(apiKey).Enforces(models.LimitKindCost) {
+		return false
+	}
 	now := p.now()
 	spent, err := p.costs.ApiKeyCostToday(apiKey.ID, utcDayKey(now))
 	if err != nil {

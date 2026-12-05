@@ -449,6 +449,25 @@ var ProviderRegistry = map[string]ProviderMeta{
 		ServiceKinds: []string{"image"}, Website: "https://deepai.org",
 		Notice: &Notice{Text: "Image generation API (text2img). No chat lane."},
 	},
+	"deepai-free": {
+		// DeepAI Free chat (serenhope registry deepai.js + executor
+		// deepai.js at 7c60ead; serenhope removed it 2026-11-30 in 3af7e4f
+		// without a stated reason, so treat upstream liveness as
+		// unverified until a real call answers). The id is deepai-free,
+		// not dai: "dai" is already the alias of DIT.ai in this repo
+		// (aliases.go, web/src/lib/models.ts) and "deepai" is the image
+		// provider above, so neither serenhope spelling is available here
+		// (AGENTS.md §3: no cross-provider aliasing). Public chat endpoint
+		// with a per-request MD5 signature — no account, email or captcha.
+		// Text-only: no vision/search/reasoning; tool calling works through
+		// prompt-folding (web_cookie_tool_bridge.go).
+		ID: "deepai-free", Name: "DeepAI Free", Alias: "deepai-free",
+		Category: CategoryFree, AuthType: "none",
+		Color: "#111827", Icon: "smart_toy",
+		NoAuth:       true,
+		ServiceKinds: []string{"llm"}, Website: "https://deepai.org/chat",
+		AuthHint: "No account needed. The api-key is a per-request MD5 signature.",
+	},
 	"freepi": {
 		// This sync enables existing credentials; device OAuth is not included.
 		ID: "freepi", Name: "FreePI", Alias: "fp",
@@ -966,6 +985,28 @@ var ProviderRegistry = map[string]ProviderMeta{
 		Icon:         "terminal",
 		ServiceKinds: []string{"llm"},
 		Website:      "https://mistral.ai",
+	},
+	"ccode": {
+		// CCode (ccode.si) — coding-agent gateway, OpenAI- and
+		// Anthropic-compatible, one key for 27 models (serenhope registry
+		// ccode.js). Upstream gates free keys on the client name, so the
+		// wire config sends the CCode app User-Agent (see providers.go);
+		// without it a free key gets 403 plan_required. /v1/models is
+		// key-scoped, so live ids come from the per-connection import
+		// (ModelsFetcher) and the free "-free" twins are listed so the
+		// picker does not hide a model the account can call.
+		ID:                "ccode",
+		Name:              "CCode",
+		Alias:             "ccode",
+		Category:          CategoryAPIKey,
+		AuthType:          "apikey",
+		Color:             "#7b6cf6",
+		Icon:              "hub",
+		ServiceKinds:      []string{"llm"},
+		Website:           "https://ccode.si",
+		Notice:            &Notice{Text: "CCode: coding-agent gateway, OpenAI- and Anthropic-compatible, one key for 27 models. Upstream gates free keys on the client name, so requests are sent with the CCode app User-Agent.", APIKeyURL: "https://app.ccode.si/keys"},
+		PassthroughModels: true,
+		ModelsFetcher:     &Fetcher{URL: "https://api.ccode.si/v1/models", Type: "openai"},
 	},
 	"writer": {
 		ID:           "writer",

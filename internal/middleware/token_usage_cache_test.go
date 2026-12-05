@@ -123,6 +123,34 @@ func TestQuotaCheck_UsesCacheForRepeatChecks(t *testing.T) {
 	}
 }
 
+// TestQuotaCheck_LimitKindSkipsTokenGate pins that a key measured in cost
+// (or requests) is not token-gated, however much of its lifetime quota it
+// has spent — while a key with no kind chosen keeps the legacy token gate.
+func TestQuotaCheck_LimitKindSkipsTokenGate(t *testing.T) {
+	resetTokenUsageCache()
+	fake := &fakeUsageReader{total: 1100, mark: 1}
+	limits := Limits{TokenQuota: 1000}
+	req := httptest.NewRequest(http.MethodPost, "/v1/x", nil)
+
+	for _, tc := range []struct {
+		name string
+		key  *models.APIKey
+		want bool // true = rejected
+	}{
+		{"cost kind is served over quota", &models.APIKey{ID: "k-cost", LimitKind: models.LimitKindCost}, false},
+		{"requests kind is served over quota", &models.APIKey{ID: "k-req", LimitKind: models.LimitKindRequests}, false},
+		{"no kind keeps the legacy gate", &models.APIKey{ID: "k-legacy"}, true},
+		{"tokens kind is refused over quota", &models.APIKey{ID: "k-tok", LimitKind: models.LimitKindTokens}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resetTokenUsageCache()
+			if got := quotaCheck(httptest.NewRecorder(), req, tc.key, limits, fake); got != tc.want {
+				t.Errorf("quotaCheck = %v, want rejected=%v", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestQuotaCheck_RejectsAfterSpendInvalidation pins the regression directly: a
 // key under quota, then a spend pushes it over and invalidates the cache, then
 // the next check must reject.

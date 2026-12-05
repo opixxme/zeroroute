@@ -32,6 +32,14 @@
   let dailyCostLimit = $state(apiKey.dailyCostLimit ?? 0)
   let requestLimit = $state(apiKey.requestLimit ?? 0)
   let requestResetInterval = $state(apiKey.requestResetInterval ?? 0)
+  // limitKind names the single budget the key is measured by
+  // (port(serenhope)): tokens, cost or requests. "" is a real fourth
+  // state — "not chosen": the key keeps the legacy behaviour where every
+  // configured cap is enforced, so a key written before the column
+  // existed loses none of its limits until a kind is picked. The
+  // selector below always sends the value, including "" to clear a
+  // choice back to legacy.
+  let limitKind = $state(apiKey.limitKind ?? '')
   let ipEntries = $state<string[]>(parseWhitelist(apiKey.ipWhitelist))
   let ipDraft = $state('')
   let systemPrompt = $state(apiKey.systemPrompt ?? '')
@@ -315,6 +323,10 @@
         dailyCostLimit: nonNegativeNumber(dailyCostLimit),
         requestLimit: nonNegative(requestLimit),
         requestResetInterval: nonNegative(requestResetInterval),
+        // The budget kind: one selector decides which of the three caps
+        // above is enforced. All three numbers are sent every save, so
+        // switching the kind never loses the values of the other two.
+        limitKind,
         ipWhitelist: ipEntries.length ? JSON.stringify(ipEntries) : '',
         systemPrompt,
         permissions: permissionsValue,
@@ -473,9 +485,13 @@
               min="0"
               step="1"
               bind:value={tokenQuota}
-              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main x9-field"
+              disabled={limitKind !== '' && limitKind !== 'tokens'}
+              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main x9-field disabled:opacity-50"
             />
             <p class="text-text-subtle mt-1">{t('Total prompt + completion tokens for the key\'s lifetime. Once spent, requests are refused with 403.')}</p>
+            {#if limitKind !== '' && limitKind !== 'tokens'}
+              <p class="text-text-subtle mt-1">{t('Not enforced — the key is measured by its Limit Type below.')}</p>
+            {/if}
           </div>
           <div>
             <label for="pol-queue" class="block font-semibold text-text-muted mb-1">{t('Queue timeout (ms)')}</label>
@@ -492,13 +508,42 @@
         </div>
       </section>
 
-      <!-- serenhope per-key budget caps (port(serenhope)): a USD-per-day cost
-           ceiling and a per-interval request cap, both with the same "0 means
-           unlimited" convention as the fields above. -->
+      <!-- serenhope per-key budget caps (port(serenhope)): one Limit Type
+           selector names the single budget the key is measured by — tokens,
+           cost or requests — and only that cap is enforced. All three
+           numbers stay stored, so switching back loses nothing; the caps
+           that are not selected read as disabled here. "All set limits"
+           is the fourth, legacy state: no kind chosen, every configured
+           cap enforced, exactly as keys behaved before the column existed. -->
       <section class="space-y-3">
         <div>
           <h3 class="font-headline text-xs font-bold text-text-main">Daily cost &amp; request caps</h3>
           <p class="text-text-subtle mt-0.5">{t('Cost is USD per UTC day (reset at midnight UTC); the request cap rolls every')}<span class="font-code">{t('reset interval')}</span>{t('minutes — set the interval to')}<span class="font-code">0</span>{t('to make the cap lifetime.')}</p>
+        </div>
+        <div>
+          <label for="pol-limitkind" class="block font-semibold text-text-muted mb-1">{t('Limit Type')}</label>
+          <select
+            id="pol-limitkind"
+            bind:value={limitKind}
+            aria-label={t('Limit Type')}
+            class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-xs text-text-main x9-field"
+          >
+            <option value="">{t('All set limits — no single kind')}</option>
+            <option value="tokens">{t('Tokens — lifetime token quota')}</option>
+            <option value="cost">{t('Cost — USD per UTC day')}</option>
+            <option value="requests">{t('Requests — calls per reset interval')}</option>
+          </select>
+          <p class="text-text-subtle mt-1">
+            {#if limitKind === 'tokens'}
+              {t('Adds up prompt and completion tokens, so a long conversation costs more than a short one. The key answers 429 at the cap. 0 = unlimited.')}
+            {:else if limitKind === 'requests'}
+              {t('Counts calls and not size — one call is one request however many tokens it spends. The key answers 429 at the cap. 0 = unlimited.')}
+            {:else if limitKind === 'cost'}
+              {t('Every call is charged at the model\'s price in USD, so the same amount of text costs more on an expensive model, and the total rolls over at 00:00 UTC. The key answers 429 at the cap. 0 = unlimited.')}
+            {:else}
+              {t('Every cap you set is enforced at once, as before — pick one kind above to measure the key by that budget alone.')}
+            {/if}
+          </p>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
@@ -510,7 +555,8 @@
               min="0"
               step="0.01"
               bind:value={dailyCostLimit}
-              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main x9-field"
+              disabled={limitKind !== '' && limitKind !== 'cost'}
+              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main x9-field disabled:opacity-50"
             />
             {#if (apiKey.dailyCostLimit ?? 0) > 0}
               <p class="text-text-subtle mt-1">
@@ -518,6 +564,9 @@
                   ? Math.round((apiKey.costSpent ?? 0) * 100) / 100
                   : 0).toFixed(2)}
               </p>
+            {/if}
+            {#if limitKind !== '' && limitKind !== 'cost'}
+              <p class="text-text-subtle mt-1">{t('Not enforced — the key is measured by its Limit Type above.')}</p>
             {/if}
           </div>
           <div>
@@ -528,11 +577,15 @@
               min="0"
               step="1"
               bind:value={requestLimit}
-              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main x9-field"
+              disabled={limitKind !== '' && limitKind !== 'requests'}
+              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main x9-field disabled:opacity-50"
             />
             <p class="text-text-subtle mt-1">
               Requests served before a 429. Used: {apiKey.usedRequests ?? 0}.
             </p>
+            {#if limitKind !== '' && limitKind !== 'requests'}
+              <p class="text-text-subtle mt-1">{t('Not enforced — the key is measured by its Limit Type above.')}</p>
+            {/if}
           </div>
           <div>
             <label for="pol-reqinterval" class="block font-semibold text-text-muted mb-1">{t('Reset interval (min)')}</label>
@@ -542,7 +595,8 @@
               min="0"
               step="1"
               bind:value={requestResetInterval}
-              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main x9-field"
+              disabled={limitKind !== '' && limitKind !== 'requests'}
+              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main x9-field disabled:opacity-50"
             />
             <p class="text-text-subtle mt-1">{t('0 = lifetime cap that never rolls.')}</p>
           </div>

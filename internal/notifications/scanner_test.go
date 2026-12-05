@@ -106,6 +106,52 @@ func TestScannerConditionTriggers(t *testing.T) {
 		}
 	})
 
+	t.Run("limit_kind_silences_unselected_quota_notices", func(t *testing.T) {
+		// A key measured in requests must not nag about a daily cost cap
+		// it no longer enforces — even spent past it — while its own
+		// request cap does warn. (port(serenhope) limitKind.)
+		if err := repo.CreateApiKey("k-kind", "sk-kind", "Kind Key", ""); err != nil {
+			t.Fatalf("CreateApiKey: %v", err)
+		}
+		if err := repo.SetApiKeyDailyCostLimit("k-kind", 10.0); err != nil {
+			t.Fatalf("SetApiKeyDailyCostLimit: %v", err)
+		}
+		if err := repo.BumpApiKeyCostSpent("k-kind", 10.5, "2026-11-05"); err != nil {
+			t.Fatalf("BumpApiKeyCostSpent: %v", err)
+		}
+		if err := repo.SetApiKeyRequestLimit("k-kind", 10, 60); err != nil {
+			t.Fatalf("SetApiKeyRequestLimit: %v", err)
+		}
+		for i := 0; i < 10; i++ {
+			if err := repo.BumpApiKeyRequests("k-kind", baseTime); err != nil {
+				t.Fatalf("BumpApiKeyRequests: %v", err)
+			}
+		}
+		if err := repo.SetApiKeyLimitKind("k-kind", "requests"); err != nil {
+			t.Fatalf("SetApiKeyLimitKind: %v", err)
+		}
+
+		res, err := scanner.Scan(ctx)
+		if err != nil {
+			t.Fatalf("Scan error: %v", err)
+		}
+		for _, k := range res.Created {
+			if k == "quota:k-kind:cost:warning" || k == "quota:k-kind:cost:critical" {
+				t.Fatalf("cost notice %q fired for a requests-measured key: %+v", k, res.Created)
+			}
+		}
+		found := false
+		for _, k := range res.Created {
+			if k == "quota:k-kind:requests:critical" {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("quota:k-kind:requests:critical not triggered in scan: %+v", res.Created)
+		}
+	})
+
 	t.Run("critical_security_log_triggers_notification", func(t *testing.T) {
 		secAt := baseTime.Add(-2 * time.Minute).Format(time.RFC3339)
 		id, err := repo.InsertSecurityLog(ctx, secAt, "probe_detected", "critical", "192.168.1.50", "", "GET", "/.env", 404, "Secret file probe", "curl")

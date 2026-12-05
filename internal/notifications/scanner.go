@@ -172,8 +172,12 @@ func (s *ConditionScanner) scanKeys(ctx context.Context, res *ScanResult) error 
 			}
 		}
 
-		// 1b. Token Quota
-		if k.TokenQuota != nil && *k.TokenQuota > 0 {
+		// 1b. Token Quota — when the key is measured in tokens, or has no
+		// kind chosen yet (port(serenhope) limitKind): a key switched to
+		// cost or requests must not nag about a token cap it no longer
+		// enforces, but a key with no kind chosen is still token-gated
+		// and keeps its notices.
+		if models.EffectiveLimitKind(k).Enforces(models.LimitKindTokens) && k.TokenQuota != nil && *k.TokenQuota > 0 {
 			quota := *k.TokenQuota
 			used, _ := s.repo.GetApiKeyTokenUsageByID(ctx, k.ID)
 			ratio := float64(used) / float64(quota)
@@ -203,8 +207,10 @@ func (s *ConditionScanner) scanKeys(ctx context.Context, res *ScanResult) error 
 			}
 		}
 
-		// 1c. Daily Cost Limit
-		if k.DailyCostLimit > 0 {
+		// 1c. Daily Cost Limit — when the key is measured in cost, or has
+		// no kind chosen yet (port(serenhope) limitKind): keys written
+		// before the column existed keep the notices they have today.
+		if models.EffectiveLimitKind(k).Enforces(models.LimitKindCost) && k.DailyCostLimit > 0 {
 			spent := 0.0
 			if k.CostDay == today {
 				spent = k.CostSpent
@@ -231,8 +237,12 @@ func (s *ConditionScanner) scanKeys(ctx context.Context, res *ScanResult) error 
 			}
 		}
 
-		// 1d. Request Limit
-		if k.RequestLimit > 0 {
+		// 1d. Request Limit — when the key is measured in requests, or has
+		// no kind chosen yet (port(serenhope) limitKind): a key switched
+		// to tokens or cost must not nag about a request cap it no longer
+		// enforces, but a key with no kind chosen is still request-gated
+		// and keeps its notices.
+		if models.EffectiveLimitKind(k).Enforces(models.LimitKindRequests) && k.RequestLimit > 0 {
 			used := k.UsedRequests
 			ratio := float64(used) / float64(k.RequestLimit)
 			if ratio >= 1.0 {

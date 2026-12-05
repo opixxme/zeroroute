@@ -222,6 +222,11 @@ func importAPIKeys(repo *db.Repo, keys []KeyMeta, count *SectionCount) error {
 		if err := repo.SetApiKeyRequestLimit(k.ID, k.RequestLimit, k.RequestResetInterval); err != nil {
 			return fmt.Errorf("syncbundle.Import: api key %s: request limit: %w", k.ID, err)
 		}
+		if k.LimitKind != "" {
+			if err := repo.SetApiKeyLimitKind(k.ID, k.LimitKind); err != nil {
+				return fmt.Errorf("syncbundle.Import: api key %s: limit kind: %w", k.ID, err)
+			}
+		}
 		if err := repo.SetApiKeyBillingTeam(k.ID, k.BillingTeamID); err != nil {
 			return fmt.Errorf("syncbundle.Import: api key %s: billing team: %w", k.ID, err)
 		}

@@ -435,14 +435,20 @@ var KnownProviders = map[string]ProviderConfig{
 	// PR49 free-provider batch transports (yanstd888/9routerx 8ec8cdfcb955).
 	// Definitions only: no credentials are shipped; a provider stays inactive
 	// until the operator adds a key through the dashboard.
-	"x5lab":               {BaseURL: "https://api.x5lab.dev/v1/chat/completions", AuthHeader: "Authorization", AuthScheme: "bearer"},
-	"maxai":               {BaseURL: "https://api.maxai.me/v1/chat/completions", AuthHeader: "Authorization", AuthScheme: "bearer"},
-	"chat-oripe":          {BaseURL: "https://api.oriper.com/v1/chat/completions", AuthHeader: "Authorization", AuthScheme: "bearer"},
-	"meta-llama":          {BaseURL: "https://api.llama.com/compat/v1/chat/completions", AuthHeader: "Authorization", AuthScheme: "bearer"},
-	"inner-ai":            {BaseURL: "https://chatapi.innerai.com/chat", AuthHeader: "Authorization", AuthScheme: "bearer"},
-	"twinmind":            {BaseURL: "https://api2.twinmind.com/api/v3", AuthHeader: "Authorization", AuthScheme: "bearer"},
-	"promptql":            {BaseURL: "https://data.prompt.ql.app/promptql/playground-v2-hge/v1/graphql", AuthHeader: "Authorization", AuthScheme: "bearer"},
-	"deepai":              {BaseURL: "https://api.deepai.org", AuthHeader: "api-key", AuthScheme: "raw"},
+	"x5lab":      {BaseURL: "https://api.x5lab.dev/v1/chat/completions", AuthHeader: "Authorization", AuthScheme: "bearer"},
+	"maxai":      {BaseURL: "https://api.maxai.me/v1/chat/completions", AuthHeader: "Authorization", AuthScheme: "bearer"},
+	"chat-oripe": {BaseURL: "https://api.oriper.com/v1/chat/completions", AuthHeader: "Authorization", AuthScheme: "bearer"},
+	"meta-llama": {BaseURL: "https://api.llama.com/compat/v1/chat/completions", AuthHeader: "Authorization", AuthScheme: "bearer"},
+	"inner-ai":   {BaseURL: "https://chatapi.innerai.com/chat", AuthHeader: "Authorization", AuthScheme: "bearer"},
+	"twinmind":   {BaseURL: "https://api2.twinmind.com/api/v3", AuthHeader: "Authorization", AuthScheme: "bearer"},
+	"promptql":   {BaseURL: "https://data.prompt.ql.app/promptql/playground-v2-hge/v1/graphql", AuthHeader: "Authorization", AuthScheme: "bearer"},
+	"deepai":     {BaseURL: "https://api.deepai.org", AuthHeader: "api-key", AuthScheme: "raw"},
+	// DeepAI Free chat: the executor posts its own form to
+	// /hacking_is_a_serious_crime, so BaseURL is only the host root the
+	// virtual no-auth connection and the probe matrix read. NoAuth so the
+	// chat lane injects a virtual "Public" connection and /v1/models
+	// publishes the catalog without a stored credential.
+	"deepai-free":         {BaseURL: "https://api.deepai.org", NoAuth: true},
 	"deeprelay":           {BaseURL: "https://api.deeprelay.ai/v1/chat/completions", AuthHeader: "Authorization", AuthScheme: "bearer"},
 	"opendesign-go":       {BaseURL: "https://amr-link.open-design.ai/v1/chat/completions", AuthHeader: "Authorization", AuthScheme: "bearer"},
 	"qwencloud":           {BaseURL: "https://token-plan.maas.qwencloudapi.com/compatible-mode/v1/chat/completions", AuthHeader: "Authorization", AuthScheme: "bearer", PreserveCacheControl: true},
@@ -756,6 +762,19 @@ var KnownProviders = map[string]ProviderConfig{
 		StaticHeaders: map[string]string{
 			"HTTP-Referer": "https://endpoint-proxy.local",
 			"X-Title":      "Endpoint Proxy",
+		},
+	},
+	"ccode": {
+		// CCode (serenhope registry ccode.js): the free tier is gated on the
+		// client name, so every request carries the official app tag or a
+		// free key gets 403 plan_required. The generic OpenAI lane applies
+		// StaticHeaders (internal/proxy/openai.go), so no executor is needed;
+		// an operator Custom Headers override still wins over this value.
+		BaseURL:    "https://api.ccode.si/v1/chat/completions",
+		AuthHeader: "Authorization",
+		AuthScheme: "bearer",
+		StaticHeaders: map[string]string{
+			"User-Agent": "CCode/1.12.2 (macOS; arm64)",
 		},
 	},
 	"cerebras": {

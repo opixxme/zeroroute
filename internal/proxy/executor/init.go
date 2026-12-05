@@ -34,6 +34,9 @@ func RegisterAll() {
 	Register("gitlawb-gmi", func() Executor { return ForwardOpenAI })
 	Register("cheaperinference", func() Executor { return ForwardCheaperInference })
 	Register("deepseek", func() Executor { return ForwardOpenAI })
+	// DeepAI Free chat has its own form-post wire (MD5 signature, plain-text
+	// answer), so it gets a dedicated executor instead of the OpenAI lane.
+	Register("deepai-free", func() Executor { return ForwardDeepAI })
 	Register("sumopod", func() Executor { return ForwardOpenAI })
 	Register("aimlapi", func() Executor { return ForwardOpenAI })
 	Register("martllm", func() Executor { return ForwardOpenAI })
@@ -53,6 +56,10 @@ func RegisterAll() {
 	Register("poe", func() Executor { return ForwardPoe })
 	Register("openrouter", func() Executor { return ForwardOpenAI })
 	Register("cerebras", func() Executor { return ForwardOpenAI })
+	// CCode rides the generic OpenAI lane: the free-tier gate is the
+	// CCode User-Agent in the provider's StaticHeaders, applied by
+	// proxy.ForwardOpenAI — no custom executor needed.
+	Register("ccode", func() Executor { return ForwardOpenAI })
 	Register("together", func() Executor { return ForwardOpenAI })
 	Register("fireworks", func() Executor { return ForwardOpenAI })
 	Register("opencode", func() Executor { return ForwardOpencode })

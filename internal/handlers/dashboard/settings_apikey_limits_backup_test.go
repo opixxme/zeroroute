@@ -243,3 +243,86 @@ func TestBackupPreservesApiKeyPeriodBudget(t *testing.T) {
 			restored.BudgetPeriod, restored.AlertPct, restored.HardCutoff)
 	}
 }
+
+// TestBackupPreservesApiKeyLimitKind proves the serenhope per-key governance
+// columns survive a backup round-trip: the budget kind plus the three caps
+// it selects between. Without them in the export/import column lists, a
+// restore would bring a requests-measured key back as "not chosen" with its
+// request cap silently cleared — disaster recovery handing the key a fresh
+// budget it had already spent.
+func TestBackupPreservesApiKeyLimitKind(t *testing.T) {
+	authTestEnv(t)
+	repo, cleanup := setupSettingsTestDB(t)
+	defer cleanup()
+	if err := repo.CreateApiKey("bk4", "<redacted>", "limit kind backup key", "m"); err != nil {
+		t.Fatalf("CreateApiKey: %v", err)
+	}
+	if err := repo.SetApiKeyDailyCostLimit("bk4", 5.50); err != nil {
+		t.Fatalf("SetApiKeyDailyCostLimit: %v", err)
+	}
+	if err := repo.SetApiKeyRequestLimit("bk4", 500, 1440); err != nil {
+		t.Fatalf("SetApiKeyRequestLimit: %v", err)
+	}
+	if err := repo.SetApiKeyLimitKind("bk4", "requests"); err != nil {
+		t.Fatalf("SetApiKeyLimitKind: %v", err)
+	}
+	if err := repo.SetApiKeyBudget("bk4", 9000000, 45000); err != nil {
+		t.Fatalf("SetApiKeyBudget: %v", err)
+	}
+
+	router := setupTestRouter(repo)
+	// Export.
+	req := httptest.NewRequest(http.MethodGet, "/api/settings/database", nil)
+	req.Header.Set(cliTokenHeader, auth.CLIToken())
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("export failed: %d %s", rec.Code, rec.Body.String())
+	}
+	exported := rec.Body.Bytes()
+	// The columns must be present in the payload, not merely derivable.
+	var payload map[string]any
+	if err := json.Unmarshal(exported, &payload); err != nil {
+		t.Fatalf("unmarshal export: %v", err)
+	}
+	rows, _ := payload["apiKeys"].([]any)
+	if len(rows) != 1 {
+		t.Fatalf("exported %d api keys, want 1", len(rows))
+	}
+	row, _ := rows[0].(map[string]any)
+	for _, key := range []string{"dailyCostLimit", "costSpent", "costDay", "requestLimit",
+		"usedRequests", "requestResetInterval", "requestResetAt", "limitKind"} {
+		if _, ok := row[key]; !ok {
+			t.Errorf("exported api key is missing %q", key)
+		}
+	}
+	// Wipe, then restore.
+	if _, err := repo.RawDB().Exec(`DELETE FROM apiKeys`); err != nil {
+		t.Fatalf("wipe failed: %v", err)
+	}
+	req = httptest.NewRequest(http.MethodPost, "/api/settings/database", bytes.NewReader(exported))
+	req.Header.Set(cliTokenHeader, auth.CLIToken())
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("import failed: %d %s", rec.Code, rec.Body.String())
+	}
+	restored, err := repo.GetApiKeyByID("bk4")
+	if err != nil || restored == nil {
+		t.Fatalf("GetApiKeyByID after restore: %v", err)
+	}
+	if restored.LimitKind != "requests" {
+		t.Errorf("restored LimitKind = %q, want requests", restored.LimitKind)
+	}
+	if restored.DailyCostLimit != 5.50 {
+		t.Errorf("restored DailyCostLimit = %v, want 5.5", restored.DailyCostLimit)
+	}
+	if restored.RequestLimit != 500 || restored.RequestResetInterval != 1440 {
+		t.Errorf("restored RequestLimit/RequestResetInterval = %d/%d, want 500/1440",
+			restored.RequestLimit, restored.RequestResetInterval)
+	}
+	if restored.TokenQuota == nil || *restored.TokenQuota != 9000000 {
+		t.Errorf("restored TokenQuota = %v, want 9000000", restored.TokenQuota)
+	}
+}

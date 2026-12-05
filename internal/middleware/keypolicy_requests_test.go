@@ -114,6 +114,22 @@ func TestRequestLimitCap(t *testing.T) {
 		}
 	})
 
+	t.Run("kind_cost_skips_request_gate", func(t *testing.T) {
+		// A key measured in cost is not request-gated, however many calls
+		// it has served: the request cap stays stored but unenforced until
+		// the operator switches the kind back.
+		p := NewKeyPolicy(nil)
+		p.now = fixedClock(at)
+		k := &models.APIKey{
+			ID: "k-req", RequestLimit: 3, RequestResetInterval: 60,
+			UsedRequests: 3, RequestResetAt: at.Add(-time.Minute).Format(time.RFC3339),
+			LimitKind: models.LimitKindCost,
+		}
+		if rec := runKeyPolicy(t, p, k); rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200 (request gate skipped for a cost key)", rec.Code)
+		}
+	})
+
 	t.Run("restart_seeds_from_persisted_counter", func(t *testing.T) {
 		// A fresh process over a key that already spent its window: the first
 		// request is refused, because seeding reads the persisted row.

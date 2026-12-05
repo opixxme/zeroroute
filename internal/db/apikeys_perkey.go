@@ -87,6 +87,20 @@ func (r *Repo) SetApiKeyRequestLimit(id string, limit int64, intervalMinutes int
 	return nil
 }
 
+// SetApiKeyLimitKind names the single budget a key is measured by
+// (port(serenhope) limitKind): tokens, cost or requests. The value is
+// validated by the dashboard handler before it reaches here; the stored
+// value is written verbatim so a later read round-trips exactly. An empty
+// string reads as "cost" at every enforcement point, so a row written
+// before this column existed keeps the behaviour it has today.
+func (r *Repo) SetApiKeyLimitKind(id, kind string) error {
+	_, err := r.db.Exec(`UPDATE apiKeys SET limitKind = ? WHERE id = ?`, kind, id)
+	if err != nil {
+		return fmt.Errorf("set api key limit kind %s: %w", id, err)
+	}
+	return nil
+}
+
 // BumpApiKeyCostSpent charges one request's realized cost to its key,
 // mirroring the write side of upstream usageRepo.js saveRequestUsage: when
 // costDay already names today the spend accumulates, and when it names an

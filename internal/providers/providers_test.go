@@ -406,3 +406,102 @@ func TestNewProvidersRegistry_v061(t *testing.T) {
 		}
 	}
 }
+
+// TestSerenhopeBatchRegistration pins the two serenhope providers ported in
+// v1.5.83: CCode (the free tier is gated on the CCode User-Agent — the one
+// header this feature exists for) and DeepAI Free (no-auth chat; the id is
+// deepai-free because "dai" is already DIT.ai's alias and "deepai" is the
+// image provider).
+func TestSerenhopeBatchRegistration(t *testing.T) {
+	t.Run("ccode", func(t *testing.T) {
+		cfg, ok := KnownProviders["ccode"]
+		if !ok {
+			t.Fatal("ccode missing from KnownProviders")
+		}
+		if cfg.BaseURL != "https://api.ccode.si/v1/chat/completions" {
+			t.Errorf("ccode BaseURL = %q", cfg.BaseURL)
+		}
+		if cfg.AuthScheme != "bearer" || cfg.AuthHeader != "Authorization" {
+			t.Errorf("ccode auth = %q/%q", cfg.AuthHeader, cfg.AuthScheme)
+		}
+		if got := cfg.StaticHeaders["User-Agent"]; got != "CCode/1.12.2 (macOS; arm64)" {
+			t.Errorf("ccode User-Agent = %q, want the CCode app tag (free keys get 403 plan_required without it)", got)
+		}
+		meta, ok := ProviderRegistry["ccode"]
+		if !ok {
+			t.Fatal("ccode missing from ProviderRegistry")
+		}
+		if meta.Name != "CCode" || meta.Alias != "ccode" || meta.Category != CategoryAPIKey || meta.AuthType != "apikey" {
+			t.Errorf("ccode meta = %+v", meta)
+		}
+		if meta.Color != "#7b6cf6" {
+			t.Errorf("ccode color = %q", meta.Color)
+		}
+		models := ProviderModels["ccode"]
+		if len(models) != 17 {
+			t.Fatalf("ccode models = %d, want 17 (10 text + 7 -free twins)", len(models))
+		}
+		for _, want := range []string{"claude-opus-5-5", "claude-fable-5-2", "gpt-6.2-sol", "glm-5.4-free", "deepseek-v4.1-flash-free"} {
+			found := false
+			for _, m := range models {
+				if m == want {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Errorf("ccode models missing %q: %v", want, models)
+			}
+		}
+	})
+
+	t.Run("deepai-free", func(t *testing.T) {
+		cfg, ok := KnownProviders["deepai-free"]
+		if !ok {
+			t.Fatal("deepai-free missing from KnownProviders")
+		}
+		if cfg.BaseURL != "https://api.deepai.org" {
+			t.Errorf("deepai-free BaseURL = %q", cfg.BaseURL)
+		}
+		if !cfg.NoAuth {
+			t.Error("deepai-free expected NoAuth=true (public endpoint, per-request MD5 signature)")
+		}
+		if !IsNoAuthProvider("deepai-free") {
+			t.Error("deepai-free must read as a no-auth provider for /v1/models publication")
+		}
+		meta, ok := ProviderRegistry["deepai-free"]
+		if !ok {
+			t.Fatal("deepai-free missing from ProviderRegistry")
+		}
+		if meta.Name != "DeepAI Free" || meta.Alias != "deepai-free" || meta.Category != CategoryFree || meta.AuthType != "none" || !meta.NoAuth {
+			t.Errorf("deepai-free meta = %+v", meta)
+		}
+		if ResolveAlias("dai") != "dit" {
+			t.Errorf("ResolveAlias(dai) = %q, want dit — the serenhope alias stays with DIT.ai, it must not point at DeepAI Free", ResolveAlias("dai"))
+		}
+		models := ProviderModels["deepai-free"]
+		if len(models) != 11 {
+			t.Fatalf("deepai-free models = %d, want 11", len(models))
+		}
+		for _, want := range []string{"deepseek-v4.1-flash", "claude-haiku-5-5", "standard"} {
+			found := false
+			for _, m := range models {
+				if m == want {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Errorf("deepai-free models missing %q: %v", want, models)
+			}
+		}
+		// The image lane keeps its own id: the two DeepAI providers must
+		// never collapse into one row.
+		if _, ok := ProviderRegistry["deepai"]; !ok {
+			t.Error("deepai (image) registry entry missing")
+		}
+		if ProviderModels["deepai"][0] != "text2img" {
+			t.Errorf("deepai models = %v, want [text2img]", ProviderModels["deepai"])
+		}
+	})
+}

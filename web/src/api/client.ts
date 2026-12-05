@@ -292,6 +292,13 @@ export interface APIKey {
   requestResetInterval?: number
   /** RFC3339 stamp of the request window's start. Empty means none opened yet. */
   requestResetAt?: string
+  /** Single budget the key is measured by (port(serenhope) limitKind):
+      tokens (lifetime tokenQuota), cost (USD per UTC day) or requests
+      (per-interval requestLimit). Empty means the operator has not chosen
+      one: the key keeps the legacy behaviour where every configured cap
+      is enforced. Only the selected kind is enforced; the other caps
+      stay stored. */
+  limitKind?: string
 }
 
 export interface APIKeyPolicy {
@@ -324,6 +331,11 @@ export interface APIKeyPolicy {
   requestLimit?: number
   /** Window length in minutes. 0 makes the cap lifetime. */
   requestResetInterval?: number
+  /** Single budget the key is measured by (port(serenhope) limitKind):
+      tokens, cost or requests. Empty clears the choice back to "not
+      chosen" (legacy: every configured cap enforced). Omitted leaves the
+      stored kind alone. */
+  limitKind?: string
 }
 
 /** A reusable policy template (F-3). Keys inherit its limits as defaults. */

@@ -251,6 +251,27 @@ func TestDailyCostLimitGate(t *testing.T) {
 		}
 	})
 
+	t.Run("kind_requests_skips_cost_gate", func(t *testing.T) {
+		// A key measured in requests is not cost-gated, however much it
+		// has spent today: the cost cap stays stored but unenforced until
+		// the operator switches the kind back.
+		requestsKey := &models.APIKey{ID: "k1", DailyCostLimit: 10.0, LimitKind: models.LimitKindRequests}
+		p := NewKeyPolicy(&fakeCostReader{spend: map[string]float64{"k1|2026-11-05": 10.0}})
+		p.now = fixedClock(day)
+		if rec := runKeyPolicy(t, p, requestsKey); rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200 (cost gate skipped for a requests key)", rec.Code)
+		}
+	})
+
+	t.Run("kind_tokens_skips_cost_gate", func(t *testing.T) {
+		tokensKey := &models.APIKey{ID: "k1", DailyCostLimit: 10.0, LimitKind: models.LimitKindTokens}
+		p := NewKeyPolicy(&fakeCostReader{spend: map[string]float64{"k1|2026-11-05": 10.0}})
+		p.now = fixedClock(day)
+		if rec := runKeyPolicy(t, p, tokensKey); rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200 (cost gate skipped for a tokens key)", rec.Code)
+		}
+	})
+
 	t.Run("read_error_fails_open", func(t *testing.T) {
 		p := NewKeyPolicy(&fakeCostReader{err: errors.New("db hiccup")})
 		p.now = fixedClock(day)

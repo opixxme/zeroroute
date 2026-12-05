@@ -11,6 +11,7 @@ import (
 	"zrouterx/proxy/internal/db"
 	"zrouterx/proxy/internal/handlerutil"
 	"zrouterx/proxy/internal/keikey"
+	"zrouterx/proxy/internal/models"
 )
 
 // HandleUpdateApiKey handles PUT /api/keys/{id}.
@@ -80,18 +81,23 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 		// serenhope per-key governance (port(serenhope)). Pointers like every
 		// field above: an omitted field leaves the stored value alone, an
 		// explicit zero/"" is a deliberate "disable this axis".
-		DailyCostLimit       *float64 `json:"dailyCostLimit"`
-		IPWhitelist          *string  `json:"ipWhitelist"`
-		SystemPrompt         *string  `json:"systemPrompt"`
-		Permissions          *string  `json:"permissions"`
+		DailyCostLimit *float64 `json:"dailyCostLimit"`
+		IPWhitelist    *string  `json:"ipWhitelist"`
+		SystemPrompt   *string  `json:"systemPrompt"`
+		Permissions    *string  `json:"permissions"`
 		// VansRouter ACL lists (port). Same pointer rule: omitted leaves the
 		// stored list alone, "" is a deliberate "unrestricted", a JSON array
 		// restricts. Validated as JSON arrays before the first write.
-		AllowedProviders *string `json:"allowedProviders"`
-		AllowedCombos    *string `json:"allowedCombos"`
-		AllowedKinds     *string `json:"allowedKinds"`
-		RequestLimit         *int64   `json:"requestLimit"`
-		RequestResetInterval *int     `json:"requestResetInterval"`
+		AllowedProviders     *string `json:"allowedProviders"`
+		AllowedCombos        *string `json:"allowedCombos"`
+		AllowedKinds         *string `json:"allowedKinds"`
+		RequestLimit         *int64  `json:"requestLimit"`
+		RequestResetInterval *int    `json:"requestResetInterval"`
+		// limitKind names the single budget the key is measured by
+		// (port(serenhope)): tokens, cost or requests. A pointer like every
+		// field above: omitted leaves the stored kind alone, an explicit
+		// value switches the enforced budget (the other caps stay stored).
+		LimitKind *string `json:"limitKind"`
 	}
 	if len(body) > 0 {
 		if err := json.Unmarshal(body, &req); err != nil {
@@ -307,6 +313,20 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 		}
 		requestInterval = *req.RequestResetInterval
 	}
+	// limitKind is the one budget the key is measured by (port(serenhope)):
+	// tokens, cost or requests. An empty string sent explicitly clears the
+	// choice back to "not chosen" (legacy: every configured cap enforced),
+	// so the dashboard's "All set limits" option round-trips; an omitted
+	// field leaves the stored kind alone; anything else outside the three
+	// kinds is refused before the first write.
+	limitKind := existing.LimitKind
+	if req.LimitKind != nil {
+		limitKind = models.LimitKind(strings.TrimSpace(*req.LimitKind))
+		if limitKind != "" && !models.IsValidLimitKind(string(limitKind)) {
+			handlerutil.WriteJSONError(w, http.StatusBadRequest, "limitKind: must be tokens, cost or requests")
+			return
+		}
+	}
 	// Write-ahead audit: every validated value is already in hand, so the
 	// entry describes the state this request is about to store. Optional axes
 	// appear only when the request set them, so an omitted field never reads
@@ -340,6 +360,9 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 	}
 	if req.AllowedKinds != nil {
 		after["allowedKinds"] = allowedKinds
+	}
+	if req.LimitKind != nil {
+		after["limitKind"] = string(limitKind)
 	}
 	h.recordAudit(r, AuditActionUpdateKey, id, apiKeyAuditState(existing), after)
 
@@ -440,6 +463,14 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 			return
 		}
 	}
+	// The budget kind writes only when sent: an edit that touches another
+	// axis must never reset the kind the operator already chose.
+	if req.LimitKind != nil {
+		if err := h.Repo.SetApiKeyLimitKind(id, string(limitKind)); err != nil {
+			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
 	// The auth cache holds a verified key row for a few seconds so argon2
 	// does not run on every request. A policy change is not a latency trade-off:
 	// the operator just revoked access, so the cached row must go now — an
@@ -447,9 +478,10 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 	// TTL lapses.
 	keikey.DefaultAuthCache().InvalidateByID(id)
 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
-		"status": "ok",
-		"id":     id,
-		"planId": planID,
+		"status":    "ok",
+		"id":        id,
+		"planId":    planID,
+		"limitKind": string(limitKind),
 		"limits": map[string]int{
 			"rpm": rpm, "tpm": tpm, "concurrency": conc,
 			"tokenQuota": quota, "queueTimeoutMs": queueMs,

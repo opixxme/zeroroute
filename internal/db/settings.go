@@ -132,16 +132,22 @@ type SettingsData struct {
 	// of burning another turn. Off by default; the response-side watchdog
 	// (chat.tool_loop_watch) is untouched.
 	LoopGuardHintEnabled bool `json:"loopGuardHintEnabled"`
+	// OpenCodeEgressMode is the egress lane for OpenCode free requests:
+	// "none" (default — pool selection as today) or "warp" (route through
+	// the local WARP container instead of any proxy pool; port of VansRouter's
+	// warp egress). Anything else parses back to "none": a hand-edited
+	// settings blob must never arm a new egress by accident.
+	OpenCodeEgressMode string `json:"opencodeEgressMode,omitempty"`
 	// AntigravitySonnetZeroAutoDisable arms the n9router-style auto-off: an
 	// Antigravity account whose Claude Sonnet 4.6 quota reads 0% is
 	// deactivated (isActive=0, reason sonnet_4_6_quota_zero) so rotation
 	// stops dialing a dead account. OFF by default — the operator must opt
 	// in; re-enable is the manual account toggle, as usual.
-	AntigravitySonnetZeroAutoDisable bool `json:"antigravitySonnetZeroAutoDisable"`
-	SystemPromptEnabled     bool            `json:"systemPromptEnabled"`
-	SystemPromptPrefix      string          `json:"systemPromptPrefix,omitempty"`
-	SystemPromptSuffix      string          `json:"systemPromptSuffix,omitempty"`
-	HeadroomUrl             string          `json:"headroomUrl"`
+	AntigravitySonnetZeroAutoDisable bool   `json:"antigravitySonnetZeroAutoDisable"`
+	SystemPromptEnabled              bool   `json:"systemPromptEnabled"`
+	SystemPromptPrefix               string `json:"systemPromptPrefix,omitempty"`
+	SystemPromptSuffix               string `json:"systemPromptSuffix,omitempty"`
+	HeadroomUrl                      string `json:"headroomUrl"`
 	// HeadroomEnabled is the master switch for in-flight compression. It is
 	// separate from HeadroomUrl because the URL has a default the panel fills
 	// in, so "a URL exists" cannot stand in for "the operator turned this on".
@@ -218,6 +224,13 @@ type SettingsData struct {
 	// nothing. The per-key lists live in apiKeys.hiddenModels; the two are
 	// unioned by the chat filter.
 	HiddenModels string `json:"hiddenModels,omitempty"`
+}
+
+// OpenCodeEgressWarp reports whether OpenCode free requests should leave
+// through the local WARP container instead of a proxy pool. Only the exact
+// "warp" value arms it; "none", "" and anything else stay direct/pooled.
+func (s *SettingsData) OpenCodeEgressWarp() bool {
+	return s != nil && s.OpenCodeEgressMode == "warp"
 }
 
 // ProviderThinking is one provider's operator reasoning override, mirroring

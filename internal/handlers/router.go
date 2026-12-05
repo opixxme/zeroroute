@@ -360,6 +360,10 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	r.Get("/api/proxy-pools/fitness", dashH.HandleGetProxyPoolFitness)
 	r.Post("/api/proxy-pools/fitness/clear", dashH.HandleClearProxyPoolFitness)
 	r.Post("/api/proxy-pools/fitness/config", dashH.HandleSetProxyPoolFitnessConfig)
+	// WARP egress for the OpenCode free lane (VansRouter port).
+	r.Get("/api/proxy-pools/warp", dashH.HandleGetWarpEgress)
+	r.Post("/api/proxy-pools/warp/rotate", dashH.HandleRotateWarpEgress)
+	r.Post("/api/proxy-pools/warp/mode", dashH.HandleSetWarpEgressMode)
 	// N14: bulk ingest + probe, keeping the alive entries.
 	r.Post("/api/proxy-pools/{id}/harvest", dashH.HandleHarvestProxyPool)
 	// Free proxy list import: pull a public list into the pool.

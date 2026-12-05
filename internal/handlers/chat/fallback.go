@@ -179,7 +179,7 @@ func (h *ChatHandler) handleAccountFallback(
 				// answer, not the upstream body verbatim.
 				h.markPoolUnfitOnEgressError(ctx, provider, model, &ConnectionData{ProxyPoolID: proxyPoolID}, err)
 				h.recordFreeResilienceOutcome(provider, model, err, time.Since(attemptStart).Milliseconds())
-				return opencodeClosureError(provider, model, err)
+				return h.warpAwareOpencodeClosureError(ctx, provider, model, err)
 			}
 			h.recordFreeResilienceOutcome(provider, model, nil, time.Since(attemptStart).Milliseconds())
 			return nil
@@ -427,6 +427,14 @@ func (h *ChatHandler) handleAccountFallback(
 			// Cooling the account down would mark it unhealthy over an egress
 			// verdict, so the cooldown stays untouched.
 			if isOpencodeFreeTierRefusal(provider, ue) {
+				// Under warp the whole egress is replaced, so there is no
+				// pool to exclude and no other connection to try: every
+				// account behind this lane shares the refused address.
+				// Rotate the container and answer fail-closed (503 +
+				// Retry-After) instead of replaying through it.
+				if h.warpEgressEnabled() {
+					return h.warpRotationError(ctx, provider, model, ue)
+				}
 				if poolID := connData.ProxyPoolID; poolID != "" {
 					log.Warn("fallback", "opencode free-tier refusal, rotating proxy pool",
 						"conn", connObj.ID, "provider", provider, "model", model, "pool", poolID)
@@ -509,7 +517,7 @@ func (h *ChatHandler) handleAccountFallback(
 		return lastErr
 	}
 	if lastErr != nil {
-		return opencodeClosureError(provider, model, lastErr)
+		return h.warpAwareOpencodeClosureError(ctx, provider, model, lastErr)
 	}
 	return fmt.Errorf("no available connections for provider: %s", provider)
 }
@@ -1144,6 +1152,10 @@ func (h *ChatHandler) tryForwardWithConnection(f forwardRequestParams) error {
 	// A connection bound to a pool that cannot serve traffic must fail before
 	// anything is sent: the first request is the one that would otherwise
 	// escape from the real IP while the error only shows on the next attempt.
+	// WARP egress (when armed) is applied here, the one point every dispatch
+	// path shares, so an OpenCode free attempt leaves through the local WARP
+	// container instead of any pool before the client is built.
+	h.applyWarpEgress(provider, connData)
 	httpClient, clientErr := h.getClientForConnection(connData)
 	if clientErr != nil {
 		// Marshalled, not concatenated: the pool name is user-supplied and a

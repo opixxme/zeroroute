@@ -39,7 +39,8 @@ resets with colour-coded quota badges for API keys. Seven more
 serenhope ports close the release: FreePI keyless search, the ZCode
 bonus claim, four aggregator providers, the Anthropic live catalog,
 bulk edit for custom models and API keys, a cookie-format guide in the
-connect modal, and Gemini Free through a public relay.
+connect modal, and Gemini Free through a public relay. One more
+VansRouter port follows: a WARP egress lane for OpenCode free.
 
 ### Added
 - **LoopGuard sequence + text-loop detection (port of VansRouter)** — the
@@ -433,6 +434,22 @@ connect modal, and Gemini Free through a public relay.
   does not control** — for a private session, use gemini-web with your
   own cookie instead. The lane never delegates to gemini-web, even
   when a credential is present: the two providers stay isolated.
+- **WARP egress for OpenCode free (port of VansRouter)** — a local
+  Docker container (`warp-socks`, `ghcr.io/mon-ius/docker-warp-socks`)
+  exposing a loopback proxy at `http://127.0.0.1:9091`, armed per
+  settings key `opencodeEgressMode` (`none` default, `warp`). When
+  armed, OpenCode free requests leave through the container instead of
+  any proxy pool (strict: never direct), and a free-tier refusal
+  rotates the container and answers fail-closed 503 + Retry-After
+  with errorCode `ROTATION_IN_PROGRESS` instead of replaying through
+  the refused address. Rotation is serialized with a 60s cooldown
+  (reused address + wait while inside it) and waits up to 45s for the
+  new container to probe healthy (`warp=on` + `ip=`). Status, manual
+  rotate, and the mode switch live on the Proxy Pools page
+  (`GET/POST /api/proxy-pools/warp*`); env overrides
+  `WARP_EGRESS_CONTAINER/PORT/IMAGE` match the reference. **Eksperimen
+  — rotasi WARP tidak menjamin lolos blokir; VansRouter melaporkan
+  OpenCode tetap 429 dari semua alamat WARP yang dicoba.**
 
 ### Removed
 - **Telegram Group card** from the TopBar resources menu, and the

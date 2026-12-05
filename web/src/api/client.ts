@@ -3321,6 +3321,32 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ enabled }),
     }),
+  // WARP egress for the OpenCode free lane (VansRouter port): a local
+  // Docker container exposing a loopback proxy. Off by default; arming it
+  // routes OpenCode free requests through the container instead of any
+  // proxy pool. Rotation is NOT a promise the gate opens — see the note in
+  // ProxyPoolsView.
+  getWarpEgress: () =>
+    request<{
+      mode: 'none' | 'warp'
+      url: string
+      container: string
+      running: boolean
+      ip: string
+      lastRotation: string
+      cooldownRemainingMs: number
+      dockerAvailable: boolean
+    }>('/api/proxy-pools/warp'),
+  rotateWarpEgress: () =>
+    request<{ ok: boolean; ip?: string; reused?: boolean; retryAfterMs?: number; error?: string }>(
+      '/api/proxy-pools/warp/rotate',
+      { method: 'POST' }
+    ),
+  setWarpEgressMode: (mode: 'none' | 'warp') =>
+    request<{ ok: boolean; mode: 'none' | 'warp' }>('/api/proxy-pools/warp/mode', {
+      method: 'POST',
+      body: JSON.stringify({ mode }),
+    }),
   // N14 harvest: bulk ingest + probe, keeping the alive entries.
   // `signal` lets the panel's Cancel stop waiting: the server still
   // finishes the batch it already received (bounded ~12s by its own probe

@@ -171,6 +171,11 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		r.Get("/proxy-pools/fitness", h.HandleGetProxyPoolFitness)
 		r.Post("/proxy-pools/fitness/clear", h.HandleClearProxyPoolFitness)
 		r.Post("/proxy-pools/fitness/config", h.HandleSetProxyPoolFitnessConfig)
+		// WARP egress for the OpenCode free lane (VansRouter port): status,
+		// manual rotation, and the mode switch (mirrored in the real router).
+		r.Get("/proxy-pools/warp", h.HandleGetWarpEgress)
+		r.Post("/proxy-pools/warp/rotate", h.HandleRotateWarpEgress)
+		r.Post("/proxy-pools/warp/mode", h.HandleSetWarpEgressMode)
 		// N14: bulk ingest + probe (mirrored in the real router — a route
 		// added to one table alone 404s on the other).
 		r.Post("/proxy-pools/{id}/harvest", h.HandleHarvestProxyPool)

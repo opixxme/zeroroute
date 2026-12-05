@@ -24,6 +24,7 @@ func parseSettings(rawData string) (*SettingsData, bool) {
 	applyPromptSettings(s, raw)
 	applyLoopGuardHintSettings(s, raw)
 	applyAntigravitySonnetZeroAutoDisableSettings(s, raw)
+	applyOpenCodeEgressSettings(s, raw)
 	applyTokenSaverExclusions(s, raw)
 	applyHeadroomSettings(s, raw)
 	applyCacheSettings(s, raw)
@@ -214,6 +215,18 @@ func applyLoopGuardHintSettings(s *SettingsData, raw map[string]any) {
 	if v, ok := raw["loopGuardHintEnabled"].(bool); ok {
 		s.LoopGuardHintEnabled = v
 	}
+}
+
+// applyOpenCodeEgressSettings reads the OpenCode egress lane. Only the exact
+// "warp" value arms the WARP container; "none", "" and anything else parse
+// back to "none", so a hand-edited settings blob must never arm a new egress
+// by accident.
+func applyOpenCodeEgressSettings(s *SettingsData, raw map[string]any) {
+	if v, ok := raw["opencodeEgressMode"].(string); ok && v == "warp" {
+		s.OpenCodeEgressMode = "warp"
+		return
+	}
+	s.OpenCodeEgressMode = "none"
 }
 
 // applyAntigravitySonnetZeroAutoDisableSettings reads the Sonnet 4.6

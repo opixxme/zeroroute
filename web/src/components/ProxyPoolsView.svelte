@@ -187,6 +187,81 @@
     }
   }
 
+  // WARP egress (VansRouter port): a local Docker container that exposes a
+  // loopback proxy for the OpenCode free lane only. Off by default; when
+  // armed, OpenCode free requests leave through the container instead of
+  // any proxy pool, and a free-tier refusal rotates the container and
+  // answers 503 + Retry-After instead of replaying.
+  interface WarpEgressState {
+    mode: 'none' | 'warp'
+    url: string
+    container: string
+    running: boolean
+    ip: string
+    lastRotation: string
+    cooldownRemainingMs: number
+    dockerAvailable: boolean
+  }
+  let warp = $state<WarpEgressState>({
+    mode: 'none',
+    url: '',
+    container: '',
+    running: false,
+    ip: '',
+    lastRotation: '',
+    cooldownRemainingMs: 0,
+    dockerAvailable: false,
+  })
+  let warpBusy = $state(false)
+  let warpCooldownSeconds = $derived(Math.ceil(warp.cooldownRemainingMs / 1000))
+
+  async function fetchWarp() {
+    try {
+      warp = await api.getWarpEgress()
+    } catch (err) {
+      console.error('Error fetching WARP egress status:', err)
+    }
+  }
+
+  async function setWarpMode(mode: 'none' | 'warp') {
+    warpBusy = true
+    try {
+      const res = await api.setWarpEgressMode(mode)
+      warp.mode = res.mode
+      notifications.success(
+        mode === 'warp' ? 'WARP egress enabled for OpenCode free' : 'WARP egress disabled'
+      )
+      await fetchWarp()
+    } catch (err) {
+      console.error('Error setting WARP egress mode:', err)
+      notifications.error('Failed to update WARP egress mode')
+    } finally {
+      warpBusy = false
+    }
+  }
+
+  async function rotateWarp() {
+    warpBusy = true
+    try {
+      const res = await api.rotateWarpEgress()
+      if (res.ok) {
+        notifications.success(
+          res.reused
+            ? `WARP address reused (${res.ip || 'unknown'}) — still in cooldown`
+            : `WARP rotated to ${res.ip || 'unknown'}`
+        )
+      } else {
+        notifications.error(res.error || 'WARP rotation failed')
+      }
+      await fetchWarp()
+    } catch (err) {
+      console.error('Error rotating WARP egress:', err)
+      notifications.error('Failed to rotate WARP egress')
+    } finally {
+      warpBusy = false
+    }
+  }
+
   async function fetchProxyPools() {
     try {
       proxyPools = sortPools(await api.getProxyPools(true))
@@ -200,6 +275,7 @@
   onMount(() => {
     fetchProxyPools()
     fetchFitness()
+    fetchWarp()
   })
 
   // Close the Deploy Relay menu on outside click (upstream parity).
@@ -1100,6 +1176,65 @@
           {/each}
         </ul>
       {/if}
+    </Card>
+
+    <!-- WARP egress (VansRouter port): a local Docker container exposing a
+         loopback proxy for the OpenCode free lane only. Off by default; when
+         armed, OpenCode free requests leave through the container instead of
+         any proxy pool, and a free-tier refusal rotates the container and
+         answers 503 + Retry-After instead of replaying. -->
+    <Card>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold">{t('WARP Egress (OpenCode free)')}</h2>
+          <p class="text-xs text-text-muted">
+            {t(
+              'A local Docker container (warp-socks) exposing a loopback proxy. When enabled, OpenCode free requests leave through it instead of any proxy pool.'
+            )}
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <Button size="sm" variant="secondary" disabled={warpBusy} onclick={() => fetchWarp()}>
+            <span class="material-symbols-outlined text-[18px]">refresh</span>{t('Refresh')}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={warpBusy || warp.mode !== 'warp'}
+            onclick={() => rotateWarp()}
+          >
+            {t('Rotate Now')}
+          </Button>
+          <label class="flex items-center gap-2 text-sm text-text-main">
+            {t('WARP egress')}
+            <Toggle
+              checked={warp.mode === 'warp'}
+              disabled={warpBusy}
+              onchange={(checked) => setWarpMode(checked ? 'warp' : 'none')}
+              label={t('WARP egress')}
+            />
+          </label>
+        </div>
+      </div>
+      <p class="mt-3 text-sm text-text-muted">
+        {#if !warp.dockerAvailable}
+          {t('Docker is not available on this host, so the WARP container cannot run.')}
+        {:else if warp.mode === 'none'}
+          {t('Disabled: OpenCode free requests use proxy-pool selection as before.')}
+        {:else if !warp.running}
+          {t('Enabled, but the WARP container is not running — rotate it to start one.')}
+        {:else}
+          {t('Running')} · {warp.ip || t('unknown IP')} · {t('last rotation')}
+          {formatDateTime(warp.lastRotation)}
+          {#if warpCooldownSeconds > 0}
+            · {t('cooldown')} {warpCooldownSeconds}s
+          {/if}
+        {/if}
+      </p>
+      <p class="mt-2 text-xs text-text-muted">
+        Eksperimen — rotasi WARP tidak menjamin lolos blokir; VansRouter melaporkan OpenCode tetap 429
+        dari semua alamat WARP yang dicoba.
+      </p>
     </Card>
 
     <Card>

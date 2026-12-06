@@ -16,6 +16,7 @@ import {
   timeoutMsToSeconds,
   resolveComboStrategy,
   sortComboMembers,
+  moveModelToPosition,
   sortMembersByProvider,
   updateComboStrategy,
   updateFirstTokenTimeout,
@@ -309,6 +310,80 @@ describe('sortComboMembers', () => {
     sortComboMembers(input, 'alphabetical')
     sortComboMembers(input, 'shuffle')
     expect(input).toEqual(copy)
+  })
+})
+
+describe('moveModelToPosition', () => {
+  const models = ['a/one', 'b/two', 'c/three', 'd/four', 'e/five']
+
+  it('moves a model from the bottom to the top', () => {
+    expect(moveModelToPosition(models, 4, 1)).toEqual([
+      'e/five',
+      'a/one',
+      'b/two',
+      'c/three',
+      'd/four'
+    ])
+  })
+
+  it('moves a model down to the last row', () => {
+    expect(moveModelToPosition(models, 0, 5)).toEqual([
+      'b/two',
+      'c/three',
+      'd/four',
+      'e/five',
+      'a/one'
+    ])
+  })
+
+  it('clamps a position past the end to the last row', () => {
+    expect(moveModelToPosition(models, 1, 99)).toEqual([
+      'a/one',
+      'c/three',
+      'd/four',
+      'e/five',
+      'b/two'
+    ])
+  })
+
+  it('clamps a position below 1 to the first row', () => {
+    expect(moveModelToPosition(models, 3, 0)).toEqual([
+      'd/four',
+      'a/one',
+      'b/two',
+      'c/three',
+      'e/five'
+    ])
+    expect(moveModelToPosition(models, 3, -5)).toEqual([
+      'd/four',
+      'a/one',
+      'b/two',
+      'c/three',
+      'e/five'
+    ])
+  })
+
+  it('leaves the list unchanged for the same position', () => {
+    expect(moveModelToPosition(models, 2, 3)).toEqual(models)
+  })
+
+  it('leaves the list unchanged for an invalid source or target', () => {
+    expect(moveModelToPosition(models, -1, 1)).toEqual(models)
+    expect(moveModelToPosition(models, 5, 1)).toEqual(models)
+    expect(moveModelToPosition(models, 1, Number.NaN)).toEqual(models)
+    expect(moveModelToPosition(models, 1, Number.POSITIVE_INFINITY)).toEqual(models)
+  })
+
+  it('floors a fractional position and does not mutate the input', () => {
+    const copy = [...models]
+    expect(moveModelToPosition(models, 4, 2.9)).toEqual([
+      'a/one',
+      'e/five',
+      'b/two',
+      'c/three',
+      'd/four'
+    ])
+    expect(models).toEqual(copy)
   })
 })
 

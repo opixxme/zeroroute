@@ -670,6 +670,19 @@ func validateConnectionBaseURL(r *http.Request, data string) error {
 	return nil
 }
 
+// stripProxyPoolBinding removes the proxy-pool binding from a connection data
+// map. Upstream normalizeProxyPoolUpdate keeps the binding in two places — the
+// top-level proxyPoolId the chat resolver reads and the
+// providerSpecificData.proxyPoolId copy upstream keeps — so unbinding must
+// clear both, or the row still reads bound from one side. Shared by the
+// connection update handler and the pool unbind endpoint.
+func stripProxyPoolBinding(dataMap map[string]any) {
+	delete(dataMap, "proxyPoolId")
+	if psd, ok := dataMap["providerSpecificData"].(map[string]any); ok {
+		delete(psd, "proxyPoolId")
+	}
+}
+
 // HandleUpdateConnection handles PUT /api/connections/{id}.
 // Parses name, priority, isActive, data and calls UpdateProviderConnection or SetConnectionStatus.
 func (h *DashboardHandler) HandleUpdateConnection(w http.ResponseWriter, r *http.Request) {
@@ -842,10 +855,7 @@ func (h *DashboardHandler) HandleUpdateConnection(w http.ResponseWriter, r *http
 			// providerSpecificData.proxyPoolId, while this backend's chat
 			// resolver reads the top-level proxyPoolId.
 			if unbindProxyPool {
-				delete(dataMap, "proxyPoolId")
-				if psd, ok := dataMap["providerSpecificData"].(map[string]any); ok {
-					delete(psd, "proxyPoolId")
-				}
+				stripProxyPoolBinding(dataMap)
 			} else {
 				dataMap["proxyPoolId"] = proxyPoolID
 				mergeMapField(dataMap, "providerSpecificData", map[string]any{"proxyPoolId": proxyPoolID})

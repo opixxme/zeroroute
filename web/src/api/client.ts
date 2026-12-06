@@ -944,6 +944,34 @@ export interface ProxyPool {
   [key: string]: unknown
 }
 
+export interface ProxyPoolBindingConnection {
+  id: string
+  provider: string
+  name: string
+  isActive: boolean
+  /** Data-JSON location the pin was read from. */
+  source: 'proxyPoolId' | 'providerSpecificData.proxyPoolId' | string
+}
+
+export interface ProxyPoolRotatingProvider {
+  provider: string
+  strategy: string
+}
+
+export interface ProxyPoolBindings {
+  pool: { id: string; name: string }
+  connections: ProxyPoolBindingConnection[]
+  strategies: string[]
+  rotatingProviders: ProxyPoolRotatingProvider[]
+  boundConnectionCount: number
+}
+
+export interface ProxyPoolUnbindResult {
+  unbound: number
+  unboundIds: string[]
+  boundConnectionCount: number
+}
+
 /** Payload accepted by POST /api/connections (upstream POST /api/providers). */
 export interface CreateConnectionPayload {
   id?: string
@@ -3373,6 +3401,15 @@ export const api = {
       `/api/proxy-pools/${encodeURIComponent(id)}/test`,
       { method: 'POST' }
     ),
+  // Pool bindings: who still points at a pool, so the operator can unbind
+  // exactly those accounts instead of the provider-wide "None (unbind all)".
+  getProxyPoolBindings: (id: string) =>
+    request<ProxyPoolBindings>(`/api/proxy-pools/${encodeURIComponent(id)}/bindings`),
+  unbindProxyPool: (id: string, connectionIds?: string[]) =>
+    request<ProxyPoolUnbindResult>(`/api/proxy-pools/${encodeURIComponent(id)}/unbind`, {
+      method: 'POST',
+      body: JSON.stringify(connectionIds?.length ? { connectionIds } : {}),
+    }),
   // Proxy-pool fitness: in-memory egress-block marks (MIBP port). A pool
   // marked unfit for a provider::model scope is skipped by the picker until
   // the mark expires (5-minute cooldown).

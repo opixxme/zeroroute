@@ -172,6 +172,8 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		r.Post("/proxy-pools", h.HandleCreateProxyPool)
 		r.Put("/proxy-pools/{id}", h.HandleUpdateProxyPool)
 		r.Delete("/proxy-pools/{id}", h.HandleDeleteProxyPool)
+		r.Get("/proxy-pools/{id}/bindings", h.HandleGetProxyPoolBindings)
+		r.Post("/proxy-pools/{id}/unbind", h.HandleUnbindProxyPool)
 		r.Post("/proxy-pools/{id}/test", h.HandleTestProxyPool)
 		r.Get("/proxy-pools/fitness", h.HandleGetProxyPoolFitness)
 		r.Post("/proxy-pools/fitness/clear", h.HandleClearProxyPoolFitness)

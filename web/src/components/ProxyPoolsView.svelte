@@ -14,6 +14,7 @@
   import MenuItem from '../lib/ui/MenuItem.svelte'
   import CountedSelect from '../lib/ui/CountedSelect.svelte'
   import { api, getAuthHeaders, type ProxyPool } from '../api/client'
+  import ProxyPoolBindingsModal from './ProxyPoolBindingsModal.svelte'
   import { isAbortError } from './connections/boundedSweep'
   import { notifications } from '../lib/notifications'
   import { parseProxyLine } from '../lib/proxy-import'
@@ -111,6 +112,9 @@
     confirmText?: string
     onConfirm: () => Promise<void> | void
   } | null>(null)
+  // Pool whose bindings modal is open. Null closes it; the modal reloads its
+  // rows on every open, so the counts never go stale behind the list.
+  let bindingsPool = $state<ProxyPool | null>(null)
   let relayMenuRef = $state<HTMLDivElement | null>(null)
 
   // Tested pools float to the top (most recently tested first);
@@ -1711,9 +1715,16 @@
                     {#if pool.type === 'netlify'}
                       <Badge size="sm">{t('netlify relay')}</Badge>
                     {/if}
-                    <Badge size="sm">
-                      {pool.boundConnectionCount || 0} bound
-                    </Badge>
+                    <button
+                      type="button"
+                      onclick={() => (bindingsPool = pool)}
+                      class="cursor-pointer rounded-full hover:opacity-75 focus:outline-none focus:ring-1 focus:ring-primary/50"
+                      title={t('View bindings')}
+                    >
+                      <Badge size="sm">
+                        {pool.boundConnectionCount || 0} bound
+                      </Badge>
+                    </button>
                   </div>
                   <p class="text-xs text-text-muted truncate mt-1">{pool.proxyUrl}</p>
                   {#if pool.noProxy}
@@ -2174,5 +2185,11 @@ http://host:port
       {/snippet}
       <p class="text-text-muted whitespace-pre-wrap">{confirmState?.message}</p>
     </Modal>
+
+    <ProxyPoolBindingsModal
+      pool={bindingsPool}
+      onClose={() => (bindingsPool = null)}
+      onUnbound={fetchProxyPools}
+    />
   </div>
 {/if}

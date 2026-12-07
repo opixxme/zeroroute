@@ -1327,6 +1327,31 @@ export interface MonitoringResponse {
   topKeys: MonitoringKeyRow[]
 }
 
+// Admin menu (9Router Pro Priorities 5 + 14 port).
+export interface IPRanking {
+  ip: string
+  requests: number
+  errors: number
+  rateLimited: number
+  lastSeen: string
+  keys: string[]
+  blocked: boolean
+}
+export interface BlockedIP {
+  ip: string
+  reason: string
+  createdAt: string
+  createdBy: string
+}
+export interface LoginLockout {
+  ip: string
+  fails: number
+  locked: boolean
+  lockUntil: string
+  lockLevel: number
+  lastFail: string
+}
+
 // Codex reset credits. `selectionToken` is the field the dashboard selects
 // with; `code` carries the typed refusal the server raised (e.g. no_credit vs
 // nothing_to_reset) so the modal can say which happened.
@@ -3259,6 +3284,30 @@ export const api = {
   /** Monitoring Dashboard payload: counts, server specs, rankings for a window. */
   getMonitoring: (period = '30d') =>
     request<MonitoringResponse>(`/api/monitoring?period=${encodeURIComponent(period)}`),
+
+  // Admin menu (9Router Pro Priorities 5 + 14 port): spam/abuse ranking and
+  // IP blocklist, login lockouts, session revoke.
+  getIPRanking: () => request<IPRanking[]>('/api/admin/ip-ranking'),
+  getIPBlocklist: () => request<BlockedIP[]>('/api/admin/ip-blocklist'),
+  blockIP: (ip: string, reason?: string) =>
+    request<BlockedIP>('/api/admin/ip-blocklist', {
+      method: 'POST',
+      body: JSON.stringify({ ip, reason: reason ?? '' }),
+    }),
+  unblockIP: (ip: string) =>
+    request<{ success: boolean; ip: string }>(`/api/admin/ip-blocklist/${encodeURIComponent(ip)}`, {
+      method: 'DELETE',
+    }),
+  getLoginLockouts: () => request<LoginLockout[]>('/api/admin/login-lockouts'),
+  unlockLoginIP: (ip: string) =>
+    request<{ success: boolean; ip: string }>(
+      `/api/admin/login-lockouts/${encodeURIComponent(ip)}/unlock`,
+      { method: 'POST' }
+    ),
+  revokeSessions: () =>
+    request<{ success: boolean; revokedBefore: number }>('/api/admin/sessions/revoke', {
+      method: 'POST',
+    }),
   /** Paged request rows; period windows the server query (?period=<preset|n>d|n>h). */
   getRequestDetails: (limit = 50, offset = 0, period = '', signal?: AbortSignal) =>
     request<any>(

@@ -257,6 +257,18 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		r.Get("/vault/status", h.HandleGetVaultStatus)
 		r.Post("/vault/rotate", h.HandleRotateVault)
 
+		// Admin menu (9Router Pro Priorities 5 + 14 port): spam/abuse ranking
+		// and IP blocklist, login lockouts, session revoke. Registered here
+		// as well as in internal/handlers/router.go (the real server): the
+		// tests-only table alone would 404 the handlers in production.
+		r.Get("/admin/ip-ranking", h.HandleAdminIPRanking)
+		r.Get("/admin/ip-blocklist", h.HandleAdminListBlocklist)
+		r.Post("/admin/ip-blocklist", h.HandleAdminBlockIP)
+		r.Delete("/admin/ip-blocklist/{ip}", h.HandleAdminUnblockIP)
+		r.Get("/admin/login-lockouts", h.HandleAdminLoginLockouts)
+		r.Post("/admin/login-lockouts/{ip}/unlock", h.HandleAdminUnlockLoginIP)
+		r.Post("/admin/sessions/revoke", h.HandleAdminRevokeSessions)
+
 		// FASE 10.0 Web executor session pool: per-provider status, switch and
 		// manual health pass for the four web-session executors.
 		r.Get("/webexec", h.HandleGetWebExec)

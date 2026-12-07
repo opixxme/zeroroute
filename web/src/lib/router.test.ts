@@ -18,6 +18,8 @@ describe('router', () => {
     expect(pathToTab('/login')).toBe('login')
     expect(pathToTab('/dashboard/monitoring')).toBe('monitoring')
     expect(pathToTab('/monitoring')).toBe('monitoring')
+    expect(pathToTab('/dashboard/admin')).toBe('admin')
+    expect(pathToTab('/admin')).toBe('admin')
     expect(pathToTab('/dashboard/endpoint')).toBe('endpoint')
     expect(pathToTab('/dashboard')).toBe('dashboard')
     expect(pathToTab('/')).toBe('dashboard')
@@ -48,6 +50,7 @@ describe('router', () => {
 
   it('has canonical routes for all tabs in TAB_ROUTES', () => {
     expect(TAB_ROUTES.monitoring).toBe('/dashboard/monitoring')
+    expect(TAB_ROUTES.admin).toBe('/dashboard/admin')
     expect(TAB_ROUTES.endpoint).toBe('/dashboard/endpoint')
     expect(TAB_ROUTES.connections).toBe('/dashboard/providers')
     expect(TAB_ROUTES.combos).toBe('/dashboard/combos')

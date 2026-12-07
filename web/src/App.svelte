@@ -395,6 +395,7 @@
     keys: { title: 'Key Management', description: 'Manage client access to ZeroRoute, not provider credentials' },
     endpoint: { title: 'Endpoints & Tunnels', description: 'API endpoints, tunnels and access settings' },
     monitoring: { title: 'Monitoring', description: 'Live overview — server, usage trend, and top providers, models, and keys' },
+    admin: { title: 'Admin', description: 'Security center, spam & abuse, API keys, system status, and maintenance' },
     connections: { title: 'Providers & Endpoints', description: 'Manage your AI provider connections' },
     combos: { title: 'Combo & Routing', description: 'Model combos and failover strategies' },
     // The two moved tabs are sections of the Usage page, so the TopBar keeps
@@ -705,6 +706,8 @@
               {/await}
             {:else if activeTab === 'monitoring'}
               <LazyView load={() => import('./components/MonitoringView.svelte')} />
+            {:else if activeTab === 'admin'}
+              <LazyView load={() => import('./components/AdminView.svelte')} onNavigate={(next: ActiveTab) => navigate(next)} />
             {:else if activeTab === 'analytics' || activeTab === 'usage-cache' || activeTab === 'usage-compression'}
               <!-- Cache and Compression Analytics are Usage sections (#200);
                    AnalyticsView renders all four sections under one header. -->

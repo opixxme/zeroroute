@@ -60,6 +60,11 @@ type Repo struct {
 	// like perKeyCols above.
 	keyLimitsColsOnce sync.Once
 	keyLimitsCols     bool
+	// rollingQuotaColsOnce/rollingQuotaCols cache whether the apiKeys table
+	// carries the rolling token quota columns (rollingTokenQuota and
+	// friends), probed and cached like keyLimitsCols above.
+	rollingQuotaColsOnce sync.Once
+	rollingQuotaCols     bool
 	// usageTeamColOnce/usageTeamCol cache whether usageHistory carries the
 	// tenant cost-center column (billingTeamId). InsertUsageHistory stamps it
 	// when present and drops the stamp when not, the same degradation the

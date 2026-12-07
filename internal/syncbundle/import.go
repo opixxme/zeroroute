@@ -195,6 +195,10 @@ func importAPIKeys(repo *db.Repo, keys []KeyMeta, count *SectionCount) error {
 			derefInt(k.TokenQuota, 0), derefInt(k.QueueTimeoutMs, 0)); err != nil {
 			return fmt.Errorf("syncbundle.Import: api key %s: budget: %w", k.ID, err)
 		}
+		if err := repo.SetApiKeyRollingQuota(k.ID,
+			derefInt(k.RollingTokenQuota, 0), k.RollingTokenWindow); err != nil {
+			return fmt.Errorf("syncbundle.Import: api key %s: rolling quota: %w", k.ID, err)
+		}
 		if err := repo.SetApiKeyPeriodBudget(k.ID, k.LimitMicros, k.LimitTokens, k.BudgetPeriod, k.AlertPct, k.HardCutoff); err != nil {
 			return fmt.Errorf("syncbundle.Import: api key %s: period budget: %w", k.ID, err)
 		}

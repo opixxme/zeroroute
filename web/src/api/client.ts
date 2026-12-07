@@ -328,6 +328,15 @@ export interface APIKey {
   tokenQuota?: number
   /** Spend recorded against tokenQuota since the budget was last reset (#365). */
   usedTokens?: number
+  /** Rolling token quota (9Router Pro Priority 2): prompt+completion tokens
+      over a sliding window. 0 means unlimited. */
+  rollingTokenQuota?: number
+  /** Sliding window the rolling quota is measured over: '24h' | '7d' |
+      '30d' | 'all' (All-time). Empty means no rolling quota. */
+  rollingTokenQuotaWindow?: string
+  /** Spend recorded against the rolling quota inside its window right now
+      (GET /api/keys). */
+  rollingQuotaUsage?: number
   /** How long a request waits for a free concurrency slot, in ms. 0 uses the server default. */
   queueTimeoutMs?: number
   /** RFC3339 UTC. Empty means the key never expires. */
@@ -386,6 +395,12 @@ export interface APIKeyPolicy {
   rateLimitRpd?: number
   /** Lifetime token budget. 0 means unlimited. */
   tokenQuota?: number
+  /** Rolling token quota (9Router Pro Priority 2): prompt+completion tokens
+      over a sliding window. 0 means unlimited. */
+  rollingTokenQuota?: number
+  /** Sliding window for the rolling quota: '24h' | '7d' | '30d' | 'all'.
+      Empty clears the axis. */
+  rollingTokenQuotaWindow?: string
   /** Concurrency queue timeout in ms. 0 uses the server default. */
   queueTimeoutMs?: number
   /** Per-period budget (F-2). 0 / "" means "not set", which leaves the plan's
@@ -2382,9 +2397,11 @@ export const api = {
    * intact, and the response carries the spend it now has (0).
    * The optional window selects which budget is cleared (port of n9router's
    * per-window usage reset): 'tokens' (default), 'requests' (per-interval
-   * request counter), or 'all' (both). No window means no body, the old call.
+   * request counter), 'rolling' (rolling token quota window), or 'all'
+   * (tokens, requests and rolling together). No window means no body, the
+   * old call.
    */
-  resetApiKeyQuota: (id: string, window?: 'tokens' | 'requests' | 'all') =>
+  resetApiKeyQuota: (id: string, window?: 'tokens' | 'requests' | 'rolling' | 'all') =>
     request<{
       status: string
       id: string
@@ -2392,7 +2409,9 @@ export const api = {
       usedTokens: number
       usedRequests?: number
       tokenQuota: number
+      rollingQuotaUsage?: number
       quotaResetId: number
+      rollingQuotaResetId?: number
     }>(`/api/keys/${encodeURIComponent(id)}/reset-quota`, {
       method: 'POST',
       body: window ? JSON.stringify({ window }) : undefined,
@@ -2421,6 +2440,15 @@ export const api = {
       rateLimitRpd: number
       usage: KeyRateLimitUsage
     }>(`/api/keys/${encodeURIComponent(id)}/rate-limit-usage`),
+  // Rolling token quota live usage for one key (GET /api/keys/{id}/token-quota-usage).
+  getApiKeyTokenQuotaUsage: (id: string) =>
+    request<{
+      id: string
+      rollingTokenQuota: number
+      rollingTokenQuotaWindow: string
+      usage: number
+      resetAt: string
+    }>(`/api/keys/${encodeURIComponent(id)}/token-quota-usage`),
   getApiKeyModels: (id: string) =>
     request<{ id: string; models: string[] }>(`/api/keys/${encodeURIComponent(id)}/models`),
   setApiKeyModels: (id: string, models: string[]) =>

@@ -21,6 +21,7 @@ import (
 	"zrouterx/proxy/internal/models"
 	"zrouterx/proxy/internal/observ"
 	"zrouterx/proxy/internal/policy"
+	"zrouterx/proxy/internal/quota"
 )
 
 // RateLimiter implements per-key rate limiting with sliding window RPM,
@@ -78,6 +79,11 @@ type RateLimiter struct {
 	// short-circuit means a nil reader is never dereferenced for a key that
 	// has no budget configured.
 	budgetSpend atomic.Pointer[budget.Reader]
+	// rollingQuotaSpend reads a key's tokens inside its rolling window
+	// (9Router Pro Priority 2). Atomic like budgetSpend; nil means no
+	// rolling reader is wired, and the engine fail-opens for a key that
+	// has a rolling quota configured.
+	rollingQuotaSpend atomic.Pointer[quota.Reader]
 }
 
 // waitQueue is the FIFO of parked requests for one key.
@@ -190,6 +196,29 @@ func (rl *RateLimiter) budgetReader() budget.Reader {
 		return nil
 	}
 	p := rl.budgetSpend.Load()
+	if p == nil {
+		return nil
+	}
+	return *p
+}
+
+// SetRollingQuotaReader wires the rolling-window token reader (9Router Pro
+// Priority 2). Call it before the first request; the atomic pointer keeps
+// a later rewiring safe for readers already measuring a key.
+func (rl *RateLimiter) SetRollingQuotaReader(src quota.Reader) {
+	if rl == nil {
+		return
+	}
+	rl.rollingQuotaSpend.Store(&src)
+}
+
+// rollingQuotaReader returns the wired rolling reader, or nil when none
+// was set.
+func (rl *RateLimiter) rollingQuotaReader() quota.Reader {
+	if rl == nil {
+		return nil
+	}
+	p := rl.rollingQuotaSpend.Load()
 	if p == nil {
 		return nil
 	}
@@ -961,8 +990,11 @@ func RequireRateLimit(rl *RateLimiter, defaults Defaults, usage TokenUsageReader
 			// travels on the request context. It is recorded only when a
 			// budget is actually armed: a key with no budget configured —
 			// which is every key on an install that has not set one — must not
-			// pay a context allocation on the hot path.
-			if limits.Budget.Armed() {
+			// pay a context allocation on the hot path. The rolling quota
+			// reader rides the same context, so a key with only a rolling
+			// quota armed records it too — otherwise rollingQuotaCheck
+			// would find no limiter and fail open on every request.
+			if limits.Budget.Armed() || limits.RollingQuota > 0 {
 				r = withRateLimiter(r, rl)
 			}
 
@@ -980,6 +1012,18 @@ func RequireRateLimit(rl *RateLimiter, defaults Defaults, usage TokenUsageReader
 			// answered with 402 rather than a token-bucket 429 that would send
 			// the client looking at the wrong limit.
 			if budgetCheck(w, r, apiKey, limits) {
+				return
+			}
+			// Rolling token quota (9Router Pro Priority 2): a token budget
+			// over a sliding window (24h/7d/30d/All-time). It runs after the
+			// per-period budget for the same reason — an exhausted key must
+			// not spend a queue slot on its way to a refusal — and before
+			// TPM so an over-quota request is answered with a 429 naming
+			// the quota window rather than a token-bucket 429 that would
+			// send the client looking at the wrong limit. The lifetime
+			// quota already ran first, so when both are set the stricter
+			// one wins.
+			if rollingQuotaCheck(w, r, apiKey, limits) {
 				return
 			}
 
@@ -1387,6 +1431,76 @@ func rejectBudgetExhausted(w http.ResponseWriter, d budget.Decision) {
 			d.Spend.Tokens, d.Limits.LimitTokens, d.Limits.Period))
 }
 
+// rollingQuotaCheck refuses a key that has spent its rolling token quota
+// (9Router Pro Priority 2). It returns true when the request was written
+// a 429 and the handler must stop.
+//
+// It is a token budget like quotaCheck, so it is gated on the key's
+// effective limitKind the same way: a key measured by cost or requests is
+// not token-gated. A failed read fails open for the same reason
+// quotaCheck does — the quota engine returns an empty decision on a read
+// error, and a key with no rolling quota configured never reaches it.
+//
+// The refusal is a 429, not the lifetime quota's 403: a rolling window
+// rolls forward on its own (except All-time), so waiting genuinely helps
+// and Retry-After names when — the same shape rejectRateLimited uses for
+// the speed caps.
+func rollingQuotaCheck(w http.ResponseWriter, r *http.Request, apiKey *models.APIKey, limits Limits) bool {
+	if limits.RollingQuota <= 0 || limits.RollingWindow == "" || apiKey == nil || apiKey.ID == "" {
+		return false
+	}
+	// A key is measured by exactly one budget once its operator chooses
+	// one (port(serenhope) limitKind): a key switched to cost or requests
+	// is not token-gated, however much of its rolling quota it has spent
+	// — the unselected caps stay stored but unenforced. A key with no
+	// kind chosen keeps the legacy behaviour and is token-gated like
+	// before, the same rule quotaCheck applies to the lifetime quota.
+	if !models.EffectiveLimitKind(apiKey).Enforces(models.LimitKindTokens) {
+		return false
+	}
+	secret := db.LedgerIdentity(apiKey)
+	if secret == "" {
+		return false
+	}
+	reader := rlFromRequest(r)
+	if reader == nil {
+		return false
+	}
+	d := quota.Check(r.Context(), reader.rollingQuotaReader(), apiKey.ID, secret, int64(limits.RollingQuota), limits.RollingWindow, time.Now())
+	if !d.Refuse {
+		return false
+	}
+	log.Warn("rate limit", "rolling token quota exhausted", "key", apiKey.ID, "window", d.Window,
+		"used", d.Used, "quota", d.Quota)
+	observ.IncRateLimitReject("rolling_quota_"+d.Window, apiKey.ID)
+	rejectRollingQuotaExhausted(w, d)
+	return true
+}
+
+// rejectRollingQuotaExhausted answers a key that has spent its rolling
+// token quota.
+//
+// 429 with Retry-After: the window rolls forward, so retrying after the
+// named delay is the honest advice — except for the All-time window,
+// where no Retry-After is sent because waiting never helps there; only an
+// operator reset or a raised ceiling does. The body names the window that
+// refused, so a client holding several keys can tell which budget it hit.
+func rejectRollingQuotaExhausted(w http.ResponseWriter, d quota.Decision) {
+	if !d.ResetAt.IsZero() {
+		secs := int(time.Until(d.ResetAt).Seconds())
+		if secs < 1 {
+			secs = 1
+		}
+		w.Header().Set("Retry-After", strconv.Itoa(secs))
+	}
+	w.Header().Set("X-Rolling-Quota-Window", d.Window)
+	w.Header().Set("X-Rolling-Quota-Limit", strconv.FormatInt(d.Quota, 10))
+	w.Header().Set("X-Rolling-Quota-Used", strconv.FormatInt(d.Used, 10))
+	handlerutil.WriteJSONError(w, http.StatusTooManyRequests,
+		fmt.Sprintf("Rolling token quota exhausted for this API key (%d of %d tokens in %s window).",
+			d.Used, d.Quota, d.Window))
+}
+
 // rejectQuotaExhausted answers a key that has spent its lifetime token budget.
 //
 // A quota is not a per-window rate, so the answer is a plain 403 with the spend
@@ -1472,6 +1586,13 @@ type Limits struct {
 	// enforced before dispatch and is not a per-window rate: it only ever
 	// decreases the key's remaining budget.
 	TokenQuota int
+	// RollingQuota / RollingWindow cap the key's prompt+completion tokens
+	// over a SLIDING window ("24h" | "7d" | "30d" | "all"). Like the
+	// lifetime quota it is a token budget, so it is enforced only when the
+	// key's effective limitKind enforces tokens — unlike the RPH/RPD
+	// speed caps, which ignore limitKind. 0 / "" means "not set".
+	RollingQuota  int
+	RollingWindow string
 	// QueueTimeout is how long a request may wait for a free concurrency slot
 	// before it is refused instead of served.
 	QueueTimeout time.Duration
@@ -1528,6 +1649,15 @@ func limitsFor(apiKey *models.APIKey, d Defaults, plans policy.PlanSource) Limit
 	// budget the budget engine enforces — a different guarantee.
 	if pol.TokenQuota > 0 {
 		out.TokenQuota = pol.TokenQuota
+	}
+	// Rolling token quota (9Router Pro Priority 2): a token budget over a
+	// sliding window, key-only like the lifetime quota. A quota without a
+	// window (or the reverse) resolves to "not set" — policy.Resolve
+	// already enforces that pairing, so an unpaired value here can never
+	// refuse traffic.
+	if pol.RollingTokenQuota > 0 && pol.RollingTokenQuotaWindow != "" {
+		out.RollingQuota = pol.RollingTokenQuota
+		out.RollingWindow = pol.RollingTokenQuotaWindow
 	}
 	// Per-period budget. It comes from the same resolution as everything
 	// else here — global default has no budget axis, so it is plan-then-key

@@ -400,6 +400,11 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	// Key Limits live usage: requests this minute/hour/day, tokens this
 	// minute, in flight — read off the data-plane limiter.
 	r.Get("/api/keys/{id}/rate-limit-usage", dashH.HandleGetApiKeyRateLimitUsage)
+	// Rolling token quota live usage: ceiling, window, spend inside it,
+	// next roll — read off the usage ledger. Registered here as well as in
+	// dashboard.RegisterRoutes (the tests-only table) because a route added
+	// there alone 404s on the real server — the N14 trap.
+	r.Get("/api/keys/{id}/token-quota-usage", dashH.HandleGetApiKeyTokenQuotaUsage)
 	r.Get("/api/keys/{id}/models", dashH.HandleGetApiKeyModels)
 	r.Put("/api/keys/{id}/models", dashH.HandleSetApiKeyModels)
 	// FASE 10.3 per-key model visibility. Registered here as well as in
@@ -881,6 +886,9 @@ func SetupServerRouter(r chi.Router, repo *db.Repo, ts *TokenSaverConfig) *chat.
 	// Usage dashboard reads, so the ceiling and the dashboard cannot disagree
 	// about what a key has spent.
 	rateLimiter.SetBudgetReader(repo)
+	// The rolling token quota (9Router Pro Priority 2) measures the same
+	// ledger over a sliding window, through the same reader shape.
+	rateLimiter.SetRollingQuotaReader(repo)
 	// The fallback itself is read per request, so an operator can raise or drop
 	// a global default without a restart. Only the window, which the live
 	// windows already depend on, is pinned at boot.

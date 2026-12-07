@@ -81,6 +81,18 @@ type APIKey struct {
 	// before it is refused; 0 falls back to the server default.
 	TokenQuota     *int `json:"tokenQuota,omitempty"`
 	QueueTimeoutMs *int `json:"queueTimeoutMs,omitempty"`
+	// Rolling token quota (9Router Pro Priority 2): a token budget over a
+	// SLIDING window — "24h" | "7d" | "30d" | "all" — measured from the
+	// usageHistory ledger like tokenQuota, but bounded by now-window
+	// instead of by lifetime. "all" is the All-time window: the same
+	// measurement as tokenQuota under its own reset mark
+	// (rollingQuotaResetId), so resetting it never forgives the lifetime
+	// quota. 0 / "" means "not set". When both this and tokenQuota are
+	// set, the stricter one wins: the lifetime gate runs first (403) and
+	// this gate second (429). Enforced only when the key's effective
+	// limitKind enforces tokens, like tokenQuota.
+	RollingTokenQuota       *int   `json:"rollingTokenQuota,omitempty"`
+	RollingTokenQuotaWindow string `json:"rollingTokenQuotaWindow,omitempty"`
 	// F-6 Argon2id hashing
 	KeyHash    *string `json:"keyHash,omitempty"`
 	LookupHash *string `json:"lookupHash,omitempty"`

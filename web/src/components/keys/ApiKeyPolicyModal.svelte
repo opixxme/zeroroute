@@ -28,6 +28,12 @@
   // the modal gained alongside the per-window rates. Both read 0 as "unset":
   // no quota, and the server's default queue timeout.
   let tokenQuota = $state(apiKey.tokenQuota ?? 0)
+  // Rolling token quota (9Router Pro Priority 2): a token budget over a
+  // sliding window. '' means the axis is off; a quota without a window (or
+  // the reverse) resolves to "not set" server-side, so the two are saved
+  // together and the window defaults to 24h the moment a quota is typed.
+  let rollingTokenQuota = $state(apiKey.rollingTokenQuota ?? 0)
+  let rollingTokenQuotaWindow = $state(apiKey.rollingTokenQuotaWindow ?? '')
   let queueTimeoutMs = $state(apiKey.queueTimeoutMs ?? 0)
 
   // serenhope per-key governance (port(serenhope)). The same "0 means
@@ -330,6 +336,12 @@
         rateLimitRph: nonNegative(rph),
         rateLimitRpd: nonNegative(rpd),
         tokenQuota: nonNegative(tokenQuota),
+        // Rolling quota: the window travels with the ceiling, and a quota
+        // typed without a window defaults to 24h — saving a ceiling with
+        // no window would silently resolve to "not set" server-side.
+        rollingTokenQuota: nonNegative(rollingTokenQuota),
+        rollingTokenQuotaWindow:
+          nonNegative(rollingTokenQuota) > 0 ? rollingTokenQuotaWindow || '24h' : rollingTokenQuotaWindow,
         queueTimeoutMs: nonNegative(queueTimeoutMs),
         expiresAt: toRFC3339(expiresLocal),
         metadata: metadataValue,
@@ -545,6 +557,41 @@
               class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main x9-field"
             />
             <p class="text-text-subtle mt-1">{t('How long a request waits for a free concurrency slot before it is refused with 429. Leave 0 for the server default.')}</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="pol-rolling-quota" class="block font-semibold text-text-muted mb-1">{t('Rolling token quota')}</label>
+            <input
+              id="pol-rolling-quota"
+              type="number"
+              min="0"
+              step="1"
+              bind:value={rollingTokenQuota}
+              disabled={limitKind !== '' && limitKind !== 'tokens'}
+              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main x9-field disabled:opacity-50"
+            />
+            <p class="text-text-subtle mt-1">{t('Prompt + completion tokens allowed inside the sliding window. Once spent, requests are refused with 429 until the window rolls.')}</p>
+            {#if limitKind !== '' && limitKind !== 'tokens'}
+              <p class="text-text-subtle mt-1">{t('Not enforced — the key is measured by its Limit Type below.')}</p>
+            {/if}
+          </div>
+          <div>
+            <label for="pol-rolling-window" class="block font-semibold text-text-muted mb-1">{t('Rolling window')}</label>
+            <select
+              id="pol-rolling-window"
+              bind:value={rollingTokenQuotaWindow}
+              disabled={limitKind !== '' && limitKind !== 'tokens'}
+              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main x9-field disabled:opacity-50"
+            >
+              <option value="">{t('Off — no rolling quota')}</option>
+              <option value="24h">{t('24 hours')}</option>
+              <option value="7d">{t('7 days')}</option>
+              <option value="30d">{t('30 days')}</option>
+              <option value="all">{t('All-time')}</option>
+            </select>
+            <p class="text-text-subtle mt-1">{t('The window slides from now — tokens older than the window stop counting without waiting for midnight. All-time counts since the last reset.')}</p>
           </div>
         </div>
       </section>

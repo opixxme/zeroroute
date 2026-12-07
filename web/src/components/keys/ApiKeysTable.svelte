@@ -443,6 +443,19 @@
         tone: quotaTone(used, quota),
       })
     }
+    // Rolling token quota (9Router Pro Priority 2): the same spent-side
+    // convention as the lifetime quota, labelled with its window so a 24h
+    // budget reads differently from an All-time one. Same limitKind rule:
+    // only the budget(s) the key is measured by get a badge.
+    if ((kind === '' || kind === 'tokens') && (k.rollingTokenQuota ?? 0) > 0) {
+      const quota = k.rollingTokenQuota ?? 0
+      const used = k.rollingQuotaUsage ?? 0
+      const window = k.rollingTokenQuotaWindow ?? ''
+      badges.push({
+        label: `${compactTokens(used)} / ${compactTokens(quota)} tok/${window}`,
+        tone: quotaTone(used, quota),
+      })
+    }
     if ((k.expiresAt ?? '') !== '') {
       badges.push({ label: isExpired(k) ? 'expired' : 'expires', tone: isExpired(k) ? 'danger' : 'info' })
     }
@@ -479,15 +492,17 @@
   // confirmation, unlike a rotate or a delete. The window selects which
   // budget is cleared (port of n9router's per-window usage reset): token
   // quota, request window, or both.
-  function handleResetQuota(k: APIKey, window: 'tokens' | 'requests' | 'all' = 'tokens') {
+  function handleResetQuota(k: APIKey, window: 'tokens' | 'requests' | 'rolling' | 'all' = 'tokens') {
     return runExclusive(k.id, async () => {
       const res = await api.resetApiKeyQuota(k.id, window)
       const message =
         window === 'requests'
           ? `Request window reset for "${keyLabel(k)}": ${res.usedRequests ?? 0} requests used in the new window.`
-          : window === 'all'
-            ? `Usage reset for "${keyLabel(k)}": token budget and request window cleared.`
-            : `Token budget reset for "${keyLabel(k)}": ${compactTokens(res.usedTokens)} of ${compactTokens(res.tokenQuota)} spent.`
+          : window === 'rolling'
+            ? `Rolling quota reset for "${keyLabel(k)}": ${compactTokens(res.rollingQuotaUsage ?? 0)} spent in the new window.`
+            : window === 'all'
+              ? `Usage reset for "${keyLabel(k)}": token budget, request window and rolling quota cleared.`
+              : `Token budget reset for "${keyLabel(k)}": ${compactTokens(res.usedTokens)} of ${compactTokens(res.tokenQuota)} spent.`
       notifications.success(message)
       refreshKeys()
     })
@@ -878,13 +893,13 @@
           onSelect={() => handleRotate(k)}
         />
 
-        {#if (k.tokenQuota ?? 0) > 0 || (k.requestLimit ?? 0) > 0}
+        {#if (k.tokenQuota ?? 0) > 0 || (k.requestLimit ?? 0) > 0 || (k.rollingTokenQuota ?? 0) > 0}
           <!-- Metered keys get a reset (#365), and it is offered whether or not
                the budget is spent: an operator raising a ceiling for next month
                wants the same control as one clearing an exhausted key. The note
                says what will be cleared. The window is per budget (port of
                n9router's per-window usage reset): token quota, request window,
-               or both at once. -->
+               rolling quota, or all at once. -->
           {#if (k.tokenQuota ?? 0) > 0}
             <MenuItem
               label={t('Reset token quota')}
@@ -901,6 +916,15 @@
               note={String(k.usedRequests ?? 0)}
               disabled={busyId !== null}
               onSelect={() => handleResetQuota(k, 'requests')}
+            />
+          {/if}
+          {#if (k.rollingTokenQuota ?? 0) > 0}
+            <MenuItem
+              label={t('Reset rolling quota')}
+              icon="restart_alt"
+              note={compactTokens(k.rollingQuotaUsage ?? 0)}
+              disabled={busyId !== null}
+              onSelect={() => handleResetQuota(k, 'rolling')}
             />
           {/if}
           {#if (k.tokenQuota ?? 0) > 0 && (k.requestLimit ?? 0) > 0}
@@ -1075,6 +1099,29 @@
         </div>
       {:else}
         <span class="text-text-subtle text-[11px]">unmetered</span>
+      {/if}
+      {@const rollingQuota = k.rollingTokenQuota ?? 0}
+      {@const rollingUsed = k.rollingQuotaUsage ?? 0}
+      {@const rollingWindow = k.rollingTokenQuotaWindow ?? ''}
+      {#if rollingQuota > 0}
+        <!-- Rolling token quota (9Router Pro Priority 2): spend inside the
+             sliding window right now, from GET /api/keys. Refreshes with
+             the key list, like the lifetime bar above it. -->
+        <div class="space-y-1 min-w-[110px] mt-1">
+          <div class="flex justify-between items-center text-[11px]">
+            <span class="text-text-muted">{t('Rolling')} {rollingWindow}</span>
+            <span class="text-text-main font-medium font-mono">
+              {compactTokens(rollingUsed)}
+              <span class="text-text-subtle">/ {compactTokens(rollingQuota)}</span>
+            </span>
+          </div>
+          <div class="w-full h-1.5 glyph-bar-track">
+            <div
+              class="h-1.5 glyph-bar-fill {Math.round((rollingUsed / rollingQuota) * 100) > 90 ? 'glyph-bar-err' : ''}"
+              style="width: {Math.min(100, Math.round((rollingUsed / rollingQuota) * 100))}%"
+            ></div>
+          </div>
+        </div>
       {/if}
       {@const live = k.rateLimitUsage}
       {#if live}

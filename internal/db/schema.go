@@ -386,6 +386,16 @@ var goOnlyColumns = [][3]string{
 	// convention as the F-1 columns above).
 	{"apiKeys", "rateLimitRPH", "INTEGER DEFAULT 0"},
 	{"apiKeys", "rateLimitRPD", "INTEGER DEFAULT 0"},
+	// Rolling token quota (9Router Pro Priority 2): a token budget over a
+	// sliding window. rollingTokenQuota is the ceiling (0 = unset),
+	// rollingTokenQuotaWindow is "24h" | "7d" | "30d" | "all", and
+	// rollingQuotaResetId is the usageHistory row id the window is measured
+	// from — the same row-id mark quotaResetId is for the lifetime quota,
+	// so a reset in the same second as the spend that exhausted the key
+	// still takes effect.
+	{"apiKeys", "rollingTokenQuota", "INTEGER DEFAULT 0"},
+	{"apiKeys", "rollingTokenQuotaWindow", "TEXT DEFAULT ''"},
+	{"apiKeys", "rollingQuotaResetId", "INTEGER DEFAULT 0"},
 	// F-1b Budget & queue: cumulative token quota and how long a request may
 	// wait for a concurrency slot before it is refused.
 	{"apiKeys", "tokenQuota", "INTEGER DEFAULT 0"},

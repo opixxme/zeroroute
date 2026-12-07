@@ -350,6 +350,22 @@ func (r *Repo) SetApiKeyRateLimit(keyID string, rpm, tpm, concurrency, rph, rpd 
 	return nil
 }
 
+// SetApiKeyRollingQuota updates a key's rolling token quota: the ceiling
+// (0 = unset) and the sliding window it is measured over ("24h" | "7d" |
+// "30d" | "all"; "" clears the axis). Key-only, never inherited from a
+// plan — like the lifetime tokenQuota it is a per-key budget, not a
+// template value.
+func (r *Repo) SetApiKeyRollingQuota(keyID string, rollingQuota int, rollingWindow string) error {
+	_, err := r.db.Exec(
+		`UPDATE apiKeys SET rollingTokenQuota = ?, rollingTokenQuotaWindow = ? WHERE id = ?`,
+		rollingQuota, rollingWindow, keyID,
+	)
+	if err != nil {
+		return fmt.Errorf("set api key rolling quota %s: %w", keyID, err)
+	}
+	return nil
+}
+
 // SetApiKeyBudget updates the cumulative token quota and the concurrency-queue
 // timeout for an API key (F-1b).
 //

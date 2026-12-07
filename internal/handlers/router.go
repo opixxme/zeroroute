@@ -228,6 +228,10 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	r.Get("/usage/stats", HandleUsageStats(repo))
 	r.Get("/api/usage/chart", HandleUsageChart(repo))
 	r.Get("/api/usage/dashboard", HandleUsageDashboard(repo))
+	// Monitoring Dashboard (9Router Pro Priority 13 port). Registered here
+	// as well as in dashboard.RegisterRoutes (a tests-only table): a route
+	// registered there alone 404s on the real server.
+	r.Get("/api/monitoring", dashH.HandleMonitoring)
 	r.Get("/api/usage/request-details", HandleRequestDetails(repo))
 	r.Get("/api/usage/export", HandleUsageExport(repo))
 	r.Get("/api/usage/request-details/{id}", HandleRequestDetail(repo))

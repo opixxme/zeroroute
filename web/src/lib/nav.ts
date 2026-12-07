@@ -77,6 +77,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Overview',
     entries: [
       { kind: 'link', id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
+      { kind: 'link', id: 'monitoring', label: 'Monitoring', icon: 'monitoring' },
       { kind: 'link', id: 'analytics', label: 'Usage', icon: 'bar_chart' },
     ],
   },
@@ -220,6 +221,7 @@ export const NAV_PRESETS: NavPresetDef[] = [
     label: 'Super Lite',
     hint: 'Dashboard, Providers, Key Management, Usage and Settings',
     visible: ['dashboard', 'connections', 'keys', 'analytics', 'settings'],
+    visible: ['monitoring', 'endpoint', 'connections', 'combos', 'analytics', 'settings', 'security'],
   },
 ]
 

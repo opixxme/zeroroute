@@ -349,6 +349,10 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		// Usage & Quotas
 		r.Get("/usage/providers", h.HandleGetUsageProviders)
 		r.Get("/usage/{connectionId}", h.HandleGetConnectionUsage)
+		// Monitoring Dashboard (9Router Pro Priority 13 port). Registered
+		// here as well as in internal/handlers/router.go (the real server):
+		// the tests-only table alone would 404 the handler in production.
+		r.Get("/monitoring", h.HandleMonitoring)
 		// Per-account health monitor (last 100 chat outcomes per connection).
 		r.Get("/quota/health", h.HandleGetAccountHealth)
 		// Codex reset credits. These sit one segment deeper than the

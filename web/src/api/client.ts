@@ -1272,6 +1272,61 @@ export interface UsageDashboardResponse {
   lifetime: UsageLifetime | null
 }
 
+// Monitoring Dashboard (9Router Pro Priority 13 port). Every number comes
+// from the live ledger, the live tables, or the live host; an empty window
+// reads as zeros and empty lists.
+export interface MonitoringCounts {
+  providers: number
+  proxyPools: number
+  combos: number
+  apiKeys: number
+}
+export interface MonitoringServer {
+  cpuCores: number
+  goVersion: string
+  memAllocMB: number
+  memSysMB: number
+  diskTotalGB: number
+  diskFreeGB: number
+  diskPath: string
+  uptimeSeconds: number
+}
+export interface MonitoringProviderRow {
+  provider: string
+  requests: number
+  errors: number
+  tokens: number
+  cost: number
+}
+export interface MonitoringModelRow {
+  provider: string
+  model: string
+  requests: number
+  tokens: number
+  cost: number
+}
+export interface MonitoringFastestRow {
+  provider: string
+  avgMs: number
+  avgTtftMs: number
+  samples: number
+}
+export interface MonitoringKeyRow {
+  clientKey: string
+  name: string
+  requests: number
+  tokens: number
+}
+export interface MonitoringResponse {
+  period: string
+  counts: MonitoringCounts
+  server: MonitoringServer
+  topProviders: MonitoringProviderRow[]
+  topModels: MonitoringModelRow[]
+  fastestProviders: MonitoringFastestRow[]
+  topKeys: MonitoringKeyRow[]
+}
+
 // Codex reset credits. `selectionToken` is the field the dashboard selects
 // with; `code` carries the typed refusal the server raised (e.g. no_credit vs
 // nothing_to_reset) so the modal can say which happened.
@@ -3201,6 +3256,9 @@ export const api = {
     ),
   /** Details-section dashboard payload: heatmap days, lifetime cards, node health. */
   getUsageDashboard: () => request<UsageDashboardResponse>('/api/usage/dashboard'),
+  /** Monitoring Dashboard payload: counts, server specs, rankings for a window. */
+  getMonitoring: (period = '30d') =>
+    request<MonitoringResponse>(`/api/monitoring?period=${encodeURIComponent(period)}`),
   /** Paged request rows; period windows the server query (?period=<preset|n>d|n>h). */
   getRequestDetails: (limit = 50, offset = 0, period = '', signal?: AbortSignal) =>
     request<any>(

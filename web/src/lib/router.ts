@@ -3,6 +3,7 @@
 export type ActiveTab =
   | 'login'
   | 'dashboard'
+  | 'monitoring'
   | 'endpoint'
   | 'connections'
   | 'combos'
@@ -40,6 +41,7 @@ export type ActiveTab =
 export const TAB_ROUTES: Record<ActiveTab, string> = {
   login: '/login',
   dashboard: '/dashboard',
+  monitoring: '/dashboard/monitoring',
   endpoint: '/dashboard/endpoint',
   connections: '/dashboard/providers',
   combos: '/dashboard/combos',
@@ -78,6 +80,8 @@ const ROUTE_TO_TAB: Record<string, ActiveTab> = {
   // overview and endpoint configuration
   '/': 'dashboard',
   '/dashboard': 'dashboard',
+  '/dashboard/monitoring': 'monitoring',
+  '/monitoring': 'monitoring',
   '/dashboard/endpoint': 'endpoint',
   '/endpoint': 'endpoint',
 
@@ -244,6 +248,7 @@ export function pathToTab(pathname: string): ActiveTab {
     return ROUTE_TO_TAB[normalized]
   }
   if (normalized.includes('login')) return 'login'
+  if (normalized.includes('monitoring')) return 'monitoring'
   if (normalized.includes('endpoint')) return 'endpoint'
   if (normalized.includes('embedding')) return 'media-embedding'
   if (normalized.includes('image')) return 'media-image'

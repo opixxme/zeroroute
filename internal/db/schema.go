@@ -354,6 +354,19 @@ func coreSchema() []tableDef {
 				"CREATE INDEX IF NOT EXISTS idx_batches_input_file ON batches(input_file_id)",
 			},
 		},
+		{
+			// ipBlacklist holds the operator-managed IP blocklist for the
+			// Admin spam/abuse panel (9Router Pro Priority 5 port). Blocked
+			// IPs are refused with 403 on every public LLM endpoint before
+			// any provider call; the dashboard login is never gated by it.
+			name: "ipBlacklist",
+			columns: [][2]string{
+				{"ip", "TEXT PRIMARY KEY"},
+				{"reason", "TEXT NOT NULL DEFAULT ''"},
+				{"createdAt", "TEXT NOT NULL"},
+				{"createdBy", "TEXT NOT NULL DEFAULT ''"},
+			},
+		},
 	}
 }
 

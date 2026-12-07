@@ -214,6 +214,8 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		// internal/handlers/router.go (the real server): the tests-only
 		// table alone would 404 the handler in tests.
 		r.Post("/keys/{id}/reset-quota", h.HandleResetApiKeyQuota)
+		// Key Limits live usage (mirrored in the real router above).
+		r.Get("/keys/{id}/rate-limit-usage", h.HandleGetApiKeyRateLimitUsage)
 		r.Get("/keys/{id}/models", h.HandleGetApiKeyModels)
 		r.Put("/keys/{id}/models", h.HandleSetApiKeyModels)
 		// FASE 10.3 model visibility: the per-key hide list. One segment beside

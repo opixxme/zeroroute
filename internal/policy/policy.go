@@ -42,6 +42,15 @@ type EffectivePolicy struct {
 	TPM    int
 	// Concurrency caps how many requests the key may have in flight.
 	Concurrency int
+	// RPH/RPD cap requests per hour / per day (Key Limits). They are
+	// key-only: a plan template carries no hour/day columns, so there is
+	// no plan layer to resolve them from — applyKeyOverrides is the only
+	// source. Like RPM they are SPEED limits, enforced independently of
+	// LimitKind: LimitKind picks which BUDGET (tokens/cost/requests) the
+	// key is measured by, and a speed cap is not a budget, so choosing
+	// "cost" never switches an RPH/RPD cap off.
+	RPH int
+	RPD int
 	// QueueTimeoutMs is a per-key wait budget for a free concurrency slot.
 	QueueTimeoutMs int
 	// TokenQuota caps the key's cumulative prompt+completion tokens across
@@ -122,6 +131,16 @@ func applyKeyOverrides(out *EffectivePolicy, key *models.APIKey) {
 	}
 	if v := derefInt(key.RateLimitConcurrency); v > 0 {
 		out.Concurrency = v
+	}
+	// Key Limits (requests/hour, requests/day): speed limits, resolved
+	// here like RPM — a positive key column wins, 0 means "not set".
+	// They deliberately ignore LimitKind (see the EffectivePolicy field
+	// comment): a budget choice must never silently lift a speed cap.
+	if v := derefInt(key.RateLimitRPH); v > 0 {
+		out.RPH = v
+	}
+	if v := derefInt(key.RateLimitRPD); v > 0 {
+		out.RPD = v
 	}
 	if v := derefInt(key.QueueTimeoutMs); v > 0 {
 		out.QueueTimeoutMs = v

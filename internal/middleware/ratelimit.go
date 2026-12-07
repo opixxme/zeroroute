@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -24,11 +25,32 @@ import (
 
 // RateLimiter implements per-key rate limiting with sliding window RPM,
 // token bucket TPM, and concurrency control, plus a FIFO request queue.
+//
+// AUDIT (2026-12-07, Key Limits): RPM, TPM and concurrency were already
+// enforced here before this feature — RPM as a sliding window of rl.window
+// (1 minute by default), TPM as a token bucket, concurrency as an in-flight
+// counter with a FIFO queue — and rejectRateLimited already sent Retry-After,
+// but its body never named which limit tripped. Requests/hour and
+// requests/day did NOT exist: this file adds them as two more sliding
+// windows (hourWindows/dayWindows) on the same limiter, admitted by
+// CheckHourDay before TPM/Acquire so a refused request consumes no other
+// budget, and refunded by RefundHourDay when the queue later refuses it.
+// Windows are in-memory only and reset on restart, like the RPM window.
 type RateLimiter struct {
 	mu      sync.Mutex
 	windows map[string]*slidingWindow
-	tokens  map[string]*tokenBucket
-	active  map[string]*int32
+	// hourWindows/dayWindows are the Key Limits windows: requests per hour
+	// and per day per key, sliding like the RPM window. They are separate
+	// maps (not a second RateLimiter) so one eviction pass bounds them all.
+	hourWindows map[string]*slidingWindow
+	dayWindows  map[string]*slidingWindow
+	// minuteTokens counts the prompt tokens charged to a key in the current
+	// wall-clock minute, for the live-usage snapshot. It tracks the TPM
+	// charge (an estimate, see estimatePromptTokens), not metered usage, so
+	// a key with no TPM limit reads 0 here rather than an invented number.
+	minuteTokens map[string]*minuteTokenUsage
+	tokens       map[string]*tokenBucket
+	active       map[string]*int32
 	// queues holds each key's waiting queue. A request that cannot be admitted
 	// immediately is parked at the tail and granted at the head, in arrival
 	// order, when a slot frees or the RPM window rolls forward — the FIFO
@@ -88,19 +110,44 @@ type tokenBucket struct {
 	lastRefill time.Time
 }
 
+// minuteTokenUsage is one key's TPM-charged prompt tokens in a wall-clock
+// minute. The minute rolls by truncation, not by a sliding window: the
+// dashboard shows "tokens this minute", and a sliding sum would answer a
+// different question.
+type minuteTokenUsage struct {
+	minute time.Time
+	tokens int
+}
+
+// KeyRateUsage is the live per-key usage the Endpoint page renders: requests
+// in the current minute/hour/day windows, TPM-charged tokens this minute,
+// and requests currently in flight. All five numbers come from this limiter's
+// in-memory state, so they describe the windows the gate enforces — not a
+// ledger read that could disagree with them.
+type KeyRateUsage struct {
+	RequestsMinute int `json:"requestsMinute"`
+	RequestsHour   int `json:"requestsHour"`
+	RequestsDay    int `json:"requestsDay"`
+	TokensMinute   int `json:"tokensMinute"`
+	InFlight       int `json:"inFlight"`
+}
+
 // NewRateLimiter creates a new rate limiter with the given window size.
 func NewRateLimiter(window time.Duration) *RateLimiter {
 	if window <= 0 {
 		window = time.Minute
 	}
 	return &RateLimiter{
-		windows:       make(map[string]*slidingWindow),
-		tokens:        make(map[string]*tokenBucket),
-		active:        make(map[string]*int32),
-		queues:        make(map[string]*waitQueue),
-		windowTimers:  make(map[string]*time.Timer),
-		window:        window,
-		maxKeys:       10000,
+		windows:      make(map[string]*slidingWindow),
+		hourWindows:  make(map[string]*slidingWindow),
+		dayWindows:   make(map[string]*slidingWindow),
+		minuteTokens: make(map[string]*minuteTokenUsage),
+		tokens:       make(map[string]*tokenBucket),
+		active:       make(map[string]*int32),
+		queues:       make(map[string]*waitQueue),
+		windowTimers: make(map[string]*time.Timer),
+		window:       window,
+		maxKeys:      10000,
 		maxQueueDepth: DefaultMaxQueueDepth,
 	}
 }
@@ -569,6 +616,14 @@ func (rl *RateLimiter) RefundTPM(keyID string, tpm, amount int) {
 	if bucket.tokens > float64(tpm) {
 		bucket.tokens = float64(tpm)
 	}
+	// The charge never reached a request, so it leaves the live-usage
+	// minute count with it.
+	if u, ok := rl.minuteTokens[keyID]; ok && u != nil && u.minute.Equal(time.Now().Truncate(time.Minute)) {
+		u.tokens -= amount
+		if u.tokens < 0 {
+			u.tokens = 0
+		}
+	}
 }
 
 func (rl *RateLimiter) rpmRetryAfter(keyID string, now time.Time) int {
@@ -586,6 +641,171 @@ func (rl *RateLimiter) rpmRetryAfter(keyID string, now time.Time) int {
 		retryAfter = 0
 	}
 	return int(retryAfter.Seconds()) + 1
+}
+
+// Key Limits: requests per hour / per day.
+//
+// Both are sliding windows over the same stamp lists RPM uses, sized at one
+// hour and one day rather than rl.window. The check and the stamp are one
+// atomic step under rl.mu: a request that passes the hour cap but fails the
+// day cap must not leave a spent hour stamp behind, and two concurrent
+// requests at the boundary must count exactly two admissions.
+//
+// A refused request consumes nothing here, and the middleware refunds the
+// stamps (RefundHourDay) when the queue later refuses an admitted request,
+// so the windows count requests that were actually served, not attempts.
+func (rl *RateLimiter) CheckHourDay(keyID string, rph, rpd int) (ok bool, retryAfter int, scope string) {
+	if rl == nil || keyID == "" || (rph <= 0 && rpd <= 0) {
+		return true, 0, ""
+	}
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	now := time.Now()
+	if rph > 0 && !rl.windowHasRoomInLocked(rl.hourWindows, keyID, rph, time.Hour, now) {
+		return false, rl.retryAfterInLocked(rl.hourWindows, keyID, time.Hour, now), "rph"
+	}
+	if rpd > 0 && !rl.windowHasRoomInLocked(rl.dayWindows, keyID, rpd, 24*time.Hour, now) {
+		return false, rl.retryAfterInLocked(rl.dayWindows, keyID, 24*time.Hour, now), "rpd"
+	}
+	if rph > 0 {
+		rl.recordStampInLocked(rl.hourWindows, keyID, now)
+	}
+	if rpd > 0 {
+		rl.recordStampInLocked(rl.dayWindows, keyID, now)
+	}
+	return true, 0, ""
+}
+
+// RefundHourDay gives back the hour/day stamps CheckHourDay took for a
+// request the queue then refused. The stamps are the most recent ones in
+// each window — the admission just made — so popping the tail is exact as
+// long as no other admission for the same key interleaved, which the lock
+// guarantees only for the pop itself; a concurrent admission between check
+// and refund pops that admission's stamp instead, which still leaves the
+// count right by one, the quantity that matters.
+func (rl *RateLimiter) RefundHourDay(keyID string) {
+	if rl == nil || keyID == "" {
+		return
+	}
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	rl.popStampLocked(rl.hourWindows, keyID)
+	rl.popStampLocked(rl.dayWindows, keyID)
+}
+
+// UsageSnapshot reports the live admission state of one key for the Endpoint
+// page: requests in the current minute/hour/day windows, TPM-charged tokens
+// this minute, and requests currently in flight. Stale stamps are excluded
+// like Snapshot does; the minute-token count rolls on the wall-clock minute.
+func (rl *RateLimiter) UsageSnapshot(keyID string) KeyRateUsage {
+	if rl == nil || keyID == "" {
+		return KeyRateUsage{}
+	}
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+	now := time.Now()
+	out := KeyRateUsage{
+		RequestsMinute: rl.windowCountInLocked(rl.windows, keyID, rl.window, now),
+		RequestsHour:   rl.windowCountInLocked(rl.hourWindows, keyID, time.Hour, now),
+		RequestsDay:    rl.windowCountInLocked(rl.dayWindows, keyID, 24*time.Hour, now),
+	}
+	if u, ok := rl.minuteTokens[keyID]; ok && u != nil && u.minute.Equal(now.Truncate(time.Minute)) {
+		out.TokensMinute = u.tokens
+	}
+	if counter, ok := rl.active[keyID]; ok && counter != nil {
+		out.InFlight = int(atomic.LoadInt32(counter))
+	}
+	return out
+}
+
+// windowHasRoomInLocked is windowHasRoomLocked for an arbitrary window map
+// and duration, compacting expired stamps as a side effect.
+func (rl *RateLimiter) windowHasRoomInLocked(m map[string]*slidingWindow, keyID string, limit int, dur time.Duration, now time.Time) bool {
+	window := rl.windowInLocked(m, keyID)
+	cutoff := now.Add(-dur)
+	valid := window.stamps[:0]
+	for _, t := range window.stamps {
+		if t.After(cutoff) {
+			valid = append(valid, t)
+		}
+	}
+	window.stamps = valid
+	return len(window.stamps) < limit
+}
+
+// windowCountInLocked counts the live stamps in one window without mutating
+// it, so a dashboard read never extends a window's life.
+func (rl *RateLimiter) windowCountInLocked(m map[string]*slidingWindow, keyID string, dur time.Duration, now time.Time) int {
+	window, ok := m[keyID]
+	if !ok || window == nil {
+		return 0
+	}
+	cutoff := now.Add(-dur)
+	n := 0
+	for _, t := range window.stamps {
+		if t.After(cutoff) {
+			n++
+		}
+	}
+	return n
+}
+
+// recordStampInLocked appends a stamp to one window. Unlike the RPM path it
+// does not run eviction: hour/day stamps are only ever written by
+// CheckHourDay, which runs after the RPM admission already bounded the maps.
+func (rl *RateLimiter) recordStampInLocked(m map[string]*slidingWindow, keyID string, now time.Time) {
+	window := rl.windowInLocked(m, keyID)
+	window.stamps = append(window.stamps, now)
+}
+
+// retryAfterInLocked is rpmRetryAfter for an arbitrary window: seconds until
+// the oldest live stamp rolls out of it, plus one.
+func (rl *RateLimiter) retryAfterInLocked(m map[string]*slidingWindow, keyID string, dur time.Duration, now time.Time) int {
+	window, ok := m[keyID]
+	if !ok || window == nil || len(window.stamps) == 0 {
+		return 1
+	}
+	oldest := window.stamps[0]
+	retryAfter := dur - now.Sub(oldest)
+	if retryAfter < 0 {
+		retryAfter = 0
+	}
+	return int(retryAfter.Seconds()) + 1
+}
+
+// popStampLocked drops the most recent stamp from one window, if any.
+func (rl *RateLimiter) popStampLocked(m map[string]*slidingWindow, keyID string) {
+	window, ok := m[keyID]
+	if !ok || window == nil || len(window.stamps) == 0 {
+		return
+	}
+	window.stamps = window.stamps[:len(window.stamps)-1]
+}
+
+// windowInLocked returns (creating) the sliding window for a key in a map.
+func (rl *RateLimiter) windowInLocked(m map[string]*slidingWindow, keyID string) *slidingWindow {
+	window, exists := m[keyID]
+	if !exists {
+		window = &slidingWindow{}
+		m[keyID] = window
+	}
+	return window
+}
+
+// recordMinuteTokensLocked adds a TPM charge to the key's current-minute
+// token count. Provider-scope charges (key "prov:...") are not a client's
+// tokens and are skipped. Must run under rl.mu.
+func (rl *RateLimiter) recordMinuteTokensLocked(keyID string, tokens int, now time.Time) {
+	if tokens <= 0 || strings.HasPrefix(keyID, "prov:") {
+		return
+	}
+	minute := now.Truncate(time.Minute)
+	u, ok := rl.minuteTokens[keyID]
+	if !ok || u == nil || !u.minute.Equal(minute) {
+		u = &minuteTokenUsage{minute: minute}
+		rl.minuteTokens[keyID] = u
+	}
+	u.tokens += tokens
 }
 
 func (rl *RateLimiter) checkTPM(keyID string, tpm int, tokens int, now time.Time) bool {
@@ -617,6 +837,9 @@ func (rl *RateLimiter) checkTPM(keyID string, tpm int, tokens int, now time.Time
 	}
 
 	bucket.tokens -= float64(tokens)
+	// The live-usage counter tracks what TPM actually charged, so a refused
+	// request (above) never lands in it.
+	rl.recordMinuteTokensLocked(keyID, tokens, now)
 	return true
 }
 
@@ -674,6 +897,9 @@ func (rl *RateLimiter) evictIfNeededLocked(keep string) {
 			continue
 		}
 		delete(rl.windows, k)
+		delete(rl.hourWindows, k)
+		delete(rl.dayWindows, k)
+		delete(rl.minuteTokens, k)
 		delete(rl.tokens, k)
 		delete(rl.active, k)
 		delete(rl.queues, k)
@@ -770,6 +996,23 @@ func RequireRateLimit(rl *RateLimiter, defaults Defaults, usage TokenUsageReader
 				}
 			}
 
+			// Key Limits (requests/hour, requests/day) are checked after TPM
+			// and before the queue, so a request refused here has consumed
+			// neither a TPM charge nor an RPM stamp nor a queue slot. The
+			// stamps are refunded below if the queue then refuses it, for
+			// the same reason the TPM charge is.
+			hourDayAdmitted := false
+			if limits.RPH > 0 || limits.RPD > 0 {
+				if ok, retryAfter, scope := rl.CheckHourDay(apiKey.ID, limits.RPH, limits.RPD); !ok {
+					if pendingTPM > 0 {
+						rl.RefundTPM(apiKey.ID, limits.TPM, pendingTPM)
+					}
+					rejectRateLimited(w, apiKey.ID, limits, retryAfter, scope)
+					return
+				}
+				hourDayAdmitted = true
+			}
+
 			// RPM + concurrency: admit now if there is room, otherwise wait in
 			// FIFO order up to the key's queue timeout. The caller's context is
 			// passed so a client that hangs up leaves the queue instead of being
@@ -783,6 +1026,9 @@ func RequireRateLimit(rl *RateLimiter, defaults Defaults, usage TokenUsageReader
 				// never served.
 				if pendingTPM > 0 {
 					rl.RefundTPM(apiKey.ID, limits.TPM, pendingTPM)
+				}
+				if hourDayAdmitted {
+					rl.RefundHourDay(apiKey.ID)
 				}
 				rejectRateLimited(w, apiKey.ID, limits, queueRetryAfter(limits), queueScope(limits))
 				return
@@ -1217,6 +1463,11 @@ type Limits struct {
 	RPM         int
 	TPM         int
 	Concurrency int
+	// RPH/RPD are the Key Limits caps: requests per hour / per day. They
+	// are speed limits like RPM, enforced independently of LimitKind — see
+	// policy.EffectivePolicy — so a budget choice never lifts them.
+	RPH int
+	RPD int
 	// TokenQuota caps the key's cumulative prompt+completion tokens. It is
 	// enforced before dispatch and is not a per-window rate: it only ever
 	// decreases the key's remaining budget.
@@ -1259,6 +1510,17 @@ func limitsFor(apiKey *models.APIKey, d Defaults, plans policy.PlanSource) Limit
 	}
 	if pol.Concurrency > 0 {
 		out.Concurrency = pol.Concurrency
+	}
+	// Key Limits (requests/hour, requests/day) resolve from the same policy
+	// as RPM: the plan layer carries none, so this is the key's own column
+	// whenever it is set. They are NOT gated on LimitKind — a speed cap is
+	// not the budget LimitKind selects, and quotaCheck/budgetCheck are the
+	// only gates that consult it.
+	if pol.RPH > 0 {
+		out.RPH = pol.RPH
+	}
+	if pol.RPD > 0 {
+		out.RPD = pol.RPD
 	}
 	// The quota is a lifetime budget, so it is never taken from the global
 	// fallback and never from a plan: a default token quota would silently cap
@@ -1345,7 +1607,15 @@ func rejectRateLimited(w http.ResponseWriter, keyID string, limits Limits, retry
 	log.Warn("rate limit", "key", keyID, "retryAfter", retryAfter, "scope", scope)
 	observ.IncRateLimitReject(rateLimitScope(scope), keyID)
 
+	// The refusal names the limit that tripped, in the body and in
+	// X-RateLimit-Scope, so a client (or an operator reading the Endpoint
+	// page) can tell a requests/hour cap from an RPM cap without guessing:
+	// the two want different backoffs, and the old generic body hid which
+	// one to wait out. Retry-After stays the seconds until that window
+	// resets; the per-axis X-RateLimit-Limit-* headers name the configured
+	// values, including the new hour/day caps.
 	w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+	w.Header().Set("X-RateLimit-Scope", rateLimitScope(scope))
 	if limits.RPM > 0 {
 		w.Header().Set("X-RateLimit-Limit", strconv.Itoa(limits.RPM))
 		w.Header().Set("X-RateLimit-Limit-RPM", strconv.Itoa(limits.RPM))
@@ -1356,11 +1626,35 @@ func rejectRateLimited(w http.ResponseWriter, keyID string, limits Limits, retry
 	if limits.Concurrency > 0 {
 		w.Header().Set("X-RateLimit-Limit-Concurrency", strconv.Itoa(limits.Concurrency))
 	}
+	if limits.RPH > 0 {
+		w.Header().Set("X-RateLimit-Limit-RPH", strconv.Itoa(limits.RPH))
+	}
+	if limits.RPD > 0 {
+		w.Header().Set("X-RateLimit-Limit-RPD", strconv.Itoa(limits.RPD))
+	}
 	w.Header().Set("X-RateLimit-Remaining", "0")
 	w.Header().Set("X-RateLimit-Reset", strconv.FormatInt(time.Now().Add(time.Duration(retryAfter)*time.Second).Unix(), 10))
 
 	handlerutil.WriteJSONError(w, http.StatusTooManyRequests,
-		fmt.Sprintf("Rate limit exceeded. Retry after %ds.", retryAfter))
+		fmt.Sprintf("Rate limit exceeded (%s). Retry after %ds.", rateLimitLabel(scope), retryAfter))
+}
+
+// rateLimitLabel is the human-readable name of one limit axis, for the 429
+// body. It is the same vocabulary as rateLimitScope, spelled out so a client
+// that only reads the message still knows which cap tripped.
+func rateLimitLabel(scope string) string {
+	switch scope {
+	case "tpm":
+		return "tokens/minute"
+	case "concurrency":
+		return "concurrent requests"
+	case "rph":
+		return "requests/hour"
+	case "rpd":
+		return "requests/day"
+	default:
+		return "requests/minute"
+	}
 }
 
 // rateLimitScope names which axis refused the request, for the metric label.
@@ -1372,7 +1666,7 @@ func rejectRateLimited(w http.ResponseWriter, keyID string, limits Limits, retry
 // common case and would have hidden queue pressure behind the wrong series.
 func rateLimitScope(scope string) string {
 	switch scope {
-	case "rpm", "tpm", "concurrency", "token_quota":
+	case "rpm", "tpm", "concurrency", "token_quota", "rph", "rpd":
 		return scope
 	default:
 		return "rpm"

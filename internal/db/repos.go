@@ -55,6 +55,11 @@ type Repo struct {
 	// per Repo and every key read afterward picks the matching column list.
 	perKeyColsOnce sync.Once
 	perKeyCols     bool
+	// keyLimitsColsOnce/keyLimitsCols cache whether the apiKeys table carries
+	// the Key Limits columns (rateLimitRPH/rateLimitRPD), probed and cached
+	// like perKeyCols above.
+	keyLimitsColsOnce sync.Once
+	keyLimitsCols     bool
 	// usageTeamColOnce/usageTeamCol cache whether usageHistory carries the
 	// tenant cost-center column (billingTeamId). InsertUsageHistory stamps it
 	// when present and drops the stamp when not, the same degradation the

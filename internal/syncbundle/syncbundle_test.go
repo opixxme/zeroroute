@@ -61,7 +61,7 @@ func seedRepo(t *testing.T, repo *db.Repo) {
 		t.Fatalf("seed api key: %v", err)
 	}
 	rpm, tpm, conc := 10, 20, 1
-	if err := repo.SetApiKeyRateLimit("k1", rpm, tpm, conc); err != nil {
+	if err := repo.SetApiKeyRateLimit("k1", rpm, tpm, conc, 0, 0); err != nil {
 		t.Fatalf("seed rate limit: %v", err)
 	}
 	if err := repo.CreateProviderConnection("c1", "openai", "api-key", "Main OpenAI", "sk-provider-secret-value"); err != nil {

@@ -421,6 +421,11 @@
     if ((k.rateLimitConcurrency ?? 0) > 0) {
       badges.push({ label: `${(k.rateLimitConcurrency ?? 0).toLocaleString()} conc`, tone: 'info' })
     }
+    // Key Limits: requests per hour / per day. Speed caps, not budgets, so
+    // they show regardless of limitKind — a key measured by cost still
+    // refuses traffic past its hour cap.
+    if ((k.rateLimitRph ?? 0) > 0) badges.push({ label: `${k.rateLimitRph}/hour`, tone: 'info' })
+    if ((k.rateLimitRpd ?? 0) > 0) badges.push({ label: `${k.rateLimitRpd}/day`, tone: 'info' })
     // The spent side travels with the ceiling (#365): a badge naming only the
     // limit leaves an operator unable to tell a key at 2% of its budget from one
     // that is already refusing traffic, and exhausted reads as danger. Only
@@ -1070,6 +1075,18 @@
         </div>
       {:else}
         <span class="text-text-subtle text-[11px]">unmetered</span>
+      {/if}
+      {@const live = k.rateLimitUsage}
+      {#if live}
+        <!-- Live usage off the data-plane limiter (GET /api/keys): requests
+             in the current minute/hour/day windows, TPM-charged tokens this
+             minute, and requests in flight. Refreshes with the key list. -->
+        <p
+          class="text-[11px] text-text-muted font-mono mt-1"
+          title={t('Live rate-limit usage: requests this minute / hour / day, tokens this minute, in flight')}
+        >
+          {live.requestsMinute}/min · {live.requestsHour}/h · {live.requestsDay}/d · {live.tokensMinute.toLocaleString()} tok/min · {live.inFlight} in flight
+        </p>
       {/if}
     {/snippet}
     {#snippet statusCell(k: APIKey)}

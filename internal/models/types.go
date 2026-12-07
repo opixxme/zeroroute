@@ -68,6 +68,13 @@ type APIKey struct {
 	RateLimitRPM         *int `json:"rateLimitRpm,omitempty"`
 	RateLimitTPM         *int `json:"rateLimitTpm,omitempty"`
 	RateLimitConcurrency *int `json:"rateLimitConcurrency,omitempty"`
+	// Key Limits (per-key rate limits for reselling): requests per hour and
+	// per day, enforced by the same in-memory sliding windows as RPM. 0/nil
+	// = unlimited. These are SPEED limits, not budgets: they are enforced
+	// independently of LimitKind (see policy.Resolve), so a key measured by
+	// cost still cannot burst past its requests/hour cap.
+	RateLimitRPH *int `json:"rateLimitRph,omitempty"`
+	RateLimitRPD *int `json:"rateLimitRpd,omitempty"`
 	// F-1b Budget & queue. TokenQuota caps the key's cumulative
 	// prompt+completion tokens across its lifetime (0 = unlimited).
 	// QueueTimeoutMs is how long a request waits for a free concurrency slot

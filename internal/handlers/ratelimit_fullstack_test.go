@@ -139,7 +139,7 @@ func TestFullStackRPMLimitEnforced(t *testing.T) {
 	if err := repo.CreateApiKey("rpm1", rawKey, "rpm", "m"); err != nil {
 		t.Fatalf("CreateApiKey: %v", err)
 	}
-	if err := repo.SetApiKeyRateLimit("rpm1", 1, 0, 0); err != nil {
+	if err := repo.SetApiKeyRateLimit("rpm1", 1, 0, 0, 0, 0); err != nil {
 		t.Fatalf("SetApiKeyRateLimit: %v", err)
 	}
 

@@ -339,10 +339,10 @@ func (r *Repo) UpdateApiKeyUsage(keyID string) error {
 }
 
 // SetApiKeyRateLimit updates rate limit columns for an API key.
-func (r *Repo) SetApiKeyRateLimit(keyID string, rpm, tpm, concurrency int) error {
+func (r *Repo) SetApiKeyRateLimit(keyID string, rpm, tpm, concurrency, rph, rpd int) error {
 	_, err := r.db.Exec(
-		`UPDATE apiKeys SET rateLimitRPM = ?, rateLimitTPM = ?, rateLimitConcurrency = ? WHERE id = ?`,
-		rpm, tpm, concurrency, keyID,
+		`UPDATE apiKeys SET rateLimitRPM = ?, rateLimitTPM = ?, rateLimitConcurrency = ?, rateLimitRPH = ?, rateLimitRPD = ? WHERE id = ?`,
+		rpm, tpm, concurrency, rph, rpd, keyID,
 	)
 	if err != nil {
 		return fmt.Errorf("set api key rate limit %s: %w", keyID, err)

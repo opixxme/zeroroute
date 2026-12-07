@@ -317,6 +317,13 @@ export interface APIKey {
   rateLimitRpm?: number
   rateLimitTpm?: number
   rateLimitConcurrency?: number
+  /** Key Limits: requests per hour / per day. 0 means unlimited. */
+  rateLimitRph?: number
+  rateLimitRpd?: number
+  /** Live usage off the data-plane limiter (GET /api/keys): requests in the
+      current minute/hour/day windows, TPM-charged tokens this minute, and
+      requests in flight. Absent when the listing was read without a limiter. */
+  rateLimitUsage?: KeyRateLimitUsage
   /** Lifetime prompt+completion token budget. 0 means unlimited. */
   tokenQuota?: number
   /** Spend recorded against tokenQuota since the budget was last reset (#365). */
@@ -362,10 +369,21 @@ export interface APIKey {
   limitKind?: string
 }
 
+export interface KeyRateLimitUsage {
+  requestsMinute: number
+  requestsHour: number
+  requestsDay: number
+  tokensMinute: number
+  inFlight: number
+}
+
 export interface APIKeyPolicy {
   rateLimitRpm?: number
   rateLimitTpm?: number
   rateLimitConcurrency?: number
+  /** Key Limits: requests per hour / per day. 0 means unlimited. */
+  rateLimitRph?: number
+  rateLimitRpd?: number
   /** Lifetime token budget. 0 means unlimited. */
   tokenQuota?: number
   /** Concurrency queue timeout in ms. 0 uses the server default. */
@@ -2392,6 +2410,17 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(policy),
     }),
+  // Key Limits live usage for one key (GET /api/keys/{id}/rate-limit-usage).
+  getApiKeyRateLimitUsage: (id: string) =>
+    request<{
+      id: string
+      rateLimitRpm: number
+      rateLimitTpm: number
+      rateLimitConcurrency: number
+      rateLimitRph: number
+      rateLimitRpd: number
+      usage: KeyRateLimitUsage
+    }>(`/api/keys/${encodeURIComponent(id)}/rate-limit-usage`),
   getApiKeyModels: (id: string) =>
     request<{ id: string; models: string[] }>(`/api/keys/${encodeURIComponent(id)}/models`),
   setApiKeyModels: (id: string, models: string[]) =>

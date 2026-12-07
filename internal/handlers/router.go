@@ -397,6 +397,9 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	r.Put("/api/keys/{id}/toggle", dashH.HandleToggleApiKey)
 	r.Post("/api/keys/{id}/rotate", dashH.HandleRotateApiKey)
 	r.Post("/api/keys/{id}/reset-quota", dashH.HandleResetApiKeyQuota)
+	// Key Limits live usage: requests this minute/hour/day, tokens this
+	// minute, in flight — read off the data-plane limiter.
+	r.Get("/api/keys/{id}/rate-limit-usage", dashH.HandleGetApiKeyRateLimitUsage)
 	r.Get("/api/keys/{id}/models", dashH.HandleGetApiKeyModels)
 	r.Put("/api/keys/{id}/models", dashH.HandleSetApiKeyModels)
 	// FASE 10.3 per-key model visibility. Registered here as well as in

@@ -20,6 +20,8 @@ export interface BulkKeysForm {
   rateLimitRpm: string
   rateLimitTpm: string
   rateLimitConcurrency: string
+  rateLimitRph: string
+  rateLimitRpd: string
   queueTimeoutMs: string
   limitMicros: string
   limitTokens: string
@@ -82,6 +84,8 @@ export function buildApiKeyBulkPatch(form: BulkKeysForm): {
     ['Rate limit (RPM)', form.rateLimitRpm, 'rateLimitRpm', true],
     ['Rate limit (TPM)', form.rateLimitTpm, 'rateLimitTpm', true],
     ['Concurrency', form.rateLimitConcurrency, 'rateLimitConcurrency', true],
+    ['Rate limit (requests/hour)', form.rateLimitRph, 'rateLimitRph', true],
+    ['Rate limit (requests/day)', form.rateLimitRpd, 'rateLimitRpd', true],
     ['Queue timeout (ms)', form.queueTimeoutMs, 'queueTimeoutMs', true],
     ['Budget (USD micros)', form.limitMicros, 'limitMicros', true],
     ['Budget (tokens)', form.limitTokens, 'limitTokens', true],

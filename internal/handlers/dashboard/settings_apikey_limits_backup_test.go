@@ -26,7 +26,7 @@ func TestBackupPreservesApiKeyLimits(t *testing.T) {
 	if err := repo.CreateApiKey("bk1", "sk-backup-abcdefghijklmnop", "backup key", "m"); err != nil {
 		t.Fatalf("CreateApiKey: %v", err)
 	}
-	if err := repo.SetApiKeyRateLimit("bk1", 120, 250000, 8); err != nil {
+	if err := repo.SetApiKeyRateLimit("bk1", 120, 250000, 8, 0, 0); err != nil {
 		t.Fatalf("SetApiKeyRateLimit: %v", err)
 	}
 	if err := repo.SetApiKeyBudget("bk1", 9000000, 45000); err != nil {

@@ -188,7 +188,7 @@ func importAPIKeys(repo *db.Repo, keys []KeyMeta, count *SectionCount) error {
 			}
 		}
 		if err := repo.SetApiKeyRateLimit(k.ID,
-			derefInt(k.RateLimitRPM, 0), derefInt(k.RateLimitTPM, 0), derefInt(k.RateLimitConcurrency, 0)); err != nil {
+			derefInt(k.RateLimitRPM, 0), derefInt(k.RateLimitTPM, 0), derefInt(k.RateLimitConcurrency, 0), derefInt(k.RateLimitRPH, 0), derefInt(k.RateLimitRPD, 0)); err != nil {
 			return fmt.Errorf("syncbundle.Import: api key %s: rate limit: %w", k.ID, err)
 		}
 		if err := repo.SetApiKeyBudget(k.ID,

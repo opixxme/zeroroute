@@ -134,6 +134,13 @@ func (h *DashboardHandler) HandleGetApiKeys(w http.ResponseWriter, r *http.Reque
 			"rateLimitRpm":         intOrZero(k.RateLimitRPM),
 			"rateLimitTpm":         intOrZero(k.RateLimitTPM),
 			"rateLimitConcurrency": intOrZero(k.RateLimitConcurrency),
+			"rateLimitRph":         intOrZero(k.RateLimitRPH),
+			"rateLimitRpd":         intOrZero(k.RateLimitRPD),
+			// Live usage, read off the same limiter the data plane enforces
+			// (nil outside a boot → zeros, never invented): requests in the
+			// current minute/hour/day windows, TPM-charged tokens this
+			// minute, and requests in flight right now.
+			"rateLimitUsage": rateLimitUsageFor(h.Limiter, k.ID),
 			"tokenQuota":           intOrZero(k.TokenQuota),
 			"queueTimeoutMs":       intOrZero(k.QueueTimeoutMs),
 			// F-2 per-period budget. They travel with the row for the same

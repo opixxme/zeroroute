@@ -19,6 +19,11 @@
   let rpm = $state(apiKey.rateLimitRpm ?? 0)
   let tpm = $state(apiKey.rateLimitTpm ?? 0)
   let concurrency = $state(apiKey.rateLimitConcurrency ?? 0)
+  // Key Limits: requests per hour / per day. Same "0 means unlimited"
+  // convention as the minute caps, and like them a speed limit — not the
+  // budget limitKind selects, so they stay enforced whatever kind is set.
+  let rph = $state(apiKey.rateLimitRph ?? 0)
+  let rpd = $state(apiKey.rateLimitRpd ?? 0)
   // The lifetime budget and the concurrency wait are the two governance columns
   // the modal gained alongside the per-window rates. Both read 0 as "unset":
   // no quota, and the server's default queue timeout.
@@ -322,6 +327,8 @@
         rateLimitRpm: nonNegative(rpm),
         rateLimitTpm: nonNegative(tpm),
         rateLimitConcurrency: nonNegative(concurrency),
+        rateLimitRph: nonNegative(rph),
+        rateLimitRpd: nonNegative(rpd),
         tokenQuota: nonNegative(tokenQuota),
         queueTimeoutMs: nonNegative(queueTimeoutMs),
         expiresAt: toRFC3339(expiresLocal),
@@ -483,6 +490,28 @@
               min="0"
               step="1"
               bind:value={concurrency}
+              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main x9-field"
+            />
+          </div>
+          <div>
+            <label for="pol-rph" class="block font-semibold text-text-muted mb-1">{t('Requests / hour')}</label>
+            <input
+              id="pol-rph"
+              type="number"
+              min="0"
+              step="1"
+              bind:value={rph}
+              class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main x9-field"
+            />
+          </div>
+          <div>
+            <label for="pol-rpd" class="block font-semibold text-text-muted mb-1">{t('Requests / day')}</label>
+            <input
+              id="pol-rpd"
+              type="number"
+              min="0"
+              step="1"
+              bind:value={rpd}
               class="w-full bg-surface border border-border rounded-lg px-3 py-2 font-code text-xs text-text-main x9-field"
             />
           </div>

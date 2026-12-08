@@ -16,6 +16,13 @@ func ApplyGeminiSafetySettings(body []byte) ([]byte, error) {
 	if _, present := m["safetySettings"]; present {
 		return body, nil
 	}
+	if m == nil {
+		// A body of "null" unmarshals into a nil map without error, and the
+		// assignment below would panic. The translators upstream of this call
+		// reject such a body today, but a nil guard keeps a remote caller one
+		// refactor away from a 500 instead of a panic.
+		return body, nil
+	}
 	m["safetySettings"] = []map[string]string{
 		{"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_NONE"},
 		{"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_NONE"},

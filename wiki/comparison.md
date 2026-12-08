@@ -6,11 +6,11 @@ section: Under the Hood
 
 # Comparison
 
-How ZRouterX relates to **9Router** (decolua — the JavaScript project it was ported from) and **OmniRoute** (cheaper-inference). Facts only; where no public benchmark exists the wording is *on paper*. Star counts checked live on Nov 14, 2026 (9Router 32,422 · OmniRoute 87,366 · predecessor `yanstd888/9routerx` 68) and move constantly — judge by the feature rows.
+How ZeroRoute relates to **9Router** (decolua — the JavaScript project it was ported from) and **OmniRoute** (cheaper-inference). Facts only; where no public benchmark exists the wording is *on paper*. Star counts checked live on Nov 14, 2026 (9Router 32,422 · OmniRoute 87,366 · predecessor `yanstd888/9routerx` 68) and move constantly — judge by the feature rows.
 
 ## At a glance
 
-| Metric | ZRouterX | 9Router (decolua) | OmniRoute (cheaper-inference) |
+| Metric | ZeroRoute | 9Router (decolua) | OmniRoute (cheaper-inference) |
 |---|---|---|---|
 | Runtime | Single native Go binary + embedded Svelte 5 dashboard | JavaScript / Node.js + Next.js | TypeScript / Node.js |
 | Install | One binary (~48 MB linux-amd64), zero runtime deps | `npm i -g 9router` (6 deps, needs Node) | npm (~105 deps) / Docker / pnpm |
@@ -24,13 +24,13 @@ See [Providers](providers.html) for actual authentication support, [Combos](comb
 for strategy/budget boundaries, and [Security](security.html) for masking and
 transport limits. Catalog size does not guarantee live upstream availability.
 
-## What ZRouterX adds over 9Router
+## What ZeroRoute adds over 9Router
 
-ZRouterX is a Go port of 9Router with its own layer on top: full per-key governance (daily USD cutoffs, request limits, IP whitelists, PII masking) where upstream has basic key auth; a semantic cache + prompt cache layer where upstream passes through; the Token Saver suite (20–40% RTK compression, 50+ per-tool filters, GCF headroom, tool-call repair); a catalog of 248 free models across 36 providers (24 keyless); and MCP, A2A, TLS stealth, MITM inspector, webhooks, Telegram bot and Vault modules. Both share the same SQLite schema — a 9Router database drops straight in (see [Parity](parity)).
+ZeroRoute is a Go port of 9Router with its own layer on top: full per-key governance (daily USD cutoffs, request limits, IP whitelists, PII masking) where upstream has basic key auth; a semantic cache + prompt cache layer where upstream passes through; the Token Saver suite (20–40% RTK compression, 50+ per-tool filters, GCF headroom, tool-call repair); a catalog of 248 free models across 36 providers (24 keyless); and MCP, A2A, TLS stealth, MITM inspector, webhooks, Telegram bot and Vault modules. Both share the same SQLite schema — a 9Router database drops straight in (see [Parity](parity)).
 
 ## Where OmniRoute is bigger
 
-OmniRoute's catalog is larger, stated plainly: ~375–380 providers (150+ free), 1,400+ models, a pooled ~1.62B free tokens/month allowance, 20 routing strategies and quota-aware fallback. That breadth is their strength. ZRouterX's difference is shape: one Go binary with zero runtime dependencies, light enough for small self-hosted machines, deeper per-key financial governance, and the Svelte 5 dashboard embedded in the same binary. Pick by what you host.
+OmniRoute's catalog is larger, stated plainly: ~375–380 providers (150+ free), 1,400+ models, a pooled ~1.62B free tokens/month allowance, 20 routing strategies and quota-aware fallback. That breadth is their strength. ZeroRoute's difference is shape: one Go binary with zero runtime dependencies, light enough for small self-hosted machines, deeper per-key financial governance, and the Svelte 5 dashboard embedded in the same binary. Pick by what you host.
 
 ## Go + Svelte vs a Node stack
 

@@ -20,7 +20,7 @@ type GatewayKind string
 const (
 	GatewayUnknown GatewayKind = "unknown process"
 	GatewayLegacy  GatewayKind = "9Router"
-	GatewayX       GatewayKind = "ZRouterX"
+	GatewayX       GatewayKind = "ZeroRoute"
 )
 
 // PortConflict is a snapshot, not authority to signal its PID. Revalidate before acting.
@@ -92,8 +92,10 @@ func fingerprintGateway(url string) GatewayKind {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 128<<10))
 		resp.Body.Close()
 		text := strings.ToLower(string(body))
-		// Recognize both X identities before the broader legacy 9Router match.
-		if strings.Contains(text, "zrouterx") || strings.Contains(text, "9routerx") {
+		// Match the current ZeroRoute title or health response and the historical gateways.
+		if strings.Contains(text, "<title>zeroroute — ai gateway</title>") ||
+			strings.Contains(text, `"name":"zeroroute"`) && path == "/health" ||
+			strings.Contains(text, "zrouterx") || strings.Contains(text, "9routerx") {
 			return GatewayX
 		}
 		if strings.Contains(text, "9router") && (strings.Contains(text, "__next") || strings.Contains(text, "/_next/") || strings.Contains(text, "<title>")) {
@@ -108,7 +110,7 @@ func processGateway(p ProcessInfo) GatewayKind {
 		name = strings.ToLower(p.Name)
 	}
 	name = strings.TrimSuffix(name, ".exe")
-	if name == "zrouterx" || name == "9routerx" {
+	if name == "zeroroute" || name == "zrouterx" || name == "9routerx" {
 		return GatewayX
 	}
 	command := strings.ToLower(strings.ReplaceAll(p.CommandLine, "\\", "/"))
@@ -138,7 +140,7 @@ func WaitHealthy(url string) error {
 			return nil
 		}
 		if time.Now().After(deadline) {
-			return fmt.Errorf("ZRouterX health/fingerprint verification failed at %s", url)
+			return fmt.Errorf("ZeroRoute health/fingerprint verification failed at %s", url)
 		}
 		time.Sleep(150 * time.Millisecond)
 	}

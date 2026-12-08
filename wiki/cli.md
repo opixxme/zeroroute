@@ -167,5 +167,5 @@ See `.env.example` for the full list.
 > **Not published yet.** Release binaries and `SHA256SUMS.txt` become available
 > after the first release is published.
 
-Download from [GitHub Releases](https://github.com/zaiyin/zrouterx/releases/latest)
+Download from [GitHub Releases](https://github.com/opixxme/zeroroute/releases/latest)
 and verify against `SHA256SUMS.txt`.

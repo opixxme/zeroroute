@@ -4,19 +4,20 @@
   import { t } from '../../lib/i18n.svelte'
   import { ChevronRight, Globe, Layers, Plus, Search, Trash2, X } from 'lucide-svelte'
   import { notifications } from '../../lib/notifications'
-  import { api, type Combo, type ProviderConnection } from '../../api/client'
+  import { api, type Combo, type ConnectionSummary } from '../../api/client'
   import { getProvidersByKind, type ProviderCatalogItem } from '../../lib/providers'
   import Badge from '../../lib/ui/Badge.svelte'
   import ProviderArtwork from '../providers/ProviderArtwork.svelte'
   import Button from '../../lib/ui/Button.svelte'
+  import { createProviderSummaryLookup } from '../connections/providerStats'
   interface Props {
-    connections?: ProviderConnection[]
+    connectionSummary?: ConnectionSummary
     combos?: Combo[]
     onRefresh: () => void
     onSelectProvider: (kind: 'webSearch' | 'webFetch', providerId: string) => void
   }
 
-  let { connections = [], combos = [], onRefresh, onSelectProvider }: Props = $props()
+  let { connectionSummary, combos = [], onRefresh, onSelectProvider }: Props = $props()
 
   let searchProviders = $derived(getProvidersByKind('webSearch'))
   let fetchProviders = $derived(getProvidersByKind('webFetch'))
@@ -39,11 +40,10 @@
     }
   }
 
+  let providerStats = $derived(createProviderSummaryLookup(connectionSummary?.groups ?? []))
   function getStats(providerId: string, noAuth = false) {
-    const list = connections.filter((c) => c.provider === providerId)
-    const connected = list.filter((c) => (c.testStatus === 'active' || c.testStatus === 'success' || !c.testStatus) && c.isActive === 1 && !c.lastError).length
-    const error = list.filter((c) => c.testStatus === 'error' || !!c.lastError).length
-    return { total: list.length, connected, error, allDisabled: list.length > 0 && list.every((c) => c.isActive === 0), noAuth }
+    const stats = providerStats(providerId)
+    return { total: stats.total, connected: stats.connected, error: stats.errorCount, allDisabled: stats.allDisabled, noAuth }
   }
 
   function openCreateDialog(kind: 'webSearch' | 'webFetch') {

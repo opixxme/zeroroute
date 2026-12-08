@@ -29,7 +29,7 @@ func renderReadme(t *testing.T) string {
 	if _, err := os.Stat(readme); err != nil {
 		t.Skipf("repository README not found from %s: %v", cwdOrError(), err)
 	}
-	body, err := renderMarkdown(readme, t.TempDir(), "zaiyin/zrouterx")
+	body, err := renderMarkdown(readme, t.TempDir(), "opixxme/zeroroute")
 	if err != nil {
 		t.Fatalf("renderMarkdown: %v", err)
 	}

@@ -2,7 +2,7 @@
 # ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 name: Deploy site
 
-# The project page (https://zaiyin.github.io/zrouterx) is the README plus
+# The project page (https://opixxme.github.io/zeroroute/) is the README plus
 # a redirect stub, so it is regenerated on every push that can change either
 # one. Nothing else in this workflow is allowed to fail silently: a broken link
 # rewrite or a missing screenshot has to fail here rather than ship.
@@ -15,6 +15,12 @@ on:
       - site/**
       - wiki/**
       - tools/sitegen/**
+      - web/public/logo-zeroroute*.png
+      - web/public/logo-zrouterx.*
+      - web/public/favicon*
+      - web/public/apple-touch-icon.png
+      - web/public/android-chrome-*.png
+      - web/public/icons.svg
       - .github/workflows/pages.yml
   pull_request:
     paths:
@@ -23,6 +29,12 @@ on:
       - site/**
       - wiki/**
       - tools/sitegen/**
+      - web/public/logo-zeroroute*.png
+      - web/public/logo-zrouterx.*
+      - web/public/favicon*
+      - web/public/apple-touch-icon.png
+      - web/public/android-chrome-*.png
+      - web/public/icons.svg
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -228,8 +240,8 @@ jobs:
           # stop crediting people.
           if [ -f _site/team.html ]; then
             cards=$(grep -o 'class="contrib-card' _site/team.html | wc -l)
-            [ "$cards" -eq 25 ] || {
-              echo "::error::team page has $cards contributor cards, want 25 (owner + 24; must match TestTeamPageCreditsEveryContributor)"
+            [ "$cards" -eq 27 ] || {
+              echo "::error::team page has $cards contributor cards, want 27 (current owner + predecessor maintainer + 25 inherited contributors; must match TestTeamPageCreditsEveryContributor)"
               exit 1
             }
             # Exactly one owner card: a second one would make the owner ambiguous.
@@ -241,12 +253,12 @@ jobs:
             # Every card needs a link to the person's GitHub profile — the page's
             # whole point is that the username is real and clickable.
             links=$(grep -o 'href="https://github.com/[a-zA-Z0-9-]*"' _site/team.html | wc -l)
-            [ "$links" -eq 25 ] || {
-              echo "::error::team page has $links GitHub profile links, want 25"
+            [ "$links" -eq 27 ] || {
+              echo "::error::team page has $links GitHub profile links, want 27"
               exit 1
             }
             # Avatars are the first external assets the wiki loads, so they must
-            # be lazy and sized — 25 eager avatars would block the article.
+            # be lazy and sized — 27 eager avatars would block the article.
             # Counted against every <img> rather than the avatars.githubusercontent.com
             # host alone: the owner card serves its photo from github.com/<login>.png,
             # and an eager owner avatar blocks the article just the same.
@@ -269,7 +281,7 @@ jobs:
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request'
+    if: github.repository == 'opixxme/zeroroute' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       pages: write

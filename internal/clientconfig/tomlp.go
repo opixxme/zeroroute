@@ -8,27 +8,20 @@ import (
 	"strconv"
 	"strings"
 
-	toml "github.com/pelletier/go-toml/v2"
 	"github.com/pelletier/go-toml/v2/unstable"
 )
 
-// TOML is patched with two parsers on purpose. The unstable parser is the only
-// one that reports byte ranges, but it does not validate semantics — it accepts
-// a file with a duplicate table or a duplicate key, which would let a patch
-// create a second [table] header. toml.Unmarshal catches those, and is therefore
-// run as a gate on the input, once per Patch call.
+// TOML is patched with the range-reporting unstable parser. Its syntax checks
+// are complemented by validateTOML: a namespace index rejects duplicate and
+// redefined keys/tables, and the strict decoder validates numeric/date literals
+// in one synthetic array. This avoids the strict decoder's quadratic sibling
+// searches without losing its scalar validation or accepting ambiguous input.
 //
-// It runs on the input only, not on the output as well: toml.Unmarshal is
-// quadratic in the number of keys a table holds (its SeenTracker.find walks the
-// siblings of every key), so the gate is the most expensive thing Patch does and
-// doubling it doubled the whole cost — 512 KB of TOML went from 1.16 s to 2.32 s
-// and X5's 64 KB budget became a coin flip. The output is verified by the
-// unstable parser plus a read-back of the edited key (`verifyTOML`), which is
-// linear, and the two conflict checks below make that weaker gate sufficient:
-// after the input is proven valid, this package only ever replaces one scalar
-// with a quoted string or inserts one key line, so the only way to produce an
-// invalid document is a key that already exists in another form — and each of
-// those is refused before the splice.
+// Validation runs on the input once per Patch call. The output is checked by
+// the range parser plus a read-back of the edited key (`verifyTOML`). After the
+// input is proven valid, a scalar replacement or key insertion can only collide
+// with an existing key/table namespace; the pre-splice conflict checks refuse
+// those cases before any output is returned.
 //
 // Two measured limits shape the code below (docs/specs/config-patch-spec.md
 // §4.2.2): Table and KeyValue nodes carry no byte range, so a header's range is
@@ -76,20 +69,19 @@ func parseableTOML(src []byte) []byte {
 	return out
 }
 
-// collectTOML is the entry gate: the strict parser first (it is the only layer
-// that catches a duplicate key or table), then the range scan.
+// collectTOML validates syntax, namespaces and scalar semantics before building
+// the byte-range index used for lossless editing.
 func collectTOML(src []byte) (*tomlDoc, error) {
 	buf := parseableTOML(src)
-	var scratch any
-	if err := toml.Unmarshal(buf, &scratch); err != nil {
+	if err := validateTOML(buf); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrParseFailure, err)
 	}
 	return scanTOML(buf, src)
 }
 
-// scanTOML builds the byte-range index with the unstable parser alone. It is
-// linear in the document size, which is what makes it usable as the output
-// check where the strict parser would cost another O(n²) pass.
+// scanTOML builds the byte-range index with the unstable parser alone. Output
+// checks need only this scan and a read-back after the validated input passes
+// the pre-splice conflict checks.
 func scanTOML(buf, src []byte) (*tomlDoc, error) {
 	p := &unstable.Parser{KeepComments: true}
 	p.Reset(buf)
@@ -480,16 +472,16 @@ func appendTOMLSection(src []byte, sectionPath []string, key, val string) []byte
 	return out
 }
 
-// verifyTOML checks the patched bytes with the linear layer, not the strict
-// one, and then reads the edited key back.
+// verifyTOML checks the patched bytes with the range parser, then reads the
+// edited key back.
 //
 // The scan proves the output still parses. The read-back proves the splice
 // landed on the key path the caller asked for — a splice that lands one byte
 // off produces a document that parses and means something else, which a
-// parse-only check cannot see. What neither proves is key/table uniqueness,
-// and that is covered before the splice instead: the input has already passed
-// the strict gate, and patchTOML refuses a create whose name already exists as
-// a key, a dotted prefix, or a table (see the conflict checks there). Those are
+// parse-only check cannot see. Key/table uniqueness is covered before the
+// splice: the input has already passed validateTOML, and patchTOML refuses a
+// create whose name already exists as a key, a dotted prefix, or a table (see
+// the conflict checks there). Those are
 // the only shapes a single-value insert or a quoted-scalar replace can collide
 // with.
 func verifyTOML(out []byte, e Edit) ([]byte, error) {

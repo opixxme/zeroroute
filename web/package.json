@@ -1,12 +1,13 @@
 {
-  "name": "zrouterx-web",
+  "name": "zeroroute-web",
   "private": true,
   "version": "1.5.64",
-  "description": "ZRouterX native Svelte 5 dashboard — providers, combos, API keys, usage and settings for the Go gateway",
+  "description": "ZeroRoute native Svelte 5 dashboard — providers, combos, API keys, usage and settings for the Go gateway",
   "author": "Muhammad Dian (yanstd888) <https://github.com/yanstd888/>",
+  "maintainers": [{ "name": "opixxme", "url": "https://github.com/opixxme" }],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zaiyin/zrouterx.git",
+    "url": "git+https://github.com/opixxme/zeroroute.git",
     "directory": "web"
   },
   "license": "MIT",

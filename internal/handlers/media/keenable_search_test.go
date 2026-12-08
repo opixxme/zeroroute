@@ -82,8 +82,8 @@ func TestKeenableURLAllowed_ExactHostOnly(t *testing.T) {
 	}
 }
 
-// With no connection the search goes to the keyless path, names the app, and
-// sends no key; the answer is mapped onto the gateway's search shape.
+// With no connection the search goes to the keyless path and sends no key;
+// the answer is mapped onto the gateway's search shape.
 func TestKeenableSearch_KeylessMapsRequestAndResponse(t *testing.T) {
 	long := strings.Repeat("word ", 300)
 	rt := &aimlapiFakeTransport{answer: func(r *http.Request) *http.Response {
@@ -102,9 +102,6 @@ func TestKeenableSearch_KeylessMapsRequestAndResponse(t *testing.T) {
 	got := rt.seen[0]
 	if got.URL != "https://api.keenable.ai/v1/search/public" {
 		t.Errorf("upstream URL = %q, want the keyless path", got.URL)
-	}
-	if v := got.Header.Get("X-Keenable-Title"); v != "ZRouterX" {
-		t.Errorf("X-Keenable-Title = %q", v)
 	}
 	if v := got.Header.Get("X-API-Key"); v != "" {
 		t.Errorf("keyless call carries X-API-Key %q", v)

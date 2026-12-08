@@ -10,7 +10,7 @@
    *
    * One <canvas>, same seeded ASCII routing topology as the old static <pre>
    * (provider-node clusters joined by L-shaped route runs), animated in ONE
-   * rAF loop: 2.1 packet pulses travel the real route polylines (accent
+   * timeout-paced rAF loop: 2.1 packet pulses travel the real route polylines (accent
    * tiles, fading trail, per-pulse duration + sinusoidal speed easing);
    * 2.2 per-node heartbeat brightness (+-FLOW.heartbeatAmplitude, 2-6s
    * periods/phases) with an orange 300ms node flash when a pulse passes;
@@ -31,7 +31,7 @@
    * underlay is CSS on the <canvas>, so clearRect reveals it for free; full
    * redraws only on resize/theme change/font load); DPR capped at 2; animated
    * tiles per frame far below the 10% budget (dirty-list overflow degrades
-   * to one full redraw); mobile throttled to FLOW.mobileFpsCap via timestamp;
+   * to one full redraw); all devices capped at FLOW.fpsCap with a timeout;
    * document.hidden CANCELS the loop (visibilitychange restarts it);
    * prefers-reduced-motion renders the static map only; zero object
    * allocation in the hot loop (pulses, bursts, ripples, pointer points and
@@ -51,7 +51,7 @@
     nodeFlashMs: 300,
     shuffleRateDesktopPerSec: 2,
     shuffleRateMobilePerSec: 0.5,
-    mobileFpsCap: 30,
+    fpsCap: 20,
     // extras (not in the spec example, tuned here only):
     baseOpacity: 0.14, // overall tile alpha (old <pre> used 0.12 CSS)
     cellFallbackPx: 12,
@@ -379,6 +379,7 @@
   let mobileMq: MediaQueryList | null = null
   let reducedMq: MediaQueryList | null = null
   let raf = 0
+  let frameTimer = 0
   let lastRender = 0
   let nowMs = 0
   let paintedOnce = false
@@ -630,17 +631,21 @@
 
   // ---- frame ----
   function frame(ts: number): void {
+    raf = 0
     if (disposed || reduced || frozen || document.hidden) {
-      raf = 0 // loop stays cancelled while hidden/reduced/frozen; resume re-arms it
+      stopLoop()
       return
     }
-    raf = requestAnimationFrame(frame)
-    const fps = mobileMq?.matches ? FLOW.mobileFpsCap : 60
-    if (ts - lastRender < 1000 / fps - 2) return // mobile 30fps throttle
-    const dt = Math.min(100, lastRender ? ts - lastRender : 16)
+    const elapsed = ts - lastRender
+    if (lastRender && elapsed < 1000 / FLOW.fpsCap) {
+      scheduleFrame()
+      return
+    }
+    const dt = Math.min(100, lastRender ? elapsed : 1000 / FLOW.fpsCap)
     lastRender = ts
     nowMs = ts
     renderFrame(dt)
+    scheduleFrame()
   }
 
   function renderFrame(dt: number): void {
@@ -889,11 +894,11 @@
 
   // ---- interaction (2.5) ----
   function onPointerMove(e: PointerEvent): void {
-    if (reduced || !world) return
+    if (reduced || frozen || document.hidden || !world) return
     recordPointer(e.clientX, e.clientY)
   }
   function onTouchMove(e: TouchEvent): void {
-    if (reduced || !world || e.touches.length === 0) return
+    if (reduced || frozen || document.hidden || !world || e.touches.length === 0) return
     recordPointer(e.touches[0].clientX, e.touches[0].clientY)
   }
   function recordPointer(cx: number, cy: number): void {
@@ -918,7 +923,7 @@
     '[role="button"], [role="menuitem"], [role="tab"], [role="switch"], [role="checkbox"], ' +
     '.glyph-surface, .glyph-toast, .gl-panel, [data-bg-ignore]'
   function onClick(e: MouseEvent): void {
-    if (reduced || !world) return
+    if (reduced || frozen || document.hidden || !world) return
     const t = e.target
     if (!t || typeof (t as Element).closest !== 'function') return
     if ((t as Element).closest(BG_EXCLUDE)) return
@@ -954,7 +959,7 @@
 
   function spawnBurst(x?: number, y?: number): void {
     const w = world
-    if (!w || reduced) return
+    if (!w || reduced || frozen || document.hidden) return
     if (effectsActive() >= FLOW.maxEffects) {
       let oldest = bursts[0]
       for (const b of bursts) if (b.active && b.born < oldest.born) oldest = b
@@ -1003,12 +1008,29 @@
   }
 
   // ---- loop control ----
-  function startLoop(): void {
-    if (disposed || raf !== 0 || reduced || frozen || !paintedOnce) return
-    lastRender = 0
+  function scheduleFrame(): void {
+    // Sleep between frames instead of waking at the display's refresh rate.
+    const delay = Math.max(0, Math.ceil(1000 / FLOW.fpsCap - (performance.now() - lastRender)))
+    frameTimer = window.setTimeout(requestFrame, delay)
+  }
+  function requestFrame(): void {
+    frameTimer = 0
+    if (disposed || reduced || frozen || document.hidden) {
+      stopLoop()
+      return
+    }
     raf = requestAnimationFrame(frame)
   }
+  function startLoop(): void {
+    if (disposed || raf !== 0 || frameTimer !== 0 || reduced || frozen || document.hidden || !paintedOnce) return
+    lastRender = 0
+    requestFrame()
+  }
   function stopLoop(): void {
+    if (frameTimer !== 0) {
+      window.clearTimeout(frameTimer)
+      frameTimer = 0
+    }
     if (raf !== 0) {
       cancelAnimationFrame(raf)
       raf = 0
@@ -1021,6 +1043,7 @@
     reducedMq = window.matchMedia('(prefers-reduced-motion: reduce)')
     mobileMq = window.matchMedia('(max-width: 767px)')
     reduced = reducedMq.matches
+    frozen = backgroundAnimation() === 'static'
     refreshPalette()
     refreshRect()
 

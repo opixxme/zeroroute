@@ -1,5 +1,5 @@
 name: Pull request
-description: Send a change to ZRouterX for review
+description: Send a change to ZeroRoute for review
 title: ""
 labels: []
 body:

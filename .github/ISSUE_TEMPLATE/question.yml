@@ -1,7 +1,7 @@
 # 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
-# ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
+# ZeroRoute — fork of ZRouterX (`zaiyin/zrouterx`), maintained at https://github.com/opixxme/zeroroute
 name: Question
-description: Ask how to configure, use, or troubleshoot ZRouterX
+description: Ask how to configure, use, or troubleshoot ZeroRoute
 title: "question: "
 labels: ["question"]
 body:

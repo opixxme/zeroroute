@@ -218,7 +218,7 @@ func (h *PiHandler) HandlePost(w http.ResponseWriter, r *http.Request) {
 	}
 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
 		"success":    true,
-		"message":    "Pi settings applied! Use /model in Pi to select the 9Router model.",
+		"message":    "Pi settings applied! Use /model in Pi to select the ZeroRoute model.",
 		"configPath": configPath,
 	})
 }
@@ -245,7 +245,7 @@ func (h *PiHandler) HandleDelete(w http.ResponseWriter, r *http.Request) {
 		// dashboard would remove is not in there.
 		handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
 			"success": true,
-			"message": "9Router removed from Pi",
+			"message": "ZeroRoute removed from Pi",
 		})
 		return
 	}
@@ -263,7 +263,7 @@ func (h *PiHandler) HandleDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
 		"success": true,
-		"message": "9Router removed from Pi",
+		"message": "ZeroRoute removed from Pi",
 	})
 }
 

@@ -10,7 +10,7 @@ import (
 )
 
 func TestBlobURL(t *testing.T) {
-	const repo = "zaiyin/zrouterx"
+	const repo = "opixxme/zeroroute"
 
 	tests := []struct {
 		name string
@@ -20,17 +20,17 @@ func TestBlobURL(t *testing.T) {
 		{
 			name: "repository markdown becomes a blob url",
 			dest: "DATABASE.md",
-			want: "https://github.com/zaiyin/zrouterx/blob/main/DATABASE.md",
+			want: "https://github.com/opixxme/zeroroute/blob/main/DATABASE.md",
 		},
 		{
 			name: "nested path is preserved",
 			dest: "docs/TELEGRAM_RELEASE_NOTIFICATIONS.md",
-			want: "https://github.com/zaiyin/zrouterx/blob/main/docs/TELEGRAM_RELEASE_NOTIFICATIONS.md",
+			want: "https://github.com/opixxme/zeroroute/blob/main/docs/TELEGRAM_RELEASE_NOTIFICATIONS.md",
 		},
 		{
 			name: "fragment survives",
 			dest: "docs/DATABASE.md#migration",
-			want: "https://github.com/zaiyin/zrouterx/blob/main/docs/DATABASE.md#migration",
+			want: "https://github.com/opixxme/zeroroute/blob/main/docs/DATABASE.md#migration",
 		},
 		{
 			name: "heading anchor is left alone",
@@ -150,8 +150,7 @@ func TestGenerate(t *testing.T) {
 	}
 	writeFixture(t, filepath.Join(assets, "style.css"), "body{}")
 	writeFixture(t, filepath.Join(assets, "tg.html"), "<a href=\"tg\">tg</a>")
-	writeFixture(t, filepath.Join(assets, "logo-zrouterx-128.png"), "logo-bytes")
-	writeFixture(t, filepath.Join(assets, "llms.txt"), "# ZRouterX\n")
+	writeFixture(t, filepath.Join(assets, "llms.txt"), "# ZeroRoute\n")
 
 	shot := filepath.Join(root, "docs", "screenshots", "providers.png")
 	if err := os.MkdirAll(filepath.Dir(shot), 0o755); err != nil {
@@ -162,7 +161,7 @@ func TestGenerate(t *testing.T) {
 	out := filepath.Join(root, "_site")
 	// Non-zero stats: the hero must render the numbers it is given, so the
 	// live-numbers strip is exercised here with known values.
-	if err := generate(readme, assets, out, "zaiyin/zrouterx", heroStats{Version: "9.9.9", Providers: 123, WikiPages: 7}); err != nil {
+	if err := generate(readme, assets, out, "opixxme/zeroroute", heroStats{Version: "9.9.9", Providers: 123, WikiPages: 7}); err != nil {
 		t.Fatalf("generate: %v", err)
 	}
 
@@ -173,7 +172,6 @@ func TestGenerate(t *testing.T) {
 		"tg.html",
 		"tg/index.html",
 		"llms.txt",
-		"logo-zrouterx-128.png",
 		filepath.FromSlash("docs/screenshots/providers.png"),
 	} {
 		if _, err := os.Stat(filepath.Join(out, rel)); err != nil {
@@ -188,7 +186,7 @@ func TestGenerate(t *testing.T) {
 	if strings.Contains(page, `<article id="readme"`) {
 		t.Error("index.html still embeds the README; the landing is pure design now")
 	}
-	if strings.Contains(page, `href="https://github.com/zaiyin/zrouterx/blob/main/docs/DATABASE.md"`) {
+	if strings.Contains(page, `href="https://github.com/opixxme/zeroroute/blob/main/docs/DATABASE.md"`) {
 		t.Error("index.html carries README body content")
 	}
 	if got := strings.Count(page, `href="readme.html"`); got < 3 {
@@ -199,7 +197,7 @@ func TestGenerate(t *testing.T) {
 	// injected, its own H1 kept.
 	article := readFile(t, filepath.Join(out, "readme.html"))
 	for _, want := range []string{
-		`href="https://github.com/zaiyin/zrouterx/blob/main/docs/DATABASE.md"`,
+		`href="https://github.com/opixxme/zeroroute/blob/main/docs/DATABASE.md"`,
 		`src="docs/screenshots/providers.png"`,
 		`src="https://img.shields.io/badge/build-passing-green"`,
 		`<h1 id="title">Title</h1>`,
@@ -239,7 +237,7 @@ func TestGenerate(t *testing.T) {
 // The README body renders only on readme.html since the landing split, so the
 // icon sizing CSS must ship with THIS template: without it every svg.ico
 // marker injected by icons.go draws at the browser's 300x150 default with a
-// solid black fill — the "giant black circle above Why ZRouterX?" regression.
+// solid black fill — the "giant black circle above Why ZeroRoute?" regression.
 // The homepage and wiki chromes keep their own copies; this pins the readme
 // page's.
 func TestReadmeTemplateIconChrome(t *testing.T) {
@@ -268,11 +266,10 @@ func TestReadmeTemplateIconChrome(t *testing.T) {
 	}
 	writeFixture(t, filepath.Join(assets, "style.css"), "body{}")
 	writeFixture(t, filepath.Join(assets, "tg.html"), "<a></a>")
-	writeFixture(t, filepath.Join(assets, "logo-zrouterx-128.png"), "logo-bytes")
-	writeFixture(t, filepath.Join(assets, "llms.txt"), "# ZRouterX\n")
+	writeFixture(t, filepath.Join(assets, "llms.txt"), "# ZeroRoute\n")
 
 	out := filepath.Join(root, "_site")
-	if err := generate(readme, assets, out, "zaiyin/zrouterx", heroStats{Version: "9.9.9", Providers: 123, WikiPages: 7}); err != nil {
+	if err := generate(readme, assets, out, "opixxme/zeroroute", heroStats{Version: "9.9.9", Providers: 123, WikiPages: 7}); err != nil {
 		t.Fatalf("generate: %v", err)
 	}
 
@@ -301,10 +298,9 @@ func TestGenerateFailsOnMissingImage(t *testing.T) {
 	}
 	writeFixture(t, filepath.Join(assets, "style.css"), "body{}")
 	writeFixture(t, filepath.Join(assets, "tg.html"), "<a></a>")
-	writeFixture(t, filepath.Join(assets, "logo-zrouterx-128.png"), "logo-bytes")
-	writeFixture(t, filepath.Join(assets, "llms.txt"), "# ZRouterX\n")
+	writeFixture(t, filepath.Join(assets, "llms.txt"), "# ZeroRoute\n")
 
-	err := generate(readme, assets, filepath.Join(root, "_site"), "zaiyin/zrouterx", heroStats{})
+	err := generate(readme, assets, filepath.Join(root, "_site"), "opixxme/zeroroute", heroStats{})
 	if err == nil {
 		t.Fatal("generate() succeeded with a missing image, want an error")
 	}
@@ -355,21 +351,21 @@ func TestCopyIcons(t *testing.T) {
 
 	// One icon short of the set — say, a rename in web/public that did not
 	// reach the generator — must stop the build with the file named.
-	if err := os.Remove(filepath.Join(icons, "logo-zrouterx.png")); err != nil {
+	if err := os.Remove(filepath.Join(icons, "logo-zeroroute.png")); err != nil {
 		t.Fatalf("Remove: %v", err)
 	}
 	err := copyIcons(icons, filepath.Join(root, "_site-2"))
 	if err == nil {
 		t.Fatal("copyIcons() succeeded with a missing icon, want an error")
 	}
-	if !strings.Contains(err.Error(), "logo-zrouterx.png") {
+	if !strings.Contains(err.Error(), "logo-zeroroute.png") {
 		t.Errorf("error does not name the missing icon: %v", err)
 	}
 }
 
 // The page chrome carries the brand: real icon files (not the retired inline
 // SVG data URI, which crawlers never picked up), an absolute og:image, the
-// real 128px logo in the masthead (the retired blue "9" plate is gone), and
+// real ZeroRoute logo in the masthead, and
 // the wiki door ahead of the GitHub links, with the footer's links pointing
 // at pages the wiki actually publishes. The hero's contracts are here too:
 // the scramble headline, the copy button, the lazy-sized screenshot, and the
@@ -391,16 +387,15 @@ func TestPageTemplateChrome(t *testing.T) {
 		t.Errorf("page head is missing og:image with the absolute logo URL %s", ogImageURL)
 	}
 
-	// Title and wordmark carry the brand spelling: "ZRouterX", capital R and
-	// capital X — the owner's original complaint was the lowercase wordmark.
-	if !strings.Contains(pageTemplate, "<title>ZRouterX — ") {
-		t.Errorf("the document title does not start with the brand spelling: %q", "ZRouterX — ")
+	// Title and wordmark carry the public ZeroRoute spelling.
+	if !strings.Contains(pageTemplate, "<title>ZeroRoute — ") {
+		t.Errorf("the document title does not start with the brand spelling: %q", "ZeroRoute — ")
 	}
-	if !strings.Contains(pageTemplate, `<span>ZRouterX</span>`) {
-		t.Error("the wordmark text is not the capitalized brand spelling ZRouterX")
+	if !strings.Contains(pageTemplate, `<span>ZeroRoute</span>`) {
+		t.Error("the wordmark text is not the capitalized brand spelling ZeroRoute")
 	}
-	if !strings.Contains(pageTemplate, `src="logo-zrouterx-128.png"`) {
-		t.Error("the masthead does not use the real 128px logo asset")
+	if !strings.Contains(pageTemplate, `src="logo-zeroroute-192.png"`) {
+		t.Error("the masthead does not use the shared ZeroRoute logo asset")
 	}
 	if strings.Contains(pageTemplate, `wordmark-mark" style="background:`) {
 		t.Error("the masthead still carries the colored-letter plate instead of the logo")
@@ -482,16 +477,19 @@ func TestPageTemplateChrome(t *testing.T) {
 	if !strings.Contains(tag, `loading="lazy"`) || !strings.Contains(tag, `width="1280"`) || !strings.Contains(tag, `height="800"`) {
 		t.Errorf("the hero screenshot is not lazy and sized: %s", tag)
 	}
+	if !strings.Contains(pageTemplate, "Historical 9RouterX Providers view") {
+		t.Error("the inherited screenshot must not claim current ZeroRoute branding")
+	}
 
 	// The masthead logo obeys it too — the lazy assert in pages.yml counts
 	// every <img> on every page, masthead included.
-	logoAt := strings.Index(pageTemplate, `src="logo-zrouterx-128.png"`)
+	logoAt := strings.Index(pageTemplate, `src="logo-zeroroute-192.png"`)
 	if logoAt < 0 {
 		t.Fatal("the masthead has no logo")
 	}
 	logoEnd := strings.Index(pageTemplate[logoAt:], ">")
 	logoTag := pageTemplate[logoAt : logoAt+logoEnd]
-	if !strings.Contains(logoTag, `loading="lazy"`) || !strings.Contains(logoTag, `width="128"`) || !strings.Contains(logoTag, `height="128"`) {
+	if !strings.Contains(logoTag, `loading="lazy"`) || !strings.Contains(logoTag, `width="192"`) || !strings.Contains(logoTag, `height="192"`) {
 		t.Errorf("the masthead logo is not lazy and sized: %s", logoTag)
 	}
 

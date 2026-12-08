@@ -358,7 +358,7 @@ func (h *DashboardHandler) HandleProxyTest(w http.ResponseWriter, r *http.Reques
 		handlerutil.WriteJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	req.Header.Set("User-Agent", "9Router")
+	req.Header.Set("User-Agent", "ZeroRoute")
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -770,7 +770,7 @@ func getSettingsRawTx(ctx context.Context, tx *sql.Tx) (map[string]any, error) {
 	return raw, nil
 }
 
-// importCollectionKeys are the collection keys a genuine ZRouterX database
+// importCollectionKeys are the collection keys a genuine ZeroRoute database
 // export always carries. exportDatabase initialises every one of them —
 // even when a table is empty — so their presence, not their row count, is
 // what marks a real backup. A file without a single one (a foreign pool
@@ -778,7 +778,7 @@ func getSettingsRawTx(ctx context.Context, tx *sql.Tx) (map[string]any, error) {
 // wipe below.
 var importCollectionKeys = []string{"providerConnections", "providerNodes", "proxyPools", "apiKeys", "combos"}
 
-// validateImportPayload rejects a payload that is not a ZRouterX database
+// validateImportPayload rejects a payload that is not a ZeroRoute database
 // backup, before anything is wiped. It runs on every import path — the
 // dashboard JSON and zip lanes and the CLI JSON importer all funnel
 // through importDatabase — so a wrong-format file is refused with a plain
@@ -805,7 +805,7 @@ func validateImportPayload(payload map[string]any) error {
 		if found == "" {
 			found = "no top-level keys"
 		}
-		return fmt.Errorf("not a ZRouterX database backup: none of %s found (file has: %s)",
+		return fmt.Errorf("not a ZeroRoute database backup: none of %s found (file has: %s)",
 			strings.Join(importCollectionKeys, ", "), found)
 	}
 	return nil

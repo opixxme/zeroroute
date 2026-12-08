@@ -40,7 +40,7 @@ const (
 )
 
 // ErrAlreadyRunning is returned when a live daemon already owns the port.
-var ErrAlreadyRunning = errors.New("zrouterx is already running")
+var ErrAlreadyRunning = errors.New("ZeroRoute is already running")
 
 // StopTimeout is how long Restart waits for the old daemon's port to be
 // released before giving up.

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	json "encoding/json/v2"
@@ -70,8 +71,18 @@ func TestHandlersModule_ProvidesTheEngineChatHandler(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/health", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("GET /health = %d, want 200", rec.Code)
+	var health struct {
+		Status string `json:"status"`
+		Name   string `json:"name"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &health); err != nil {
+		t.Fatalf("decode /health: %v", err)
+	}
+	if health.Status != "ok" || health.Name != "ZeroRoute" {
+		t.Errorf("GET /health payload = %+v, want status ok and name ZeroRoute", health)
+	}
+	if got := rec.Header().Get("X-Powered-By"); !strings.HasPrefix(got, "ZeroRoute/") {
+		t.Errorf("X-Powered-By = %q, want ZeroRoute/version", got)
 	}
 }
 

@@ -130,27 +130,27 @@ describe('Collapsible groups', () => {
   test('a labelled group folds, and the group holding the active tab stays open', async () => {
     // Groups start open: a build that never wrote a collapsed list draws every
     // group the way it always did.
-    const advanced = page.locator('nav button:has-text("ADVANCED FEATURES")')
-    await advanced.waitFor({ timeout: 10_000 })
-    expect(await advanced.getAttribute('aria-expanded')).toBe('true')
+    const securityLogs = page.locator('nav button:has-text("SECURITY & LOGS")')
+    await securityLogs.waitFor({ timeout: 10_000 })
+    expect(await securityLogs.getAttribute('aria-expanded')).toBe('true')
     expect(await page.locator('nav a span:text-is("Security")').count()).toBe(1)
 
-    await advanced.click()
+    await securityLogs.click()
     await page.waitForTimeout(500)
-    expect(await advanced.getAttribute('aria-expanded')).toBe('false')
+    expect(await securityLogs.getAttribute('aria-expanded')).toBe('false')
     expect(await page.locator('nav a span:text-is("Security")').count()).toBe(0)
 
     // The fold survives a reload, because the sidebar is the surface the
     // operator arranges rather than a dialog they dismiss.
     await page.reload()
     await page.waitForTimeout(1_500)
-    expect(await advanced.getAttribute('aria-expanded')).toBe('false')
+    expect(await securityLogs.getAttribute('aria-expanded')).toBe('false')
 
     // Navigating to a page inside the folded group reopens it: folding it would
     // hide the page the operator is looking at.
     await page.goto(`${app.baseURL}/dashboard/security`)
     await page.waitForTimeout(1_500)
-    expect(await advanced.getAttribute('aria-expanded')).toBe('true')
+    expect(await securityLogs.getAttribute('aria-expanded')).toBe('true')
     expect(await page.locator('nav a span:text-is("Security")').count()).toBe(1)
   }, SLOW)
 })

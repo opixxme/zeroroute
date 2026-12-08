@@ -6,7 +6,7 @@ section: Using the Gateway
 
 # Security
 
-zrouterx holds provider credentials, client API keys, and the prompts that pass
+ZeroRoute holds provider credentials, client API keys, and the prompts that pass
 through it. This page covers every control that protects them.
 
 ## Dashboard authentication

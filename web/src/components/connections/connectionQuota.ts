@@ -103,3 +103,24 @@ export function hasExpiredZeroQuota(
   }
   return false
 }
+
+/** Next time-dependent quota/lock transition; Infinity when none is pending. */
+export function nextQuotaResetAt(
+  props: Record<string, unknown>,
+  usage: ConnectionUsageResponse | undefined,
+  nowMs: number,
+): number {
+  let next = Infinity
+  for (const [key, value] of Object.entries(props)) {
+    if (!key.startsWith('modelLock_') && key !== 'rateLimitedUntil') continue
+    if (typeof value !== 'string' && typeof value !== 'number') continue
+    const reset = new Date(value).getTime()
+    if (reset > nowMs && reset < next) next = reset
+  }
+  for (const quota of Object.values(usage?.quotas ?? {})) {
+    if (!quota.resetAt) continue
+    const reset = new Date(quota.resetAt).getTime()
+    if (reset > nowMs && reset < next) next = reset
+  }
+  return next
+}

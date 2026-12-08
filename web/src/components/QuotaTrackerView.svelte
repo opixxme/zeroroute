@@ -107,11 +107,6 @@
     schedules?: Record<string, unknown>
   }
 
-  interface Props {
-    connections?: ProviderConnection[]
-  }
-
-  let { connections: initialConns = [] }: Props = $props()
 
   // ─── State ─────────────────────────────────────────────────────────────────
   let connections = $state<ProviderConnection[]>([])
@@ -746,7 +741,11 @@
     return conn.name?.trim() || conn.email?.trim() || conn.displayName?.trim() || null
   }
   // ─── Data loading ──────────────────────────────────────────────────────────
+  let connectionsController: AbortController | null = null
   async function fetchConnections(targetPage = page): Promise<ProviderConnection[]> {
+    connectionsController?.abort()
+    const controller = new AbortController()
+    connectionsController = controller
     try {
       const params = new URLSearchParams({
         page: String(targetPage),
@@ -757,7 +756,8 @@
       if (providerFilter !== 'all') {
         params.set('provider', providerFilter)
       }
-      const data = await api.getProvidersClientPage(params.toString())
+      const data = await api.getProvidersClientPage(params.toString(), controller.signal)
+      if (controller.signal.aborted) return []
       const connectionList = data.connections || []
       connections = connectionList
       providerOptions = getProviderOptions(data.providerOptions)
@@ -769,6 +769,7 @@
       void loadAccountHealth(connectionList.map((c) => c.id))
       return connectionList
     } catch (error) {
+      if (controller.signal.aborted) return []
       console.error('Error fetching connections:', error)
       connections = []
       providerOptions = []
@@ -1087,10 +1088,6 @@
   })
 
   onMount(() => {
-    // Seed from props to avoid a flash of empty state
-    if (initialConns.length > 0 && connections.length === 0) {
-      connections = initialConns
-    }
 
   // A filter is not navigation, so the URL is rewritten rather than pushed:
   // the back button must not walk through every provider the operator clicked
@@ -1202,6 +1199,8 @@
     window.addEventListener('scroll', repositionProviderPanel, { capture: true, passive: true })
 
     return () => {
+      connectionsController?.abort()
+      healthController?.abort()
       stopTimers()
       if (clockTimer) {
         clearInterval(clockTimer)

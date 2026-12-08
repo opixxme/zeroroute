@@ -5,10 +5,10 @@ set -e
 
 # Point these at your local checkouts (no defaults on purpose: the original
 # hard-coded a maintainer's home directory, which leaked personal paths).
-GO_DIR="${GO_DIR:?set GO_DIR to your ZRouterX checkout}"
+GO_DIR="${GO_DIR:?set GO_DIR to your ZeroRoute checkout}"
 JS_DIR="${JS_DIR:?set JS_DIR to your upstream 9Router checkout}"
 
-echo "=== 9router Logic Comparison (Go vs Next.js) ==="
+echo "=== ZeroRoute vs upstream 9Router Logic Comparison (Go vs Next.js) ==="
 
 echo ""
 echo "--- 1. COMBO STRATEGIES ---"

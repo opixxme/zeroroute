@@ -14,8 +14,8 @@ func TestImportGatewayCompatibility(t *testing.T) {
 		gateway string
 		wantErr bool
 	}{
-		{name: "branded", gateway: "ZRouterX"},
-		{name: "legacy", gateway: "9RouterX"},
+		{name: "current wire identity", gateway: Gateway},
+		{name: "historical ZRouterX", gateway: "ZRouterX"},
 		{name: "omitted", gateway: ""},
 		{name: "foreign", gateway: "OtherGateway", wantErr: true},
 	}

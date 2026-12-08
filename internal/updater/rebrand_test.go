@@ -3,24 +3,17 @@
 package updater
 
 import (
-	"strings"
 	"testing"
 )
 
-// TestRebrandUpdateChannelPointsAtZRouterX pins the R.1 rebrand: the default
-// update channel must answer from the ZRouterX repository, never from the
-// upstream fork's. A build that still points at luqman-v1/9routerx would
-// offer every user the ORIGINAL author's binary on `zrouterx update` —
-// silently overwriting this codebase with someone else's release.
-func TestRebrandUpdateChannelPointsAtZRouterX(t *testing.T) {
-	if !strings.Contains(DefaultUpdateURL, "zaiyin/zrouterx") {
-		t.Errorf("DefaultUpdateURL = %q, must point at zaiyin/zrouterx", DefaultUpdateURL)
+func TestDefaultUpdateChannelPointsAtZeroRoute(t *testing.T) {
+	const wantURL = "https://raw.githubusercontent.com/opixxme/zeroroute/main/version.json"
+	if DefaultUpdateURL != wantURL {
+		t.Errorf("DefaultUpdateURL = %q, want %q", DefaultUpdateURL, wantURL)
 	}
-	if strings.Contains(DefaultUpdateURL, "luqman-v1") || strings.Contains(DefaultUpdateURL, "9router"+"-go") {
-		t.Errorf("DefaultUpdateURL still references the old repo: %q", DefaultUpdateURL)
-	}
-	if DefaultGitHubRepo != "zaiyin/zrouterx" {
-		t.Errorf("DefaultGitHubRepo = %q, want zaiyin/zrouterx", DefaultGitHubRepo)
+	const wantRepo = "opixxme/zeroroute"
+	if DefaultGitHubRepo != wantRepo {
+		t.Errorf("DefaultGitHubRepo = %q, want %q", DefaultGitHubRepo, wantRepo)
 	}
 }
 

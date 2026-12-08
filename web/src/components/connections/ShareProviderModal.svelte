@@ -319,7 +319,7 @@
   {#snippet children()}
     <div class="flex flex-col gap-4">
       <p class="text-sm text-text-muted">
-        Build a link that adds {providerName || providerId} on another ZRouterX instance.
+        Build a link that adds {providerName || providerId} on another ZeroRoute instance.
       </p>
 
       <!-- Scope -->

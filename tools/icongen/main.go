@@ -7,6 +7,7 @@
 //
 //	go run ./tools/icongen make <source.png> <out.ico>
 //	go run ./tools/icongen dump <in.ico> <out-dir>
+//	go run ./tools/icongen public web/public/logo-zeroroute.png web/public
 //
 // make resizes the source PNG to 16/24/32/48/64/128/256 px frames (CatmullRom,
 // alpha-preserving) and writes every frame as a 32-bit BGRA bitmap inside the
@@ -18,11 +19,14 @@
 // runtime tray icon, go:embed'd), and — through go-winres — the embedded
 // RT_GROUP_ICON resource of both release executables (cmd/zrouterx and
 // cmd/zrouterx-tray). Regenerate with `make icons` after changing the logo.
+// The public command derives browser icons and legacy PNG routes from the
+// ZeroRoute master artwork, without overwriting that master.
 package main
 
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/binary"
 	"fmt"
 	"image"
@@ -59,13 +63,17 @@ func main() {
 		if err := runDump(os.Args[2], os.Args[3]); err != nil {
 			fatal("dump: %v", err)
 		}
+	case "public":
+		if err := runPublic(os.Args[2], os.Args[3]); err != nil {
+			fatal("public: %v", err)
+		}
 	default:
 		usage()
 	}
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: icongen make <source.png> <out.ico> | icongen dump <in.ico> <out-dir>")
+	fmt.Fprintln(os.Stderr, "usage: icongen make <source.png> <out.ico> | icongen dump <in.ico> <out-dir> | icongen public <source.png> <public-dir>")
 	os.Exit(2)
 }
 
@@ -94,22 +102,89 @@ func sha256sum(data []byte) []byte {
 	return sum[:]
 }
 
-// runMake reads the source PNG and writes a multi-frame .ico at outPath.
-func runMake(srcPath, outPath string) error {
+// loadLogo reads the square master artwork shared by all generated icons.
+func loadLogo(srcPath string) (*image.NRGBA, error) {
 	src, err := decodePNG(srcPath)
+	if err != nil {
+		return nil, err
+	}
+	if src.Bounds().Dx() != src.Bounds().Dy() {
+		return nil, fmt.Errorf("source is %dx%d; a square logo is required", src.Bounds().Dx(), src.Bounds().Dy())
+	}
+	return src, nil
+}
+
+// runPublic regenerates browser PNG/ICO assets and the legacy SVG route.
+// logo-zeroroute.png is deliberately not an output: it remains the source.
+func runPublic(srcPath, outDir string) error {
+	src, err := loadLogo(srcPath)
 	if err != nil {
 		return err
 	}
-	if src.Bounds().Dx() != src.Bounds().Dy() {
-		return fmt.Errorf("source is %dx%d; a square logo is required", src.Bounds().Dx(), src.Bounds().Dy())
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return err
 	}
+	outputs := []struct {
+		size  int
+		names []string
+	}{
+		{16, []string{"favicon-16x16.png", "logo-zeroroute-16.png"}},
+		{32, []string{"favicon-32x32.png", "logo-zeroroute-32.png"}},
+		{180, []string{"apple-touch-icon.png", "logo-zeroroute-180.png"}},
+		{192, []string{"android-chrome-192x192.png", "logo-zeroroute-192.png"}},
+		{512, []string{"android-chrome-512x512.png", "logo-zeroroute-512.png"}},
+		{src.Bounds().Dx(), []string{"logo-zrouterx.png"}},
+	}
+	for _, output := range outputs {
+		img := src
+		if output.size != src.Bounds().Dx() {
+			img = resize(src, output.size)
+		}
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, img); err != nil {
+			return fmt.Errorf("encode %dpx icon: %w", output.size, err)
+		}
+		for _, name := range output.names {
+			path := filepath.Join(outDir, name)
+			if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
+				return err
+			}
+			fmt.Printf("%s: %dx%d PNG\n", path, output.size, output.size)
+		}
+		if output.size == 192 {
+			const prefix = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-labelledby="zeroroute-title"><title id="zeroroute-title">ZeroRoute</title><image width="192" height="192" href="data:image/png;base64,`
+			const suffix = `"/></svg>` + "\n"
+			svg := make([]byte, 0, len(prefix)+base64.StdEncoding.EncodedLen(buf.Len())+len(suffix))
+			svg = append(svg, prefix...)
+			svg = base64.StdEncoding.AppendEncode(svg, buf.Bytes())
+			svg = append(svg, suffix...)
+			path := filepath.Join(outDir, "logo-zrouterx.svg")
+			if err := os.WriteFile(path, svg, 0o644); err != nil {
+				return err
+			}
+			fmt.Printf("%s: embedded 192x192 PNG\n", path)
+		}
+	}
+	return writeICO(src, filepath.Join(outDir, "favicon.ico"))
+}
 
+// runMake reads the source PNG and writes a multi-frame .ico at outPath.
+func runMake(srcPath, outPath string) error {
+	src, err := loadLogo(srcPath)
+	if err != nil {
+		return err
+	}
+	return writeICO(src, outPath)
+}
+
+func writeICO(src *image.NRGBA, outPath string) error {
 	frames := make([][]byte, len(frameSizes))
 	for i, size := range frameSizes {
-		frames[i], err = encodeBMPFrame(resize(src, size))
+		frame, err := encodeBMPFrame(resize(src, size))
 		if err != nil {
 			return fmt.Errorf("frame %d: %w", size, err)
 		}
+		frames[i] = frame
 	}
 
 	out := make([]byte, 0, icoHeaderSize+icoEntrySize*len(frames)+len(frames)*(bmpHeaderSize+256*256*4))

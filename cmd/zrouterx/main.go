@@ -46,7 +46,7 @@ func main() {
 	self := binaryName()
 	app := &cli.App{
 		Name:  self,
-		Usage: "AI API proxy gateway with token saver features",
+		Usage: "ZeroRoute AI API proxy gateway with token saver features",
 		Flags: []cli.Flag{
 			&cli.IntFlag{Name: "port", Hidden: true},
 			&cli.StringFlag{Name: "data-dir", Hidden: true},
@@ -97,10 +97,10 @@ func main() {
 				Action: func(cCtx *cli.Context) error {
 					info, err := updater.CheckUpdate(cCtx.Context)
 					if err != nil {
-						fmt.Printf("zrouterx version %s (%s/%s)\nUpdate check failed: %v\n", updater.CurrentVersion, runtime.GOOS, runtime.GOARCH, err)
+						fmt.Printf("ZeroRoute version %s (%s/%s)\nUpdate check failed: %v\n", updater.CurrentVersion, runtime.GOOS, runtime.GOARCH, err)
 						return nil
 					}
-					fmt.Printf("zrouterx version %s (%s/%s)\n", info.CurrentVersion, info.OS, info.Arch)
+					fmt.Printf("ZeroRoute version %s (%s/%s)\n", info.CurrentVersion, info.OS, info.Arch)
 					fmt.Printf("Latest version: %s\n", info.LatestVersion)
 					if info.HasUpdate {
 						fmt.Printf("\n[UPDATE] v%s available — run 'zrouterx update'\nNotes: %s\n", info.LatestVersion, info.ReleaseNotes)
@@ -120,14 +120,14 @@ func main() {
 						return fmt.Errorf("update check failed: %w", err)
 					}
 					if !info.HasUpdate {
-						fmt.Printf("zrouterx is already on the latest version (%s).\n", info.CurrentVersion)
+						fmt.Printf("ZeroRoute is already on the latest version (%s).\n", info.CurrentVersion)
 						return nil
 					}
 					fmt.Printf("Downloading update v%s...\n", info.LatestVersion)
 					if err := updater.PerformSelfUpdate(info.DownloadURL, info.SHA256); err != nil {
 						return fmt.Errorf("update failed: %w", err)
 					}
-					fmt.Println("[OK] zrouterx updated successfully!")
+					fmt.Println("[OK] ZeroRoute updated successfully!")
 					return nil
 				},
 			},
@@ -246,7 +246,7 @@ func main() {
 					},
 					{
 						Name:   "take-over",
-						Usage:  "Replace an old gateway and matching legacy autostart, then verify ZRouterX",
+						Usage:  "Replace an old gateway and matching legacy autostart, then verify ZeroRoute",
 						Flags:  []cli.Flag{&cli.BoolFlag{Name: "yes", Usage: "approve reported stop, force fallback, autostart and service actions without prompts"}},
 						Action: serviceTakeOver,
 					},

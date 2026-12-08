@@ -37,8 +37,8 @@ var (
 // is exactly one supervisor and one pid file owner.
 func renderOpenRCScript(exe string, args []string) string {
 	return "#!/sbin/openrc-run\n" +
-		"# zrouterx gateway — managed by `zrouterx service install/uninstall`.\n" +
-		"description=\"zrouterx AI API proxy gateway\"\n" +
+		"# ZeroRoute gateway — managed by `zrouterx service install/uninstall`.\n" +
+		"description=\"ZeroRoute AI API proxy gateway\"\n" +
 		"command=" + quoteArg(exe) + "\n" +
 		"command_args=\"" + openRCArgs(args) + "\"\n" +
 		"command_background=\"yes\"\n" +
@@ -127,7 +127,7 @@ func runitTarget() string {
 // process in the foreground.
 func renderRunitRun(exe string, args []string) string {
 	return "#!/bin/sh\n" +
-		"# zrouterx gateway — managed by `zrouterx service install/uninstall`.\n" +
+		"# ZeroRoute gateway — managed by `zrouterx service install/uninstall`.\n" +
 		"exec " + commandLine(exe, args) + "\n"
 }
 

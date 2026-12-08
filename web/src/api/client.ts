@@ -17,7 +17,39 @@ export interface PruneUsageResult {
   carriedTokens?: number
   cutoff: string
 }
-// Typed API client for the ZRouterX native dashboard
+// Typed API client for the ZeroRoute native dashboard
+
+/** Counts only: no connection payloads or gateway key secrets. */
+export interface GatewayOverview {
+  totalConnections: number
+  activeConnections: number
+  failingConnections: number
+  activeProviders: number
+  comboCount: number
+  apiKeyCount: number
+}
+
+export interface GatewayTrafficBucket {
+  timestamp: string
+  requests: number
+}
+
+export interface GatewayRecentError {
+  id: string
+  timestamp: string
+  provider: string
+  model: string
+}
+
+export interface GatewayActivity {
+  todayStart: string
+  updatedAt: string
+  todayRequests: number | null
+  todayTokens: number
+  todayFailedRequests: number | null
+  traffic: GatewayTrafficBucket[]
+  recentErrors: GatewayRecentError[]
+}
 
 export interface ProviderConnection {
   id: string
@@ -26,6 +58,8 @@ export interface ProviderConnection {
   name: string | null
   email: string | null
   priority: number | null
+  /** Zero-based global position in the provider's priority ordering. */
+  priorityPosition?: number
   isActive: number // 1 or 0
   /** Credential-failure marking from the auto-prune path (F13). */
   disabledReason?: string
@@ -46,6 +80,29 @@ export interface ProviderConnection {
   displayName?: string | null
   assignedModel?: string | null
   providerSpecificData?: { assignedModel?: string | null; [key: string]: unknown }
+}
+
+export interface ConnectionSummaryGroup {
+  provider: string
+  authType: string
+  total: number
+  connected: number
+  activeCount: number
+  errorCount: number
+  noKeyCount: number
+  allDisabled: boolean
+  latestError?: string | null
+  errorOrder?: number
+}
+
+export interface ConnectionSummary {
+  groups: ConnectionSummaryGroup[]
+  health: { total: number; alive: number; dead: number; noKey: number }
+}
+
+export interface ConnectionPage {
+  connections: ProviderConnection[]
+  pagination: { page: number; pageSize: number; total: number; totalPages: number }
 }
 
 export interface Combo {
@@ -1838,9 +1895,20 @@ export function normalizeConnection(c: ProviderConnection): ProviderConnection {
 
 // Connections API
 export const api = {
+  getGatewayOverview: (signal?: AbortSignal) =>
+    request<GatewayOverview>('/api/gateway/overview', { signal }, 'dashboard'),
+  getGatewayActivity: (signal?: AbortSignal) =>
+    request<GatewayActivity>('/api/gateway/activity', { signal }, 'dashboard'),
   // Connections
-  getConnections: async () => {
-    const conns = await request<ProviderConnection[]>('/api/connections')
+  getConnectionSummary: (signal?: AbortSignal) =>
+    request<ConnectionSummary>('/api/connections/summary', { signal }),
+  getConnectionPage: async (query: string, signal?: AbortSignal): Promise<ConnectionPage> => {
+    const page = await request<ConnectionPage>(`/api/connections/page?${query}`, { signal })
+    return { ...page, connections: page.connections.map(normalizeConnection) }
+  },
+  getConnections: async (provider?: string, signal?: AbortSignal) => {
+    const query = provider ? `?provider=${encodeURIComponent(provider)}` : ''
+    const conns = await request<ProviderConnection[]>(`/api/connections${query}`, { signal })
     return conns.map(normalizeConnection)
   },
   createConnection: (payload: CreateConnectionPayload) =>
@@ -2102,8 +2170,8 @@ export const api = {
     })(),
 
   // Provider Nodes (Custom Endpoints)
-  getProviderNodes: async () => {
-    const res = await request<{ nodes: ProviderNode[] }>('/api/provider-nodes')
+  getProviderNodes: async (signal?: AbortSignal) => {
+    const res = await request<{ nodes: ProviderNode[] }>('/api/provider-nodes', { signal })
     return res.nodes || []
   },
   createProviderNode: async (payload: {
@@ -2237,6 +2305,12 @@ export const api = {
 
   // API Keys
   getApiKeys: () => request<APIKey[]>('/api/keys'),
+  getApiKeysPage: (params: URLSearchParams | string, signal?: AbortSignal) =>
+    request<{
+      keys: APIKey[]
+      pagination: { page: number; pageSize: number; total: number; totalPages: number }
+      metrics: { total: number; active: number; requests: number; tokens: number; unused: number }
+    }>(`/api/keys?${params.toString()}`, { signal }),
   createApiKey: (payload: { name?: string; machineId?: string; key?: string }) =>
     request<{ success: boolean; id: string; key: string; revealable: boolean }>('/api/keys', {
       method: 'POST',
@@ -2421,7 +2495,7 @@ export const api = {
 
   // Models — upstream parity: GET /api/models/custom -> { models: [...] },
   // GET /api/models/disabled -> { disabled: {...} } (full map) or { ids: [...] } (per-provider).
-  getCustomModels: () => request<{ models: Array<{ id: string; name?: string; providerAlias?: string; type?: string; kind?: string }> }>('/api/models/custom'),
+  getCustomModels: (signal?: AbortSignal) => request<{ models: Array<{ id: string; name?: string; providerAlias?: string; type?: string; kind?: string }> }>('/api/models/custom', { signal }),
   /**
    * Per-model capabilities and thinking levels for one provider. The dashboard
    * bundles the model *catalog* but capabilities are server-side state (provider
@@ -2432,7 +2506,7 @@ export const api = {
     request<{ provider: string; caps: Record<string, ModelCaps> }>(
       `/api/models/caps?provider=${encodeURIComponent(provider)}`
     ),
-  getDisabledModels: () => request<Record<string, unknown>>('/api/models/disabled'),
+  getDisabledModels: (signal?: AbortSignal) => request<Record<string, unknown>>('/api/models/disabled', { signal }),
   saveCustomModel: (key: string, value: unknown) =>
     request<{ success: boolean }>('/api/models/custom', {
       method: 'POST',
@@ -2577,7 +2651,7 @@ export const api = {
       body: JSON.stringify(config),
     }),
   /** Upstream GET /api/models/alias — full alias map (compatible pages merge custom + legacy rows). */
-  getModelAliases: () => request<{ aliases: Record<string, string> }>('/api/models/alias'),
+  getModelAliases: (signal?: AbortSignal) => request<{ aliases: Record<string, string> }>('/api/models/alias', { signal }),
   /** Upstream PUT /api/models/alias {model, alias}. */
   setModelAlias: (model: string, alias: string) =>
     request<{ success: boolean }>('/api/models/alias', {
@@ -2595,9 +2669,10 @@ export const api = {
    * A client that never sends gateway traffic has no 410s of its own to learn
    * from, so this endpoint is how its model list finds out a model is gone.
    */
-  getModelDeprecations: (provider?: string) =>
+  getModelDeprecations: (provider?: string, signal?: AbortSignal) =>
     request<{ provider: string; deprecations: ModelDeprecationMap }>(
       `/api/models/deprecations${provider ? `?provider=${encodeURIComponent(provider)}` : ''}`,
+      { signal },
     ),
   /**
    * Re-reads every connection's upstream catalogue and clears the badge of any
@@ -2633,9 +2708,10 @@ export const api = {
       ...(opts ? { body: JSON.stringify(opts) } : {}),
     }),
   /** Reads stored catalog syncs; with a provider, only that provider's snapshot. */
-  getSyncedModels: (provider?: string) =>
+  getSyncedModels: (provider?: string, signal?: AbortSignal) =>
     request<{ synced: Record<string, SyncedModelSnapshot> }>(
       `/api/providers/synced-models${provider ? `?provider=${encodeURIComponent(provider)}` : ''}`,
+      { signal },
     ),
   /** Clears a stored catalog sync, restoring the provider's built-in model list. */
   clearSyncedModels: (provider: string) =>
@@ -3012,7 +3088,7 @@ export const api = {
       }
     } catch {}
     try {
-      const res = await fetch('https://raw.githubusercontent.com/zaiyin/zrouterx/main/CHANGELOG.md')
+      const res = await fetch('https://raw.githubusercontent.com/opixxme/zeroroute/main/CHANGELOG.md')
       if (res.ok) {
         const text = await res.text()
         if (text && text.trim().length > 0) return text
@@ -3029,24 +3105,24 @@ export const api = {
    * `none` is totals only (plus byProvider, which the totals are summed from),
    * and omitting it returns every breakdown — the shape this call always had.
    */
-  getUsageStats: (period = 'today', views?: string) =>
+  getUsageStats: (period = 'today', views?: string, signal?: AbortSignal) =>
     request<any>(
-      `/api/usage/stats?period=${encodeURIComponent(period)}${views ? `&views=${encodeURIComponent(views)}` : ''}`
+      `/api/usage/stats?period=${encodeURIComponent(period)}${views ? `&views=${encodeURIComponent(views)}` : ''}`, { signal }
     ),
   /** One chart point: bucket label (HH:MM or MMM D), totals, and the per-model-family token split. */
-  getUsageChart: (period = '7d') =>
+  getUsageChart: (period = '7d', signal?: AbortSignal) =>
     request<{ label: string; tokens: number; cost: number; byModel: Record<string, number> }[]>(
-      `/api/usage/chart?period=${encodeURIComponent(period)}`
+      `/api/usage/chart?period=${encodeURIComponent(period)}`, { signal }
     ),
   /** Details-section dashboard payload: heatmap days, lifetime cards, node health. */
   getUsageDashboard: () => request<UsageDashboardResponse>('/api/usage/dashboard'),
   /** Paged request rows; period windows the server query (?period=<preset|n>d|n>h). */
-  getRequestDetails: (limit = 50, offset = 0, period = '') =>
+  getRequestDetails: (limit = 50, offset = 0, period = '', signal?: AbortSignal) =>
     request<any>(
-      `/api/usage/request-details?limit=${limit}&offset=${offset}${period ? `&period=${encodeURIComponent(period)}` : ''}`
+      `/api/usage/request-details?limit=${limit}&offset=${offset}${period ? `&period=${encodeURIComponent(period)}` : ''}`, { signal }
     ),
   /** Full stored payload for one request; the list omits request/response bodies. */
-  getRequestDetail: (id: string) => request<any>(`/api/usage/request-details/${encodeURIComponent(id)}`),
+  getRequestDetail: (id: string, signal?: AbortSignal) => request<any>(`/api/usage/request-details/${encodeURIComponent(id)}`, { signal }),
   resetHealth: (provider: string, model?: string) =>
     request<{ status: string }>(`/admin/health/reset?provider=${encodeURIComponent(provider)}${model ? `&model=${encodeURIComponent(model)}` : ''}`, {
       method: 'POST',
@@ -3064,29 +3140,23 @@ export const api = {
     const conns = await api.getConnections().catch(() => [])
     return { connections: conns }
   },
-  // Paginated provider fetch with filters (mirrors Next.js /api/providers/client).
-  // The Go backend currently returns the full list; pagination is applied client-side.
+  // Usage-eligible account pagination; errors must not trigger a full-inventory download.
   getProvidersClientPage: async (
     query: string,
+    signal?: AbortSignal,
   ): Promise<{
     connections: ProviderConnection[]
     providerOptions?: string[]
     pagination?: { page: number; pageSize: number; total: number; totalPages: number }
     totals?: { eligibleConnections: number; providerFilteredConnections: number }
   }> => {
-    try {
-      const res = await request<{
-        connections: ProviderConnection[]
-        providerOptions?: string[]
-        pagination?: { page: number; pageSize: number; total: number; totalPages: number }
-        totals?: { eligibleConnections: number; providerFilteredConnections: number }
-      }>(`/api/providers/client${query ? `?${query}` : ''}`)
-      if (res && res.connections) {
-        return { ...res, connections: res.connections.map(normalizeConnection) }
-      }
-    } catch {}
-    const fallback = await api.getProvidersClient()
-    return { connections: fallback.connections }
+    const res = await request<{
+      connections: ProviderConnection[]
+      providerOptions?: string[]
+      pagination?: { page: number; pageSize: number; total: number; totalPages: number }
+      totals?: { eligibleConnections: number; providerFilteredConnections: number }
+    }>(`/api/providers/client${query ? `?${query}` : ''}`, { signal })
+    return { ...res, connections: res.connections.map(normalizeConnection) }
   },
   // The quota tracker cancels a superseded pass with `signal`: the reading it
   // would receive belongs to a page the user has already navigated away from.

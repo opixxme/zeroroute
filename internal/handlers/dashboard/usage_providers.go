@@ -273,7 +273,7 @@ var usageHTTPClient = &http.Client{Transport: proxy.NewFallbackTransport(branddn
 // usageUserAgent is sent when a fetcher does not set its own, so a request does
 // not announce Go's default "Go-http-client/1.1" to WAF-fronted hosts. Fetchers
 // that already set one (grok-cli, antigravity) keep theirs.
-const usageUserAgent = "ZRouterX"
+const usageUserAgent = "ZeroRoute"
 
 func usageDo(ctx context.Context, method, rawURL string, headers map[string]string, body []byte) (int, http.Header, []byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, usageHTTPTimeout)

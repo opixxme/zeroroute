@@ -4,11 +4,11 @@ order: 1
 section: Getting Started
 ---
 
-# ZRouterX
+# ZeroRoute
 
 **Never stop coding. Save 20-40% tokens with RTK + auto-fallback to FREE & cheap AI models.**
 
-zrouterx is a single Go binary that serves both the proxy APIs and the dashboard — no Node.js at runtime. This page is the entry point to the whole wiki.
+ZeroRoute is a single Go binary that serves both the proxy APIs and the dashboard — no Node.js at runtime. The `zrouterx` executable name is retained for compatibility. This page is the entry point to the whole wiki.
 
 ## Start here
 

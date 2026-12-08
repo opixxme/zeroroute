@@ -163,7 +163,7 @@ func (p TraceProber) Probe(ctx context.Context, hostPort string) (ProbeResult, e
 	if err != nil {
 		return ProbeResult{}, fmt.Errorf("proxyharvester: build probe request: %w", err)
 	}
-	req.Header.Set("User-Agent", "ZRouterX")
+	req.Header.Set("User-Agent", "ZeroRoute")
 	resp, err := client.Do(req)
 	if err != nil {
 		return ProbeResult{}, fmt.Errorf("proxyharvester: probe via %s: %w", hostPort, err)

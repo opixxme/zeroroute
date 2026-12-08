@@ -44,8 +44,8 @@ func renderCronLine(exe string, args []string) string {
 func renderAutostartDesktop(exe string, args []string) string {
 	return "[Desktop Entry]\n" +
 		"Type=Application\n" +
-		"Name=zrouterx gateway\n" +
-		"Comment=ZRouterX AI API proxy gateway\n" +
+		"Name=ZeroRoute gateway\n" +
+		"Comment=ZeroRoute AI API proxy gateway\n" +
 		"Exec=" + commandLine(exe, append(slices.Clone(args), "start")) + "\n" +
 		"Terminal=false\n" +
 		"X-GNOME-Autostart-enabled=true\n" +

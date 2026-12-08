@@ -1,6 +1,6 @@
 # Security Policy
 
-ZRouterX is an AI gateway: it terminates client traffic, holds provider
+ZeroRoute is an AI gateway: it terminates client traffic, holds provider
 credentials and OAuth tokens in SQLite, and exposes a dashboard plus an HTTP
 API on a known port. Vulnerabilities in auth, the proxy surface, the dashboard
 API, or the updater are treated as security issues.
@@ -10,11 +10,8 @@ API, or the updater are treated as security issues.
 **Please do not open a public GitHub issue for security reports.**
 
 1. **Preferred:** open a private vulnerability advisory on GitHub —
-   <https://github.com/zaiyin/zrouterx/security/advisories/new>. Only the
+   <https://github.com/opixxme/zeroroute/security/advisories/new>. Only the
    maintainer sees the report until you choose to publish it.
-2. **Email:** `awaia89jq@gmail.com` — 
-   maintainer contact for the public
-   release. Include `[security]` in the subject.
 
 Please include, when possible:
 
@@ -63,8 +60,8 @@ the latest stable release.
 - Provider URLs on loopback/private ranges are rejected unless
   `ALLOW_PRIVATE_PROVIDER_URLS` is set; web-session executors are gated behind
   `ENABLE_WEB_EXECUTORS=true` (off by default).
-- The updater only fetches from `https://raw.githubusercontent.com/zaiyin/zrouterx/main/version.json`
-  and GitHub Releases for `zaiyin/zrouterx` — report any other URL in a
+- The updater only fetches from `https://raw.githubusercontent.com/opixxme/zeroroute/main/version.json`
+  and GitHub Releases for `opixxme/zeroroute` — report any other URL in a
   running binary as suspicious.
 
 Full hardening guidance: [`README.md`](README.md#-dashboard-login--fresh-install)

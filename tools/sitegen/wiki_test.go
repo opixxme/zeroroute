@@ -192,7 +192,7 @@ func TestGenerateWiki(t *testing.T) {
 		t.Fatalf("MkdirAll(out): %v", err)
 	}
 
-	if err := generateWiki(wiki, out, "zaiyin/zrouterx"); err != nil {
+	if err := generateWiki(wiki, out, "opixxme/zeroroute"); err != nil {
 		t.Fatalf("generateWiki: %v", err)
 	}
 
@@ -304,43 +304,55 @@ func TestWikiTemplateRendersGroupedSidebar(t *testing.T) {
 	}
 }
 
-// The contributors page is generated from real GitHub data, so its contract is
-// about the shape of that data reaching the reader: one card per person, the
-// owner distinguished, and every card carrying a clickable GitHub username. A
-// page that renders the prose but drops the grid would still build and would
-// quietly stop crediting the people who did the work.
+// The contributors page distinguishes the current maintainer from inherited
+// authors, while keeping every original contributor acknowledged. Every card
+// carries a clickable GitHub username and a lazy, sized profile image.
 func TestTeamPageCreditsEveryContributor(t *testing.T) {
 	if teamMarkdown == "" {
 		t.Skip("team.md not readable from this checkout")
 	}
 	body := teamMarkdown
 
-	// 25 people: the owner plus 24 contributors (including the original 9router-go
-	// author, credited). The bot account is deliberately excluded — not a person.
-	if got := strings.Count(body, `class="contrib-card`); got != 25 {
-		t.Errorf("got %d contributor cards, want 25", got)
+	// Current maintainer, predecessor maintainer, and 25 inherited contributors.
+	if got := strings.Count(body, `class="contrib-card`); got != 27 {
+		t.Errorf("got %d contributor cards, want 27", got)
 	}
 	if got := strings.Count(body, "contrib-card owner"); got != 1 {
 		t.Errorf("got %d owner cards, want exactly 1", got)
 	}
 	// Each card must link to the person's own profile, not a generic repo link.
-	if got := strings.Count(body, `href="https://github.com/`); got != 25 {
-		t.Errorf("got %d GitHub profile links, want 25", got)
+	if got := strings.Count(body, `href="https://github.com/`); got != 27 {
+		t.Errorf("got %d GitHub profile links, want 27", got)
 	}
-	// Every avatar must be lazy and carry a size, or 24 external requests block
-	// the article before it renders.
-	if got := strings.Count(body, `loading="lazy"`); got != 25 {
-		t.Errorf("got %d lazy avatars, want 25", got)
+	// Every avatar must be lazy and sized to avoid blocking the article.
+	if got := strings.Count(body, `loading="lazy"`); got != 27 {
+		t.Errorf("got %d lazy avatars, want 27", got)
 	}
-	if got := strings.Count(body, `decoding="async"`); got != 25 {
-		t.Errorf("got %d async avatars, want 25", got)
+	if got := strings.Count(body, `decoding="async"`); got != 27 {
+		t.Errorf("got %d async avatars, want 27", got)
 	}
-	if got := strings.Count(body, `width="64" height="64"`); got != 24 {
-		t.Errorf("got %d sized contributor avatars, want 24", got)
+	if got := strings.Count(body, `width="64" height="64"`); got != 26 {
+		t.Errorf("got %d sized contributor avatars, want 26", got)
 	}
 	// The owner's avatar is larger, and must be sized too.
 	if !strings.Contains(body, `width="88" height="88"`) {
 		t.Error("owner avatar is not sized")
+	}
+	ownerStart := strings.Index(body, `class="contrib-card owner"`)
+	if ownerStart < 0 {
+		t.Fatal("the team page has no distinguished current maintainer")
+	}
+	ownerEnd := strings.Index(body[ownerStart:], `</div>`)
+	if ownerEnd < 0 {
+		t.Fatal("the current maintainer card is not closed")
+	}
+	if !strings.Contains(body[ownerStart:ownerStart+ownerEnd], `href="https://github.com/opixxme"`) {
+		t.Error("the distinguished owner must be the current ZeroRoute maintainer")
+	}
+	for _, credit := range []string{"Original 9RouterX Go port", "predecessor ZRouterX fork"} {
+		if !strings.Contains(body, credit) {
+			t.Errorf("missing inherited author credit %q", credit)
+		}
 	}
 	// No fake people: every card must carry a real username, never a placeholder.
 	if strings.Contains(body, "XXX") || strings.Contains(body, "[REAL DATA]") {
@@ -813,7 +825,7 @@ func TestGenerateWikiFailsWithoutPages(t *testing.T) {
 	if err := os.MkdirAll(wiki, 0o755); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
-	err := generateWiki(wiki, filepath.Join(root, "_site"), "zaiyin/zrouterx")
+	err := generateWiki(wiki, filepath.Join(root, "_site"), "opixxme/zeroroute")
 	if err == nil {
 		t.Fatal("generateWiki() succeeded with no pages, want an error")
 	}
@@ -882,7 +894,7 @@ func TestAnchorIDMatchesGoldmarkOutput(t *testing.T) {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatalf("MkdirAll: %v", err)
 	}
-	if err := generateWiki(wiki, out, "zaiyin/zrouterx"); err != nil {
+	if err := generateWiki(wiki, out, "opixxme/zeroroute"); err != nil {
 		t.Fatalf("generateWiki: %v", err)
 	}
 
@@ -932,26 +944,26 @@ func TestWikiTemplateChrome(t *testing.T) {
 	if !strings.Contains(wikiTemplate, `href="index.html">Home</a>`) {
 		t.Error("the wiki nav has no labeled Home link to the project page")
 	}
-	// Same brand as the project page: the real 128px logo in the masthead and
+	// Same brand as the project page: the shared ZeroRoute logo in the masthead and
 	// the capitalized wordmark — no colored-letter plate, no lowercase name.
-	if !strings.Contains(wikiTemplate, `src="logo-zrouterx-128.png"`) {
-		t.Error("the wiki masthead does not use the real 128px logo asset")
+	if !strings.Contains(wikiTemplate, `src="logo-zeroroute-192.png"`) {
+		t.Error("the wiki masthead does not use the shared ZeroRoute logo asset")
 	}
-	if !strings.Contains(wikiTemplate, `<span>ZRouterX</span>`) {
-		t.Error("the wiki wordmark text is not the capitalized brand spelling ZRouterX")
+	if !strings.Contains(wikiTemplate, `<span>ZeroRoute</span>`) {
+		t.Error("the wiki wordmark text is not the capitalized brand spelling ZeroRoute")
 	}
 	if strings.Contains(wikiTemplate, `wordmark-mark" style="background:`) {
 		t.Error("the wiki masthead still carries the colored-letter plate instead of the logo")
 	}
 	// The lazy+sized contract pages.yml enforces on every <img> applies to the
 	// masthead logo on all 20 wiki pages too.
-	logoAt := strings.Index(wikiTemplate, `src="logo-zrouterx-128.png"`)
+	logoAt := strings.Index(wikiTemplate, `src="logo-zeroroute-192.png"`)
 	if logoAt < 0 {
 		t.Fatal("the wiki masthead has no logo")
 	}
 	logoEnd := strings.Index(wikiTemplate[logoAt:], ">")
 	logoTag := wikiTemplate[logoAt : logoAt+logoEnd]
-	if !strings.Contains(logoTag, `loading="lazy"`) || !strings.Contains(logoTag, `width="128"`) || !strings.Contains(logoTag, `height="128"`) {
+	if !strings.Contains(logoTag, `loading="lazy"`) || !strings.Contains(logoTag, `width="192"`) || !strings.Contains(logoTag, `height="192"`) {
 		t.Errorf("the wiki masthead logo is not lazy and sized: %s", logoTag)
 	}
 }

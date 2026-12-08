@@ -16,13 +16,14 @@
   rather than a rename field in the table plus a separate policy dialog.
 -->
 <script lang="ts">
-  import { onDestroy } from 'svelte'
+  import { onDestroy, untrack } from 'svelte'
   import { Check, ChevronDown, Copy, Eye, EyeOff, Key, Plus, RotateCcw, RotateCw, Search, Trash2 } from 'lucide-svelte'
   import { api, type APIKey } from '../../api/client'
   import { notifications } from '../../lib/notifications'
   import { copyToClipboard } from '../../lib/clipboard'
   import { t } from '../../lib/i18n.svelte'
   import Card from '../../lib/ui/Card.svelte'
+  import Pagination from '../Pagination.svelte'
   import Menu from '../../lib/ui/Menu.svelte'
   import MenuItem from '../../lib/ui/MenuItem.svelte'
   import ApiKeyPolicyModal from './ApiKeyPolicyModal.svelte'
@@ -36,12 +37,12 @@
   } from './tableActions'
 
   interface Props {
-    apiKeys?: APIKey[]
+    refreshVersion?: number
     onRefresh?: () => void
     onCreate?: () => void
   }
 
-  let { apiKeys = [], onRefresh, onCreate }: Props = $props()
+  let { refreshVersion = 0, onRefresh, onCreate }: Props = $props()
 
   let shownKeyIds = $state<Set<string>>(new Set())
   // Which cards are open. Empty by default: a list of keys is read as names and
@@ -53,12 +54,11 @@
   let busyId = $state<string | null>(null)
   let selectedIds = $state<string[]>([])
   let batchBusy = $state(false)
+  let selectedLabels = new Map<string, string>()
+  let selectedScope = $state<string | null>(null)
   let showBulkEditKeys = $state(false)
-  // Search, filter and sort. All three are client-side over the list this
-  // component was already handed: a key list is small (tens, not thousands), so
-  // a round trip per keystroke would cost more than the filtering does. The
-  // derived list below is what both layouts render, so the table and the cards
-  // can never disagree about which keys are showing.
+  // Search, filters and ordering apply to the entire inventory on the server.
+  // Only one bounded page is ever handed to either responsive layout.
   let searchTerm = $state('')
   // Each pill cycles three phases, which is what makes a single tap target
   // enough for both directions of a comparison:
@@ -81,13 +81,123 @@
   // there is no state in which the pill says "reverse" while the list is
   // forward.
   let sortKey = $state<'newest' | 'name' | 'requests'>('newest')
-  const sortDesc = $derived(
-    requestsPill === 'forward' || tokensPill === 'forward'
-      ? true
-      : requestsPill === 'reverse' || tokensPill === 'reverse'
-        ? false
-        : true,
-  )
+  const PAGE_SIZE = 50
+  let page = $state(1)
+  let pageKeys = $state<APIKey[]>([])
+  let pagination = $state({ page: 1, pageSize: PAGE_SIZE, total: 0, totalPages: 1 })
+  let metrics = $state({ total: 0, active: 0, requests: 0, tokens: 0, unused: 0 })
+  let loading = $state(true)
+  let loadError = $state<string | null>(null)
+  let loaded = $state(false)
+  let reloadVersion = $state(0)
+  let previousQuery = ''
+  const selectionQuery = $derived(JSON.stringify([searchTerm.trim(), activePill, tokensPill, unusedPill]))
+  const allMatchingSelected = $derived(selectedIds.length > 0 &&
+    (selectedScope === selectionQuery || selectedIds.length === metrics.total))
+
+  $effect(() => {
+    const query = new URLSearchParams({
+      pageSize: String(PAGE_SIZE), search: searchTerm.trim(), active: activePill,
+      requests: requestsPill, tokens: tokensPill, unused: unusedPill, sort: sortKey,
+    })
+    const signature = query.toString()
+    const currentPage = page
+    const changed = signature !== previousQuery
+    previousQuery = signature
+    const requestedPage = changed ? 1 : currentPage
+    if (changed) page = 1
+    query.set('page', String(requestedPage))
+    refreshVersion
+    reloadVersion
+    const controller = new AbortController()
+    loading = true
+    loadError = null
+    const timer = setTimeout(async () => {
+      try {
+        const response = await api.getApiKeysPage(query.toString(), controller.signal)
+        if (controller.signal.aborted) return
+        // A deletion can make the last page disappear. Fetch its predecessor,
+        // rather than leaving an empty page with matching keys elsewhere.
+        const lastPage = Math.max(1, response.pagination.totalPages)
+        if (requestedPage > lastPage) {
+          page = lastPage
+          return
+        }
+        pageKeys = response.keys.slice(0, PAGE_SIZE)
+        pagination = response.pagination
+        metrics = response.metrics
+        loaded = true
+        untrack(() => {
+          for (const key of pageKeys) {
+            if (selectedLabels.has(key.id)) selectedLabels.set(key.id, keyLabel(key))
+          }
+        })
+      } catch (err) {
+        if (!controller.signal.aborted) loadError = err instanceof Error ? err.message : String(err)
+      } finally {
+        if (!controller.signal.aborted) loading = false
+      }
+    }, searchTerm.trim() ? 180 : 0)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  })
+
+  function refreshKeys() {
+    reloadVersion += 1
+    onRefresh?.()
+  }
+
+  function toggleSelected(key: APIKey) {
+    selectedIds = toggleOne(selectedIds, key.id)
+    if (selectedIds.includes(key.id)) selectedLabels.set(key.id, keyLabel(key))
+    else selectedLabels.delete(key.id)
+    selectedScope = null
+  }
+
+  function clearSelection() {
+    selectedIds = []
+    selectedLabels.clear()
+    selectedScope = null
+  }
+
+  // Fetching the legacy inventory is reserved for this explicit global action.
+  // Header selection means every match across pages; the batch bar selects the
+  // entire inventory, even when a search or pill is narrowing the current view.
+  async function selectAll(matchingOnly = false) {
+    if (batchBusy) return
+    if (matchingOnly && allMatchingSelected) {
+      clearSelection()
+      return
+    }
+    const scope = selectionQuery
+    const term = searchTerm.trim().toLowerCase()
+    const active = activePill
+    const tokens = tokensPill
+    const unused = unusedPill
+    batchBusy = true
+    try {
+      const keys = await api.getApiKeys()
+      const matches = matchingOnly ? keys.filter((key) => {
+        if (term && !`${key.name || ''} ${key.keyDisplay || ''}`.toLowerCase().includes(term)) return false
+        if (active === 'forward' && !isActive(key)) return false
+        if (active === 'reverse' && isActive(key)) return false
+        if (tokens === 'forward' && (key.usedTokens ?? 0) <= 0) return false
+        if (tokens === 'reverse' && (key.usedTokens ?? 0) > 0) return false
+        if (unused === 'forward' && (key.usedCount ?? 0) > 0) return false
+        if (unused === 'reverse' && (key.usedCount ?? 0) === 0) return false
+        return true
+      }) : keys
+      selectedIds = matches.map((key) => key.id)
+      selectedLabels = new Map(matches.map((key) => [key.id, keyLabel(key)]))
+      selectedScope = matchingOnly ? scope : null
+    } catch (err) {
+      notifications.error(err instanceof Error ? err.message : String(err))
+    } finally {
+      batchBusy = false
+    }
+  }
   // off -> forward -> reverse -> off. A single helper so all four pills advance
   // identically; a pill that skipped a phase would be a bug nobody could see
   // from the UI.
@@ -96,65 +206,7 @@
     if (current === 'forward') return 'reverse'
     return 'off'
   }
-  // The list after search, filter and sort. `apiKeys` stays untouched so the
-  // metrics ribbon and the select-all control still describe every key the
-  // operator has, not just the ones currently visible — otherwise filtering to
-  // "paused" would make the ribbon claim there are no active keys.
-  const visibleKeys = $derived.by(() => {
-    const term = searchTerm.trim().toLowerCase()
-    let list = apiKeys.filter((k) => {
-      if (term) {
-        const haystack = `${k.name || ''} ${k.keyDisplay || ''}`.toLowerCase()
-        if (!haystack.includes(term)) return false
-      }
-      // Active: forward shows live keys, reverse shows paused ones. Both phases
-      // narrow, because "which of my keys is dead" is as real a question as
-      // "which are serving".
-      if (activePill === 'forward' && !isActive(k)) return false
-      if (activePill === 'reverse' && isActive(k)) return false
-      // Tokens: forward is the heaviest spenders, reverse the lightest. A
-      // personal operator reads this pill as "which key is eating my quota",
-      // and the answer spans orders of magnitude on a real deployment — one key
-      // idle, another at two billion tokens. Unused is the other end of the
-      // same question: a credential that has never been spent is either a
-      // spare or a key left behind, and both are worth seeing on their own.
-      if (tokensPill === 'forward' && (k.usedTokens ?? 0) <= 0) return false
-      if (tokensPill === 'reverse' && (k.usedTokens ?? 0) > 0) return false
-      if (unusedPill === 'forward' && (k.usedCount ?? 0) > 0) return false
-      if (unusedPill === 'reverse' && (k.usedCount ?? 0) === 0) return false
-      return true
-    })
-    list = [...list]
-    // The Requests pill owns the ordering while it is engaged; the select takes
-    // over the moment the pill is off. That way pressing Requests is a sort, not
-    // just a filter, and releasing it hands the list back to whatever the select
-    // was already set to.
-    // Requests and Tokens both order by a spend figure, so they share one
-    // branch: whichever is engaged owns the comparator. Releasing both hands
-    // ordering back to the select, so neither pill becomes a sort the operator
-    // cannot get out of.
-    if (requestsPill !== 'off' || tokensPill !== 'off') {
-      const dir = sortDesc ? -1 : 1
-      const spend = requestsPill !== 'off'
-        ? (k: APIKey) => k.usedCount ?? 0
-        : (k: APIKey) => k.usedTokens ?? 0
-      list.sort((a, b) => (spend(a) - spend(b)) * dir)
-    } else {
-      switch (sortKey) {
-        case 'name':
-          list.sort((a, b) => keyLabel(a).localeCompare(keyLabel(b)))
-          break
-        case 'requests':
-          list.sort((a, b) => (b.usedCount ?? 0) - (a.usedCount ?? 0))
-          break
-        default:
-          // Newest first. A missing or unparseable date sorts last rather than
-          // first: an unknown age is not "most recent".
-          list.sort((a, b) => dateValue(b) - dateValue(a))
-      }
-    }
-    return list
-  })
+  const visibleKeys = $derived(pageKeys)
   // Whether any control is narrowing or reordering the list, so the empty state
   // can say "no match" instead of "you have no keys" — the two need different
   // actions.
@@ -328,14 +380,6 @@
     }, 2000)
   }
 
-  // A sortable age for a key. An unparseable or missing date becomes 0 so it
-  // sorts to the bottom of "newest first" instead of the top — an unknown age
-  // is not the most recent thing.
-  function dateValue(k: APIKey): number {
-    if (!k.createdAt) return 0
-    const t = new Date(k.createdAt).getTime()
-    return Number.isNaN(t) ? 0 : t
-  }
   function isActive(k: APIKey): boolean {
     return k.isActive === 1
   }
@@ -440,7 +484,7 @@
             ? `Usage reset for "${keyLabel(k)}": token budget and request window cleared.`
             : `Token budget reset for "${keyLabel(k)}": ${compactTokens(res.usedTokens)} of ${compactTokens(res.tokenQuota)} spent.`
       notifications.success(message)
-      onRefresh?.()
+      refreshKeys()
     })
   }
 
@@ -459,7 +503,7 @@
   function handleToggle(k: APIKey) {
     return runExclusive(k.id, async () => {
       await api.setApiKeyActive(k.id, !isActive(k))
-      onRefresh?.()
+      refreshKeys()
     })
   }
 
@@ -480,7 +524,7 @@
       notifications.success(
         `New secret for "${keyLabel(k)}" is shown once. Copy it now — it cannot be revealed again.`,
       )
-      onRefresh?.()
+      refreshKeys()
     })
   }
 
@@ -488,7 +532,10 @@
     if (!confirm(`Permanently delete "${keyLabel(k)}"? This cannot be undone.`)) return
     await runExclusive(k.id, async () => {
       await api.deleteApiKey(k.id)
-      onRefresh?.()
+      selectedIds = selectedIds.filter((id) => id !== k.id)
+      selectedLabels.delete(k.id)
+      selectedScope = null
+      refreshKeys()
     })
   }
 
@@ -501,25 +548,21 @@
     try {
       // runBatch works in ids, so the failure list is re-read as labels here
       // rather than handing the table's id-keyed helper a mismatched signature.
-      const outcome = await runBatch(selectedIds, action, (id) => {
-        const row = apiKeys.find((k) => k.id === id)
-        return row ? keyLabel(row) : id
-      })
+      const outcome = await runBatch(selectedIds, action, (id) => selectedLabels.get(id) ?? id)
       selectedIds = outcome.failed > 0 ? outcome.failedIds : []
+      selectedScope = null
+      selectedLabels = new Map(selectedIds.map((id) => [id, selectedLabels.get(id) ?? id]))
       const summary = batchSummary(verb, outcome)
       if (outcome.failed > 0) notifications.error(summary)
       else notifications.success(summary)
-      onRefresh?.()
+      refreshKeys()
     } finally {
       batchBusy = false
     }
   }
 
   function batchDelete() {
-    const names = selectedIds
-      .map((id) => apiKeys.find((k) => k.id === id))
-      .filter((k): k is APIKey => Boolean(k))
-      .map(keyLabel)
+    const names = selectedIds.map((id) => selectedLabels.get(id) ?? id)
     if (!confirm(`Delete ${names.length} key(s)? ${names.join(', ')}. This cannot be undone.`)) return
     return runBatchAction('deleted', (id) => api.deleteApiKey(id))
   }
@@ -533,12 +576,14 @@
     showBulkEditKeys = false
     const keep = new Set([...res.missing, ...res.failed.map((f) => f.id)])
     selectedIds = selectedIds.filter((id) => keep.has(id))
+    selectedScope = null
+    selectedLabels = new Map(selectedIds.map((id) => [id, selectedLabels.get(id) ?? id]))
     const summary = [`${res.updated.length} updated`]
     if (res.missing.length > 0) summary.push(`${res.missing.length} no longer exist`)
     if (res.failed.length > 0) summary.push(`${res.failed.length} failed: ${res.failed.map((f) => f.id).join(', ')}`)
     if (res.failed.length > 0) notifications.error(`${summary.join(', ')}.`)
     else notifications.success(`${summary.join(', ')}.`)
-    onRefresh?.()
+    refreshKeys()
   }
 
  </script>
@@ -554,7 +599,13 @@
     </div>
   </div>
 
-  {#if apiKeys.length === 0}
+  {#if loadError}
+    <div role="alert" class="rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm text-text-main">
+      <p>{t('Failed to load API keys')}: {loadError}</p>
+      <button type="button" onclick={() => (reloadVersion += 1)} class="mt-2 rounded-lg border border-border px-3 py-1.5 text-xs">{t('Retry')}</button>
+    </div>
+  {/if}
+  {#if loaded && metrics.total === 0 && !loading && !loadError}
     <div class="text-center py-12 space-y-3">
       <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-brand-500/10 text-brand-500">
         <Key class="w-7 h-7" />
@@ -599,10 +650,10 @@
          view: the ribbon is the operator's fixed frame of reference while they
          narrow the table, so filtering to "paused" must not make Active
          read 0. -->
-    {@const activeCount = apiKeys.filter((k) => isActive(k)).length}
-    {@const totalReqs = apiKeys.reduce((sum, k) => sum + (k.usedCount ?? 0), 0)}
-    {@const totalTokens = apiKeys.reduce((sum, k) => sum + (k.usedTokens ?? 0), 0)}
-    {@const unusedCount = apiKeys.filter((k) => (k.usedCount ?? 0) === 0).length}
+    {@const activeCount = metrics.active}
+    {@const totalReqs = metrics.requests}
+    {@const totalTokens = metrics.tokens}
+    {@const unusedCount = metrics.unused}
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
       <!-- Active: filters to live keys on a phone. -->
       <button
@@ -764,10 +815,10 @@
           <button
             type="button"
             disabled={isBatchBusy(batchBusy, selectedIds)}
-            onclick={() => (selectedIds = apiKeys.map((k) => k.id))}
+            onclick={() => selectAll()}
             class="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[11px] text-text-main transition-colors hover:bg-surface-3 disabled:opacity-50"
           >
-            <span class="material-symbols-outlined text-[14px]">select_all</span>{t('Select all')} ({apiKeys.length})</button>
+            <span class="material-symbols-outlined text-[14px]">select_all</span>{t('Select all')} ({metrics.total})</button>
           <button
             type="button"
             disabled={isBatchBusy(batchBusy, selectedIds)}
@@ -798,7 +849,8 @@
             <Trash2 class="w-3 h-3" />{t('Delete')}</button>
           <button
             type="button"
-            onclick={() => (selectedIds = [])}
+            disabled={batchBusy}
+            onclick={clearSelection}
             class="rounded-lg px-2 py-1 text-[11px] text-text-muted transition-colors hover:bg-surface-3 hover:text-text-main"
           >{t('Clear')}</button>
         </div>
@@ -1031,7 +1083,11 @@
         {active ? 'Active' : 'Paused'}
       </span>
     {/snippet}
-    {#if visibleKeys.length === 0}
+    {#if loading}
+      <p role="status" class="py-10 text-center text-sm text-text-muted">{t('Loading API keys...')}</p>
+    {:else if loadError}
+      <!-- The retry control above owns the error state; do not show stale rows. -->
+    {:else if visibleKeys.length === 0}
       <!-- No match. This is a different situation from having no keys at all,
            and the two need different actions: the first is "widen the search",
            the second is "create a key". Saying "no API keys yet" to someone who
@@ -1077,7 +1133,8 @@
               checked={selectedIds.includes(k.id)}
               aria-label={`Select ${keyLabel(k)}`}
               onclick={(e) => e.stopPropagation()}
-              onchange={() => (selectedIds = toggleOne(selectedIds, k.id))}
+              disabled={batchBusy}
+              onchange={() => toggleSelected(k)}
               class="size-3.5 shrink-0 rounded border-border/60 accent-[var(--primary)] cursor-pointer"
             />
             <span class="min-w-0 flex-1 text-sm font-semibold text-text-main truncate">
@@ -1147,12 +1204,10 @@
             <th class="w-8 py-2.5 pl-3">
               <input
                 type="checkbox"
-                checked={selectedIds.length > 0 && selectedIds.length === visibleKeys.length}
+                checked={allMatchingSelected}
+                disabled={batchBusy}
                 aria-label={t('Select all keys')}
-                onchange={() => {
-                  selectedIds =
-                    selectedIds.length === visibleKeys.length ? [] : visibleKeys.map((k) => k.id)
-                }}
+                onchange={() => selectAll(true)}
                 class="size-3.5 rounded border-border/60 accent-[var(--primary)] cursor-pointer"
               />
             </th>
@@ -1172,7 +1227,8 @@
                   type="checkbox"
                   checked={selectedIds.includes(k.id)}
                   aria-label={`Select ${keyLabel(k)}`}
-                  onchange={() => (selectedIds = toggleOne(selectedIds, k.id))}
+                  disabled={batchBusy}
+                  onchange={() => toggleSelected(k)}
                   class="mt-1 size-3.5 rounded border-border/60 accent-[var(--primary)] cursor-pointer"
                 />
               </td>
@@ -1204,6 +1260,9 @@
       </table>
     </div>
     {/if}
+    {#if !loading && !loadError && pagination.total > 0}
+      <Pagination page={pagination.page} pageCount={Math.max(1, pagination.totalPages)} total={pagination.total} noun="key" onPage={(nextPage) => (page = nextPage)} />
+    {/if}
   {/if}
 </Card>
 
@@ -1212,10 +1271,8 @@
     apiKey={policyKey}
     onClose={() => (policyKey = null)}
     onSaved={() => {
-      /* The rename lives in the same dialog, so the list is stale until the
-         parent re-reads it. */
       policyKey = null
-      onRefresh?.()
+      refreshKeys()
     }}
   />
 {/if}

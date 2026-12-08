@@ -165,7 +165,11 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	}
 	ssoH := sso.NewHandler(repo)
 
+	r.Get("/api/gateway/overview", dashH.HandleGetGatewayOverview)
+	r.Get("/api/gateway/activity", dashH.HandleGetGatewayActivity)
 	r.Get("/api/connections", dashH.HandleGetConnections)
+	r.Get("/api/connections/summary", dashH.HandleGetConnectionSummary)
+	r.Get("/api/connections/page", dashH.HandleGetConnectionPage)
 	r.Get("/api/providers", dashH.HandleGetProvidersClient)
 	r.Get("/api/providers/client", dashH.HandleGetProvidersClient)
 	r.Post("/api/connections", dashH.HandleCreateConnection)
@@ -691,9 +695,8 @@ func SetupServerRouter(r chi.Router, repo *db.Repo, ts *TokenSaverConfig) *chat.
 	// Public (unauthenticated) endpoints
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set(constants.HeaderContentType, constants.ContentTypeJSON)
-		// The name field is the API identity (ZRouterX rebrand): a client asking
-		// "what am I talking to" reads it without parsing any other payload.
-		_, _ = w.Write([]byte(`{"status":"ok","name":"ZRouterX"}`))
+		// Advertise the public product identity without changing the health schema.
+		_, _ = w.Write([]byte(`{"status":"ok","name":"ZeroRoute"}`))
 	})
 	// Version info is public (upstream PUBLIC_API_PATHS): the Sidebar polls
 	// /api/version on every dashboard page including /login, before any
@@ -757,6 +760,11 @@ func SetupServerRouter(r chi.Router, repo *db.Repo, ts *TokenSaverConfig) *chat.
 	r.HandleFunc("/android-chrome-512x512.png", webH.ServeHTTP)
 	r.HandleFunc("/logo-zrouterx.png", webH.ServeHTTP)
 	r.HandleFunc("/logo-zrouterx.svg", webH.ServeHTTP)
+	r.HandleFunc("/logo-zeroroute-16.png", webH.ServeHTTP)
+	r.HandleFunc("/logo-zeroroute-32.png", webH.ServeHTTP)
+	r.HandleFunc("/logo-zeroroute-180.png", webH.ServeHTTP)
+	r.HandleFunc("/logo-zeroroute-192.png", webH.ServeHTTP)
+	r.HandleFunc("/logo-zeroroute-512.png", webH.ServeHTTP)
 	r.HandleFunc("/icons.svg", webH.ServeHTTP)
 	r.HandleFunc("/sw.js", webH.ServeHTTP)
 	r.HandleFunc("/manifest.webmanifest", webH.ServeHTTP)

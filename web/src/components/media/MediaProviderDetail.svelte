@@ -4,7 +4,7 @@
   import { t } from '../../lib/i18n.svelte'
   import { onMount } from 'svelte'
   import { notifications } from '../../lib/notifications'
-  import { api, getStoredAPIKey, type APIKey, type ProviderConnection, type Settings } from '../../api/client'
+  import { api, getStoredAPIKey, type APIKey, type ConnectionSummary, type ProviderConnection, type Settings } from '../../api/client'
   import { emailPrivacy, formatEmailLabel } from '../../lib/privacy'
   import { copyToClipboard } from '../../lib/clipboard'
   import { getModelKind, getModelsByProviderId, PROVIDER_ID_TO_ALIAS } from '../../lib/models'
@@ -17,11 +17,13 @@
   import NoAuthProxyCard from './NoAuthProxyCard.svelte'
   import TtsExampleCard from './TtsExampleCard.svelte'
   import SttExampleCard from './SttExampleCard.svelte'
+  import Pagination from '../Pagination.svelte'
 
   interface Props {
     provider: ProviderCatalogItem
     kind: MediaKind
-    connections?: ProviderConnection[]
+    connectionSummary?: ConnectionSummary
+    refreshRevision?: number
     apiKeys?: APIKey[]
     settings?: Settings
     onBack: () => void
@@ -31,7 +33,8 @@
   let {
     provider,
     kind,
-    connections = [],
+    connectionSummary,
+    refreshRevision = 0,
     apiKeys = [],
     settings = {},
     onBack,
@@ -112,7 +115,58 @@
   }
 
   // Connections state
-  let providerConns = $derived(connections.filter((c) => c.provider === provider.id))
+  const CONNECTION_PAGE_SIZE = 25
+  let providerConns = $state<ProviderConnection[]>([])
+  let connectionPage = $state(1)
+  let connectionTotal = $state(0)
+  let connectionPages = $state(1)
+  let connectionsLoading = $state(false)
+  let connectionsError = $state('')
+  let connectionRevision = $state(0)
+  let connectionOffset = $derived((connectionPage - 1) * CONNECTION_PAGE_SIZE)
+  let activeConnectionCount = $derived(
+    (connectionSummary?.groups ?? []).reduce((total, group) => total + (group.provider === provider.id ? group.activeCount : 0), 0)
+  )
+
+  $effect(() => {
+    provider.id
+    connectionPage = 1
+    providerConns = []
+    connectionTotal = 0
+    connectionPages = 1
+  })
+
+  $effect(() => {
+    const providerId = provider.id
+    const page = connectionPage
+    refreshRevision
+    connectionRevision
+    if (provider.noAuth) {
+      connectionsLoading = false
+      return
+    }
+    const controller = new AbortController()
+    connectionsLoading = true
+    connectionsError = ''
+    const query = new URLSearchParams({ provider: providerId, page: String(page), pageSize: String(CONNECTION_PAGE_SIZE), sort: 'priority' })
+    void api.getConnectionPage(query.toString(), controller.signal).then((result) => {
+      if (controller.signal.aborted) return
+      providerConns = result.connections
+      connectionTotal = result.pagination.total
+      connectionPages = Math.max(1, result.pagination.totalPages)
+      connectionPage = result.pagination.page
+    }).catch((err) => {
+      if (!controller.signal.aborted) connectionsError = err instanceof Error ? err.message : String(err)
+    }).finally(() => {
+      if (!controller.signal.aborted) connectionsLoading = false
+    })
+    return () => controller.abort()
+  })
+
+  function refreshConnections() {
+    connectionRevision += 1
+    onRefresh()
+  }
   let showAddConnModal = $state(false)
   let newConnKey = $state('')
   let newConnName = $state('')
@@ -128,9 +182,9 @@
   async function handleToggleConnActive(conn: ProviderConnection) {
     try {
       await api.updateConnection(conn.id, { isActive: conn.isActive === 1 ? 0 : 1 })
-      onRefresh()
+      refreshConnections()
     } catch (e) {
-      console.error('Failed to toggle connection active', e)
+      notifications.error(`Failed to toggle connection: ${e instanceof Error ? e.message : String(e)}`)
     }
   }
 
@@ -138,9 +192,9 @@
     if (!confirm('Are you sure you want to delete this connection?')) return
     try {
       await api.deleteConnection(id)
-      onRefresh()
+      refreshConnections()
     } catch (e) {
-      console.error('Failed to delete connection', e)
+      notifications.error(`Failed to delete connection: ${e instanceof Error ? e.message : String(e)}`)
     }
   }
 
@@ -152,12 +206,12 @@
   async function handleMovePriority(idx: number, delta: -1 | 1) {
     const conn = providerConns[idx]
     if (!conn || reorderingConnId) return
-    const target = providerConns[idx + delta]
-    if (!target) return
+    const position = connectionOffset + idx
+    if (position + delta < 0 || position + delta >= connectionTotal) return
     reorderingConnId = conn.id
     try {
       await api.reorderConnection(conn.id, delta < 0 ? 'up' : 'down')
-      onRefresh()
+      refreshConnections()
     } catch (e) {
       notifications.error(`Reorder failed: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
@@ -183,7 +237,7 @@
       showAddConnModal = false
       newConnKey = ''
       newConnName = ''
-      onRefresh()
+      refreshConnections()
     } catch (err) {
       newConnError = err instanceof Error ? err.message : String(err)
     } finally {
@@ -211,7 +265,7 @@
       }
       await api.updateConnection(editingConn.id, payload)
       editingConn = null
-      onRefresh()
+      refreshConnections()
     } catch (err) {
       notifications.error(`Save failed: ${err instanceof Error ? err.message : String(err)}`)
     }
@@ -235,16 +289,23 @@
     const pid = provider.id
     const k = kind
     const storageAlias = provider.alias || PROVIDER_ID_TO_ALIAS[pid] || pid
+    let controller: AbortController | null = null
     const loadCustom = () => {
-      api.getCustomModels?.().then((d: any) => {
+      controller?.abort()
+      controller = new AbortController()
+      const signal = controller.signal
+      api.getCustomModels?.(signal).then((d: any) => {
+        if (signal.aborted) return
         customKindModels = parseCustomModelsResponse(d).filter(
           (m: any) => getModelKind(m) === k && (m.providerAlias === storageAlias || m.providerAlias === pid)
         )
-      }).catch(() => {})
+      }).catch((err) => {
+        if (!signal.aborted) notifications.error(`Failed to load custom models: ${err instanceof Error ? err.message : String(err)}`)
+      })
     }
     loadCustom()
     const unsub = subscribeCustomModelsChanged(loadCustom)
-    return unsub
+    return () => { controller?.abort(); unsub() }
   })
   let selectedVoice = $state('alloy')
   let ttsResponseFormat = $state('json')
@@ -861,7 +922,7 @@
   {:else}
     <div class="bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-soft)] p-6">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
-        <h2 class="text-lg font-semibold text-text-main">{t('Connections')}</h2>
+        <h2 class="text-lg font-semibold text-text-main">{t('Connections')} <span class="text-sm text-text-muted">({connectionTotal})</span></h2>
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-xs text-text-muted font-medium">{t('Round Robin')}</span>
           <div class="flex items-center gap-3">
@@ -893,7 +954,17 @@
         </div>
       </div>
 
-      {#if providerConns.length === 0}
+      {#if connectionsError}
+        <div role="alert" class="mb-3 text-sm text-red-500">
+          {connectionsError}
+          <button type="button" class="ml-2 underline cursor-pointer" onclick={() => connectionRevision += 1}>{t('Retry')}</button>
+        </div>
+      {/if}
+      {#if connectionsLoading}
+        <p class="py-8 text-center text-sm text-text-muted">{t('Loading connections...')}</p>
+      {:else if connectionsError}
+        <button type="button" class="text-sm text-primary cursor-pointer" onclick={() => showAddConnModal = true}>{t('Add Connection')}</button>
+      {:else if connectionTotal === 0}
         <div class="flex flex-col items-center justify-center py-8 border border-dashed border-border rounded-xl text-text-muted text-xs gap-2">
           <span>No connections yet for {provider.name}.</span>
           <button
@@ -911,7 +982,7 @@
                 <div class="flex flex-col items-center gap-0.5 shrink-0">
                   <button
                     type="button"
-                    disabled={idx === 0 || !!reorderingConnId}
+                    disabled={connectionOffset + idx === 0 || !!reorderingConnId}
                     onclick={() => handleMovePriority(idx, -1)}
                     class="p-1 text-text-muted hover:text-text-main disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                     title={t('Move Up')}
@@ -920,7 +991,7 @@
                   </button>
                   <button
                     type="button"
-                    disabled={idx === providerConns.length - 1 || !!reorderingConnId}
+                    disabled={connectionOffset + idx === connectionTotal - 1 || !!reorderingConnId}
                     onclick={() => handleMovePriority(idx, 1)}
                     class="p-1 text-text-muted hover:text-text-main disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                     title={t('Move Down')}
@@ -937,7 +1008,7 @@
                 >
                   {conn.isActive === 1 ? 'active' : 'disabled'}
                 </button>
-                <span class="text-xs text-text-muted font-mono">#{idx + 1}</span>
+                <span class="text-xs text-text-muted font-mono">#{connectionOffset + idx + 1}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button
@@ -964,6 +1035,7 @@
               <span class="material-symbols-outlined text-sm">add</span>{t('Add')}</button>
           </div>
         </div>
+        <Pagination page={connectionPage} pageCount={connectionPages} total={connectionTotal} noun="connection" onPage={(page) => connectionPage = page} />
       {/if}
     </div>
   {/if}
@@ -1077,9 +1149,9 @@
 
   <!-- 6. Example Playground Card -->
   {#if kind === 'tts'}
-    <TtsExampleCard providerId={provider.id} {apiKeys} {connections} />
+    {#key provider.id}<TtsExampleCard providerId={provider.id} {apiKeys} connectionCount={activeConnectionCount} />{/key}
   {:else if kind === 'stt'}
-    <SttExampleCard providerId={provider.id} {apiKeys} {connections} />
+    {#key provider.id}<SttExampleCard providerId={provider.id} {apiKeys} connectionCount={activeConnectionCount} />{/key}
   {:else}
     <div class="bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-soft)] p-6">
     <h2 class="text-lg font-semibold text-text-main mb-4">{t('Example')}</h2>

@@ -251,7 +251,7 @@ func ProvideServer(p ServerParams) *http.Server {
 			mcpSrv := mcpserver.NewMCPServer(p.Repo)
 			mcpSrv.RunStdio(shutdown.Context())
 
-			log.Printf("ZRouterX Proxy (%s) starting on port %d", updater.CurrentVersion, p.Config.Port)
+			log.Printf("ZeroRoute Proxy (%s) starting on port %d", updater.CurrentVersion, p.Config.Port)
 
 			go func() {
 				if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
@@ -259,7 +259,7 @@ func ProvideServer(p ServerParams) *http.Server {
 				}
 			}()
 
-			_, _ = fmt.Fprintf(os.Stdout, "\n  🚀 ZRouterX Proxy (%s) on %s\n\n", updater.CurrentVersion, addr)
+			_, _ = fmt.Fprintf(os.Stdout, "\n  🚀 ZeroRoute Proxy (%s) on %s\n\n", updater.CurrentVersion, addr)
 			log.Printf("Server is ready to handle requests at %s", addr)
 			return nil
 		},

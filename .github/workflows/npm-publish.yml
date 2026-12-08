@@ -1,13 +1,11 @@
-# ZRouterX npm distribution (TASK-9routerX-updater-B §3).
+# ZeroRoute npm distribution (TASK-9routerX-updater-B §3).
 #
-# Platform binaries are wrapped as SCOPED packages under the maintainer's npm
-# account: `@<npmuser>/zrouterx-<os>-<arch>`, with <npmuser> resolved at
-# publish time via `npm whoami` (never hard-coded — the account owns the
-# scope, and scoped names under the publishing account bypass npm's spam
-# detection, which E403'd the unscoped dash-heavy names on the first 1.0.0
-# attempt). The main `zrouterx` wrapper declares them as optionalDependencies
-# (the esbuild/turbo pattern — no postinstall downloads) and its bin launcher
-# resolves the right one at runtime, execs it with `ZROUTERX_NPM_INSTALL=1`
+# Platform binaries are published as `@opixxme/zeroroute-<os>-<arch>`.
+# The `@opixxme/zeroroute` wrapper declares them as optionalDependencies
+# (the esbuild/turbo pattern — no postinstall downloads). `npm whoami`
+# verifies that the token belongs to opixxme before publishing either package.
+# The launcher retains the `zrouterx` command and resolves the platform binary
+# at runtime, execing it with `ZROUTERX_NPM_INSTALL=1`
 # so the Go binary classifies the install as the npm channel
 # (internal/updater/channel.go, docs/updater-contract.md §4).
 #
@@ -47,6 +45,7 @@ permissions:
 
 jobs:
   platforms:
+    if: github.repository == 'opixxme/zeroroute'
     runs-on: ubuntu-latest
     env:
       # The release tag the binaries come from and the version everything is
@@ -75,10 +74,9 @@ jobs:
           gh release download "${RELEASE_TAG}" --pattern "zrouterx-${{ matrix.os }}-${{ matrix.arch }}${{ matrix.ext }}*" --clobber
           ls -la
 
-      # Probe, don't gate on `secrets.` inside `if:` (unrecognized named-value
-      # at workflow load). One `npm whoami` resolves both the credential
-      # question and the scope every name below needs.
-      - name: Resolve npm identity (whoami) and probe credentials
+      # Probe credentials in a step: GitHub rejects `secrets.` inside `if:`.
+      # The package scope is fixed; verify its owner before assembling packages.
+      - name: Verify npm publishing identity
         id: creds
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
@@ -86,7 +84,13 @@ jobs:
           set -euo pipefail
           SCOPE=""
           if [ -n "${NODE_AUTH_TOKEN:-}" ]; then
-            SCOPE="$(npm whoami 2>/dev/null || true)"
+            if NPM_USER=$(npm whoami 2>/dev/null); then
+              if [ "$NPM_USER" != "opixxme" ]; then
+                echo "::error::NODE_AUTH_TOKEN must belong to opixxme for @opixxme packages."
+                exit 1
+              fi
+              SCOPE="opixxme"
+            fi
           else
             echo "NODE_AUTH_TOKEN is not configured on this repo."
           fi
@@ -110,7 +114,7 @@ jobs:
             echo "::error::tag ${RELEASE_TAG} does not yield an npm semver version (${VERSION}). Dispatch with -f tag=vX.Y.Z."
             exit 1
           fi
-          PKGDIR="pkg/@${SCOPE}/zrouterx-${{ matrix.npm_os }}-${{ matrix.npm_arch }}"
+          PKGDIR="pkg/@${SCOPE}/zeroroute-${{ matrix.npm_os }}-${{ matrix.npm_arch }}"
           mkdir -p "${PKGDIR}/bin"
           BIN="zrouterx${{ matrix.ext }}"
           if [ "${{ matrix.ext }}" = ".exe" ]; then
@@ -120,7 +124,7 @@ jobs:
             cp "zrouterx-${{ matrix.os }}-${{ matrix.arch }}" "${PKGDIR}/bin/${BIN}"
           fi
           SCOPE="${SCOPE}" VERSION="${VERSION}" node -e "
-            const p = { name: '@' + process.env.SCOPE + '/zrouterx-${{ matrix.npm_os }}-${{ matrix.npm_arch }}', version: process.env.VERSION, description: 'ZRouterX binary (${{ matrix.os }}/${{ matrix.arch }})', os: ['${{ matrix.npm_os }}'], cpu: ['${{ matrix.npm_arch }}'], license: 'MIT', repository: { type: 'git', url: 'git+https://github.com/zaiyin/zrouterx.git' }, author: 'Muhammad Dian (yanstd888)', files: ['bin'], publishConfig: { access: 'public' } };
+            const p = { name: '@' + process.env.SCOPE + '/zeroroute-${{ matrix.npm_os }}-${{ matrix.npm_arch }}', version: process.env.VERSION, description: 'ZeroRoute binary (${{ matrix.os }}/${{ matrix.arch }})', os: ['${{ matrix.npm_os }}'], cpu: ['${{ matrix.npm_arch }}'], license: 'MIT', repository: { type: 'git', url: 'git+https://github.com/opixxme/zeroroute.git' }, files: ['bin'], publishConfig: { access: 'public' } };
             require('fs').writeFileSync('${PKGDIR}/package.json', JSON.stringify(p, null, 2) + '\n');
           "
           cat "${PKGDIR}/package.json"
@@ -132,9 +136,9 @@ jobs:
         run: |
           set -euo pipefail
           SCOPE="${{ steps.creds.outputs.scope }}"
-          NAME="@${SCOPE}/zrouterx-${{ matrix.npm_os }}-${{ matrix.npm_arch }}"
+          NAME="@${SCOPE}/zeroroute-${{ matrix.npm_os }}-${{ matrix.npm_arch }}"
           VERSION="${RELEASE_TAG#v}"
-          cd "pkg/@${SCOPE}/zrouterx-${{ matrix.npm_os }}-${{ matrix.npm_arch }}"
+          cd "pkg/@${SCOPE}/zeroroute-${{ matrix.npm_os }}-${{ matrix.npm_arch }}"
           if npm view "${NAME}@${VERSION}" version 2>/dev/null; then
             echo "::notice::${NAME}@${VERSION} is already on the registry — skipping publish (idempotent re-run, no E409)."
             exit 0
@@ -145,6 +149,7 @@ jobs:
           echo "Published ${NAME}@${VERSION}."
 
   wrapper:
+    if: github.repository == 'opixxme/zeroroute'
     needs: platforms
     runs-on: ubuntu-latest
     env:
@@ -156,7 +161,7 @@ jobs:
           node-version: 20
           registry-url: https://registry.npmjs.org/
 
-      - name: Resolve npm identity (whoami) and probe credentials
+      - name: Verify npm publishing identity
         id: creds
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
@@ -164,7 +169,13 @@ jobs:
           set -euo pipefail
           SCOPE=""
           if [ -n "${NODE_AUTH_TOKEN:-}" ]; then
-            SCOPE="$(npm whoami 2>/dev/null || true)"
+            if NPM_USER=$(npm whoami 2>/dev/null); then
+              if [ "$NPM_USER" != "opixxme" ]; then
+                echo "::error::NODE_AUTH_TOKEN must belong to opixxme for @opixxme packages."
+                exit 1
+              fi
+              SCOPE="opixxme"
+            fi
           else
             echo "NODE_AUTH_TOKEN is not configured on this repo."
           fi
@@ -192,8 +203,8 @@ jobs:
           SCOPE="${SCOPE}" VERSION="${VERSION}" node -e '
             const scope = process.env.SCOPE;
             const v = process.env.VERSION;
-            const plat = (os, a) => "@" + scope + "/zrouterx-" + os + "-" + a;
-            const p = { name: "zrouterx", version: v, description: "Single-binary Go AI router, local LLM gateway & token saver (20-40% RTK compression). Route Claude Code, Cursor, Cline & Codex across 155 providers, 28 OAuth & 248 free models (24 keyless).", bin: { "zrouterx": "bin/launcher.js" }, files: ["bin"], optionalDependencies: { [plat("win32", "x64")]: v, [plat("linux", "x64")]: v, [plat("linux", "arm64")]: v, [plat("darwin", "x64")]: v, [plat("darwin", "arm64")]: v }, license: "MIT", repository: { type: "git", url: "git+https://github.com/zaiyin/zrouterx.git" }, author: "Muhammad Dian (yanstd888)", keywords: ["zrouterx","9router","ai-router","llm-gateway","ai-gateway","ai-proxy","token-saver","prompt-compression","claude-code","claude-code-proxy","cursor-proxy","cline","opencode","codex","openai-compatible","anthropic-compatible","free-ai-api","keyless-llm","mcp-server","a2a","semantic-cache","litellm-alternative","openrouter-alternative"], engines: { node: ">=18" }, publishConfig: { access: "public" } };
+            const plat = (os, a) => "@" + scope + "/zeroroute-" + os + "-" + a;
+            const p = { name: "@opixxme/zeroroute", version: v, description: "ZeroRoute: single-binary Go AI router and local LLM gateway with an embedded Svelte dashboard.", bin: { "zrouterx": "bin/launcher.js" }, files: ["bin"], optionalDependencies: { [plat("win32", "x64")]: v, [plat("linux", "x64")]: v, [plat("linux", "arm64")]: v, [plat("darwin", "x64")]: v, [plat("darwin", "arm64")]: v }, license: "MIT", repository: { type: "git", url: "git+https://github.com/opixxme/zeroroute.git" }, keywords: ["zeroroute","zrouterx","9router","ai-router","llm-gateway","ai-gateway","ai-proxy","token-saver","prompt-compression","claude-code","claude-code-proxy","cursor-proxy","cline","opencode","codex","openai-compatible","anthropic-compatible","free-ai-api","keyless-llm","mcp-server","a2a","semantic-cache","litellm-alternative","openrouter-alternative"], engines: { node: ">=18" }, publishConfig: { access: "public" } };
             require("fs").writeFileSync("pkg/zrouterx/package.json", JSON.stringify(p, null, 2) + "\n");
           '
           # The launcher embeds the scope resolved above (@NPM_SCOPE@) so it
@@ -213,18 +224,18 @@ jobs:
           };
           const t = (map[platform] || {})[arch];
           if (!t) {
-            console.error('ZRouterX: unsupported platform ' + platform + '/' + arch);
+            console.error('ZeroRoute: unsupported platform ' + platform + '/' + arch);
             process.exit(1);
           }
-          const pkg = '@NPM_SCOPE@/zrouterx-' + t;
+          const pkg = '@NPM_SCOPE@/zeroroute-' + t;
           const ext = platform === 'win32' ? '.exe' : '';
           let bin;
           try {
             const root = require.resolve(pkg + '/package.json');
             bin = require('path').join(require('path').dirname(root), 'bin', 'zrouterx' + ext);
           } catch (err) {
-            console.error('ZRouterX: the platform binary package ' + pkg + ' was not installed (' + (err.code || err.message) + ').');
-            console.error('Reinstall with: npm i -g zrouterx');
+            console.error('ZeroRoute: the platform binary package ' + pkg + ' was not installed (' + (err.code || err.message) + ').');
+            console.error('Reinstall with: npm i -g @opixxme/zeroroute');
             process.exit(1);
           }
           const { spawnSync } = require('child_process');
@@ -233,7 +244,7 @@ jobs:
             env: Object.assign({}, process.env, { 'ZROUTERX_NPM_INSTALL': '1' }),
           });
           if (r.error) {
-            console.error('ZRouterX: failed to launch ' + bin + ' (' + r.error.message + ').');
+            console.error('ZeroRoute: failed to launch ' + bin + ' (' + r.error.message + ').');
             process.exit(1);
           }
           process.exit(r.status === null ? 1 : r.status);
@@ -251,7 +262,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
         run: |
           set -euo pipefail
-          NAME="zrouterx"
+          NAME="@opixxme/zeroroute"
           VERSION="${RELEASE_TAG#v}"
           cd pkg/zrouterx
           if npm view "${NAME}@${VERSION}" version 2>/dev/null; then

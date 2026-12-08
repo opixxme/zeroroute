@@ -73,6 +73,7 @@ func TestX5LargeFile(t *testing.T) {
 					out = res
 				}
 			}
+			t.Logf("best of 5 patches: %v on %d bytes; budget %v", best, len(src), x5Budget)
 			if best > x5Budget {
 				t.Errorf("Patch() took %v on a %d byte file, budget %v", best, len(src), x5Budget)
 			}

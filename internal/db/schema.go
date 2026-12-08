@@ -57,6 +57,11 @@ func coreSchema() []tableDef {
 				"CREATE INDEX IF NOT EXISTS idx_pc_provider ON providerConnections(provider)",
 				"CREATE INDEX IF NOT EXISTS idx_pc_provider_active ON providerConnections(provider, isActive)",
 				"CREATE INDEX IF NOT EXISTS idx_pc_priority ON providerConnections(provider, priority)",
+				"CREATE INDEX IF NOT EXISTS idx_pc_provider_page ON providerConnections(provider, COALESCE(priority,999999), updatedAt DESC, id)",
+				"CREATE INDEX IF NOT EXISTS idx_pc_inventory_page ON providerConnections(COALESCE(priority,999999), updatedAt DESC, id)",
+				"CREATE INDEX IF NOT EXISTS idx_pc_active ON providerConnections(isActive)",
+				`CREATE INDEX IF NOT EXISTS idx_pc_active_error ON providerConnections(isActive)
+					WHERE NULLIF(json_extract(CASE WHEN json_valid(data) THEN data ELSE '{}' END, '$.lastError'), '') IS NOT NULL`,
 			},
 		},
 		{

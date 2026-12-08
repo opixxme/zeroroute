@@ -41,7 +41,7 @@
         )}
       </p>
       <a
-        href="https://zaiyin.github.io/zrouterx/readme.html#credential-encryption"
+        href="https://opixxme.github.io/zeroroute/readme.html#credential-encryption"
         target="_blank"
         rel="noopener noreferrer"
         class="mt-1 inline-flex min-h-11 items-center underline underline-offset-2 hover:no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"

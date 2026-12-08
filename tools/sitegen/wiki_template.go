@@ -1,5 +1,5 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
-// ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
+// ZeroRoute — fork of ZRouterX (`zaiyin/zrouterx`), maintained at https://github.com/opixxme/zeroroute
 package main
 
 import "encoding/json"
@@ -53,7 +53,7 @@ func groupBySection(pages []*page) []pageGroup {
 // stylesheet the project page uses, a sidebar built from every page, the article
 // itself, and the client-side search box.
 //
-// Paths are relative because the site is served from the /zrouterx/ project
+// Paths are relative because the site is served from the /zeroroute/ project
 // subpath, where a root-absolute /style.css would 404. The README is one level
 // up at index.html, so the wordmark points there.
 //
@@ -70,9 +70,9 @@ var wikiTemplate = `<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{{ .Page.Title }} — ZRouterX Wiki</title>
+    <title>{{ .Page.Title }} — ZeroRoute Wiki</title>
     <meta name="description" content="{{ .Page.Description }}" />
-    <link rel="canonical" href="https://zaiyin.github.io/zrouterx/{{ .Page.Slug }}.html" />
+    <link rel="canonical" href="https://opixxme.github.io/zeroroute/{{ .Page.Slug }}.html" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <link rel="alternate" type="text/plain" title="LLM documentation map" href="llms.txt" />
     <link rel="alternate" type="text/plain" title="Full LLM documentation" href="llms-full.txt" />
@@ -693,16 +693,12 @@ var wikiTemplate = `<!doctype html>
           <span class="wiki-menu-icon" aria-hidden="true">` + wikiMenuIcon + `</span>
         </button>
         <a class="wordmark" href="index.html">
-          <!-- The real logo (site/logo-zrouterx-128.png, the 128px resize of
-               web/public/logo-zrouterx.png) inside a solid dark tile — same
-               mark as the project page, so the wordmark reads as one brand
-               across the whole site. The asset's background is transparent and
-               the tile stays dark in BOTH themes, the way the dashboard
-               presents the mark on its dark panel. -->
+          <!-- Shared ZeroRoute artwork from web/public, matching the landing
+               page and dashboard, on a dark tile in both themes. -->
           <span class="wordmark-mark" aria-hidden="true"
-            ><img src="logo-zrouterx-128.png" alt="ZRouterX — Local AI Gateway and Token Saver Logo" width="128" height="128" loading="lazy" decoding="async"
+            ><img src="logo-zeroroute-192.png" alt="ZeroRoute — Local AI Gateway and Token Saver Logo" width="192" height="192" loading="lazy" decoding="async"
           /></span>
-          <span>ZRouterX</span>
+          <span>ZeroRoute</span>
         </a>
         <nav class="wiki-project-nav" aria-label="Project" id="project-links">
           <!-- Labeled "Home" rather than "Project": the wordmark goes to the
@@ -712,7 +708,7 @@ var wikiTemplate = `<!doctype html>
           <a href="index.html">Home</a>
           <a href="https://github.com/{{ .Repo }}">Repository</a>
           <a href="https://github.com/{{ .Repo }}/releases">Releases</a>
-          <a href="tg">Telegram group</a>
+          <a href="tg">Upstream AI Club community</a>
           <!-- The theme switcher lives in this sheet on a phone, where the bar
                already carries the nav trigger and this toggle beside the
                wordmark — three controls in a row too narrow for them. It is the

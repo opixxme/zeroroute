@@ -37,7 +37,7 @@ var (
 )
 
 func modeNote(level string) string {
-	return fmt.Sprintf(`> Runtime note: this text is injected by 9Router's Anti Slop plugin. Ignore the skill's own
+	return fmt.Sprintf(`> Runtime note: this text is injected by ZeroRoute's Anti Slop plugin. Ignore the skill's own
 > install wizard and mode resolution - there is nothing to install, and the intensity is
 > already chosen (%s). Do not ask which mode to use; apply the rules and continue.`, level)
 }

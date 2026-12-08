@@ -161,8 +161,8 @@ func TestAgentCardShape(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &card); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if card.Name != "ZRouterX" {
-		t.Errorf("name = %q, want ZRouterX", card.Name)
+	if card.Name != "ZeroRoute" {
+		t.Errorf("name = %q, want ZeroRoute", card.Name)
 	}
 	if card.Description == "" {
 		t.Error("description empty")

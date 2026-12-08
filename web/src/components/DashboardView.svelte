@@ -1,0 +1,221 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import { Activity, ArrowRight, CircleAlert, Coins, Copy, RefreshCw, Server } from 'lucide-svelte'
+  import { api, type GatewayActivity, type GatewayOverview } from '../api/client'
+  import { copyToClipboard } from '../lib/clipboard'
+  import type { ActiveTab } from '../lib/router'
+
+  interface Props {
+    navigate: (tab: ActiveTab) => void
+    overview?: GatewayOverview | null
+    onOverview?: (value: GatewayOverview) => void
+  }
+  let { navigate, overview = null, onOverview }: Props = $props()
+  let inventory = $state<GatewayOverview | null>(null)
+  let activity = $state<GatewayActivity | null>(null)
+  let inventoryError = $state('')
+  let activityError = $state('')
+  let refreshing = $state(false)
+  let endpoint = $state('')
+  let copyStatus = $state('')
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let controller: AbortController | null = null
+  let disposed = false
+
+  const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 })
+  const time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
+  const formatCount = (value: number | null | undefined) => value == null ? 'Unavailable' : number.format(value)
+  const message = (error: unknown) => error instanceof Error ? error.message : 'Request failed'
+  const formatTime = (value: string) => time.format(new Date(value))
+  let metrics = $derived([
+    { label: 'Requests today', value: activity?.todayRequests, icon: Activity, note: 'Completed + failed · UTC daily counter' },
+    { label: 'Tokens today', value: activity?.todayTokens, icon: Coins, note: 'Input + output tokens' },
+    { label: 'Active providers', value: inventory?.activeProviders, icon: Server, note: 'Distinct providers with enabled connections' },
+    { label: 'Failed today', value: activity?.todayFailedRequests, icon: CircleAlert, note: 'Durable UTC daily failure counter' },
+  ])
+  let trafficMax = $derived(Math.max(1, ...(activity?.traffic.map((bucket) => bucket.requests) ?? [])))
+  let trafficTotal = $derived(activity?.traffic.reduce((total, bucket) => total + bucket.requests, 0))
+  let trafficPoints = $derived(activity?.traffic.map((bucket, index) =>
+    `${16 + index * 29.9},${154 - (bucket.requests / trafficMax) * 134}`
+  ).join(' ') ?? '')
+
+  function schedule() {
+    clearTimeout(timer)
+    if (!disposed && !document.hidden) timer = setTimeout(() => void refresh(), 30_000)
+  }
+
+  async function refresh(initialOverview: GatewayOverview | null = null) {
+    if (disposed || document.hidden || refreshing) return
+    clearTimeout(timer)
+    refreshing = true
+    controller = new AbortController()
+    const signal = controller.signal
+    try {
+      const [summary, traffic] = await Promise.allSettled([
+        initialOverview ? Promise.resolve(initialOverview) : api.getGatewayOverview(signal),
+        api.getGatewayActivity(signal),
+      ])
+      if (disposed) return
+      if (summary.status === 'fulfilled') {
+        inventory = summary.value
+        inventoryError = ''
+        onOverview?.(summary.value)
+      } else {
+        inventory = null
+        inventoryError = message(summary.reason)
+      }
+      if (traffic.status === 'fulfilled') {
+        activity = traffic.value
+        activityError = ''
+      } else {
+        activity = null
+        activityError = message(traffic.reason)
+      }
+    } finally {
+      controller = null
+      if (!disposed) {
+        refreshing = false
+        schedule()
+      }
+    }
+  }
+
+  async function copyEndpoint() {
+    copyStatus = await copyToClipboard(endpoint) ? 'Endpoint copied' : 'Could not copy. Select the endpoint to copy it manually.'
+  }
+
+  onMount(() => {
+    endpoint = `${window.location.origin}/v1`
+    inventory = overview
+    void refresh(overview)
+    const visibilityChanged = () => {
+      if (document.hidden) clearTimeout(timer)
+      else void refresh()
+    }
+    document.addEventListener('visibilitychange', visibilityChanged)
+    return () => {
+      disposed = true
+      clearTimeout(timer)
+      controller?.abort()
+      document.removeEventListener('visibilitychange', visibilityChanged)
+    }
+  })
+</script>
+
+<div class="space-y-5">
+  <header class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h1 class="text-xl font-semibold text-text-main">Dashboard</h1>
+      <p class="mt-1 text-sm text-text-muted">Gateway overview · today in UTC</p>
+    </div>
+    <button class="inline-flex items-center gap-2 rounded-[10px] border border-border bg-surface px-3 py-2 text-sm text-text-main hover:bg-surface-2 disabled:opacity-50" onclick={() => refresh()} disabled={refreshing}>
+      <RefreshCw size={15} />{refreshing ? 'Refreshing…' : 'Refresh'}
+    </button>
+  </header>
+
+  {#if inventoryError || activityError}
+    <div class="rounded-[10px] border border-red-500/25 bg-red-500/5 p-3 text-sm text-text-main" role="alert">
+      <p class="font-medium">Some dashboard data is unavailable.</p>
+      {#if inventoryError}<p class="mt-1 break-words text-text-muted">Inventory: {inventoryError}</p>{/if}
+      {#if activityError}<p class="mt-1 break-words text-text-muted">Traffic: {activityError}</p>{/if}
+    </div>
+  {/if}
+  {#if activity && activity.todayRequests === null}
+    <p class="rounded-[10px] border border-border bg-surface-2 p-3 text-sm text-text-muted" role="status">Today's request and failure totals are unavailable because the current UTC daily counter is missing or invalid. Recorded traffic and tokens remain available.</p>
+  {/if}
+
+  <section class="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 xl:grid-cols-4" aria-label="Gateway summary" aria-busy={refreshing}>
+    {#each metrics as metric (metric.label)}
+      <div class="rounded-[14px] border border-border bg-surface p-4">
+        <div class="flex items-center justify-between gap-2 text-text-muted">
+          <span class="text-sm">{metric.label}</span><metric.icon size={17} />
+        </div>
+        <p class="mt-3 text-2xl font-semibold tabular-nums text-text-main">{refreshing && metric.value === undefined ? 'Loading…' : formatCount(metric.value)}</p>
+        <p class="mt-1 text-xs text-text-subtle">{metric.note}</p>
+      </div>
+    {/each}
+  </section>
+
+  <section class="rounded-[14px] border border-border bg-surface p-4 sm:p-5" aria-label="Traffic over the last 24 hours">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 class="font-semibold text-text-main">Traffic</h2>
+        <p class="mt-1 text-xs text-text-muted">Last 24 hours · requests per hour</p>
+      </div>
+      <div class="text-right text-sm text-text-muted">
+        <span class="font-medium tabular-nums text-text-main">{formatCount(trafficTotal)}</span> requests
+      </div>
+    </div>
+    {#if activity}
+      <div class="mt-4 flex items-center justify-between text-xs tabular-nums text-text-subtle">
+        <span>{formatCount(trafficMax === 1 && trafficTotal === 0 ? 0 : trafficMax)} / hour peak</span>
+        <span>{trafficTotal === 0 ? 'No recorded traffic' : 'Recorded traffic'}</span>
+      </div>
+      <svg class="mt-1 h-40 w-full text-primary sm:h-48" viewBox="0 0 720 180" preserveAspectRatio="none" role="img" aria-label={`Last 24 hours: ${formatCount(trafficTotal)} recorded requests`}>
+        <title>Recorded requests in 24 hourly buckets</title>
+        <path d="M16 20H704 M16 87H704 M16 154H704" fill="none" stroke="var(--app-border)" stroke-width="1" />
+        <polyline points={trafficPoints} fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" />
+        {#each activity.traffic as bucket, index (bucket.timestamp)}
+          <circle cx={16 + index * 29.9} cy={154 - (bucket.requests / trafficMax) * 134} r="2.5" fill="currentColor">
+            <title>{formatTime(bucket.timestamp)}: {formatCount(bucket.requests)} requests</title>
+          </circle>
+        {/each}
+      </svg>
+      <div class="flex justify-between text-xs tabular-nums text-text-subtle">
+        <span>{formatTime(activity.traffic[0].timestamp)}</span>
+        <span>24 hours ago → now · local time</span>
+        <span>{formatTime(activity.updatedAt)}</span>
+      </div>
+    {:else}
+      <div class="flex h-48 items-center justify-center text-sm text-text-muted">{refreshing ? 'Loading traffic…' : 'Traffic unavailable'}</div>
+    {/if}
+  </section>
+
+  <div class="grid gap-4 lg:grid-cols-2">
+    <section class="min-w-0 rounded-[14px] border border-border bg-surface p-4 sm:p-5">
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="font-semibold text-text-main">Recent errors</h2>
+        <button class="inline-flex items-center gap-1 text-sm text-primary hover:underline" onclick={() => navigate('analytics')}>Usage <ArrowRight size={14} /></button>
+      </div>
+      <p class="mt-1 text-xs text-text-muted">Latest recorded failures · last 24 hours</p>
+      {#if !activity}
+        <p class="py-8 text-center text-sm text-text-muted">{refreshing ? 'Loading errors…' : 'Error history unavailable'}</p>
+      {:else if activity.recentErrors.length === 0}
+        <p class="py-8 text-center text-sm text-text-muted">No recorded failures in the last 24 hours.</p>
+      {:else}
+        <ul class="mt-3 divide-y divide-border">
+          {#each activity.recentErrors as error (error.id)}
+            <li class="flex items-start gap-3 py-3">
+              <CircleAlert size={16} class="mt-0.5 shrink-0 text-red-500" />
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-medium text-text-main" title={error.provider}>{error.provider || 'Unknown provider'}</p>
+                <p class="truncate text-xs text-text-muted" title={error.model}>{error.model || 'Model not recorded'}</p>
+              </div>
+              <time class="shrink-0 text-xs tabular-nums text-text-subtle" datetime={error.timestamp} title={new Date(error.timestamp).toLocaleString()}>{formatTime(error.timestamp)}</time>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      <p class="mt-2 text-xs leading-relaxed text-text-subtle">Failures reflect retained request logs. Disabled logging or expired logs can omit failures. Open Usage for details.</p>
+    </section>
+
+    <section class="min-w-0 rounded-[14px] border border-border bg-surface p-4 sm:p-5">
+      <h2 class="font-semibold text-text-main">Gateway endpoint</h2>
+      <p class="mt-1 text-xs text-text-muted">OpenAI-compatible base URL · no access key included</p>
+      <div class="mt-4 flex flex-wrap items-center gap-2 rounded-[10px] border border-border bg-surface-2 p-3">
+        <code class="min-w-0 flex-1 select-all break-all text-sm text-text-main">{endpoint || 'Loading endpoint…'}</code>
+        <button class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-text-main hover:bg-surface-3" onclick={copyEndpoint} disabled={!endpoint}><Copy size={14} />Copy</button>
+      </div>
+      <p class="mt-2 min-h-4 text-xs text-text-muted" role="status">{copyStatus}</p>
+      <div class="mt-4 space-y-3 border-t border-border pt-4 text-sm">
+        <div class="flex justify-between gap-3 text-text-muted"><span>Enabled connections</span><span class="tabular-nums text-text-main">{inventory ? `${number.format(inventory.activeConnections)} / ${number.format(inventory.totalConnections)}` : 'Unavailable'}</span></div>
+        <div class="flex justify-between gap-3 text-text-muted"><span>Enabled with recorded errors</span><span class="tabular-nums text-text-main">{formatCount(inventory?.failingConnections)}</span></div>
+        <div class="flex flex-wrap gap-x-4 gap-y-2 pt-1">
+          <button class="text-primary hover:underline" onclick={() => navigate('connections')}>Manage providers</button>
+          <button class="text-primary hover:underline" onclick={() => navigate('keys')}>Manage access keys</button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <p class="text-xs text-text-subtle">Refreshes every 30 seconds while this page is visible.{#if activity} Updated {formatTime(activity.updatedAt)}.{/if}</p>
+</div>

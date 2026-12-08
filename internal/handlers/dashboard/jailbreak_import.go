@@ -803,7 +803,7 @@ func (imp *jailbreakImporter) fetchText(ctx context.Context, u string, limit int
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("User-Agent", "zrouterx")
+	req.Header.Set("User-Agent", "ZeroRoute")
 	resp, err := imp.client.Do(req)
 	if err != nil {
 		return "", err
@@ -829,7 +829,7 @@ func (imp *jailbreakImporter) fetchBytes(ctx context.Context, u string, limit in
 	if err != nil {
 		return nil, "", err
 	}
-	req.Header.Set("User-Agent", "zrouterx")
+	req.Header.Set("User-Agent", "ZeroRoute")
 	resp, err := imp.client.Do(req)
 	if err != nil {
 		return nil, "", err

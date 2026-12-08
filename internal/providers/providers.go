@@ -694,7 +694,7 @@ var KnownProviders = map[string]ProviderConfig{
 		SearchMethod:  "POST",
 		FetchURL:      "https://api.keenable.ai/v1/fetch",
 		FetchMethod:   "POST",
-		StaticHeaders: map[string]string{"X-Keenable-Title": "ZRouterX"},
+		StaticHeaders: map[string]string{"X-Keenable-Title": "ZeroRoute"},
 	},
 	"oneminai": {
 		BaseURL:    "https://api.1min.ai/api/chat-with-ai",

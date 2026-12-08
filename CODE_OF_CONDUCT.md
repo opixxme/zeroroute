@@ -37,7 +37,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement at https://t.me/aiclub_id. All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behavior in the ZeroRoute community may be reported to the current maintainer, [opixxme](https://github.com/opixxme), using the contact methods on that GitHub profile. Do not post sensitive incident details in public issues. The inherited AI Club Indonesia community is separate and is not responsible for ZeroRoute enforcement. All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the reporter of any incident.
 

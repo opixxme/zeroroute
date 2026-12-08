@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"zrouterx/proxy/internal/db"
 	"zrouterx/proxy/internal/handlers/chat"
 	"zrouterx/proxy/internal/handlerutil"
 	"zrouterx/proxy/internal/middleware"
@@ -30,7 +31,7 @@ import (
 // endpoint is reachable with a low-privilege client API key — full rows must
 // never leave the server (same sanitizer as the paged providers endpoint).
 func (h *DashboardHandler) HandleGetConnections(w http.ResponseWriter, r *http.Request) {
-	conns, err := h.Repo.GetProviderConnections("", false)
+	conns, err := h.Repo.GetProviderConnectionsContext(r.Context(), r.URL.Query().Get("provider"))
 	if err != nil {
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -59,81 +60,28 @@ func (h *DashboardHandler) HandleGetProvidersClient(w http.ResponseWriter, r *ht
 	if accountStatus == "" {
 		accountStatus = "all"
 	}
-	sortMode := q.Get("sort")
-	if sortMode == "" {
-		sortMode = "priority"
-	}
 	page := parsePositiveIntQuery(q.Get("page"), 1)
 	pageSize := parsePositiveIntQuery(q.Get("pageSize"), defaultProvidersPageSize)
 	if pageSize > maxProvidersPageSize {
 		pageSize = maxProvidersPageSize
 	}
 
-	conns, err := h.Repo.GetProviderConnections("", false)
+	result, err := h.Repo.GetUsageConnectionPage(r.Context(), db.UsageConnectionPageOptions{
+		Provider: providerFilter, AccountStatus: accountStatus, Page: page, PageSize: pageSize,
+		SupportedProviders: usageSupportedProviders, APIKeyProviders: usageApikeyProviders,
+	})
 	if err != nil {
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	eligible := make([]*models.ProviderConnection, 0, len(conns))
-	for _, c := range conns {
-		if c != nil && isUsageEligibleConnection(c) {
-			eligible = append(eligible, c)
-		}
-	}
-	providerOptions := uniqueSortedProviders(eligible)
-	providerFiltered := make([]*models.ProviderConnection, 0, len(eligible))
-	for _, c := range eligible {
-		if providerFilter == "all" || c.Provider == providerFilter {
-			providerFiltered = append(providerFiltered, c)
-		}
-	}
-	accountFiltered := make([]*models.ProviderConnection, 0, len(providerFiltered))
-	for _, c := range providerFiltered {
-		// "active" means the account can serve a request, not that the toggle
-		// is on. A credit-exhausted connection with isActive=1 is not active,
-		// so filtering on the toggle alone hides the accounts the operator
-		// most needs to see.
-		active := providers.IsEffectivelyActive(c.IsActive, "", providers.HasActiveCooldown(c.Data))
-		if accountStatus == "active" && !active {
-			continue
-		}
-		if accountStatus == "inactive" && active {
-			continue
-		}
-		accountFiltered = append(accountFiltered, c)
-	}
-	sortProviderConnections(accountFiltered, sortMode)
-
-	total := len(accountFiltered)
-	totalPages := 1
-	if total > 0 {
-		totalPages = (total + pageSize - 1) / pageSize
-	}
-	currentPage := page
-	if currentPage > totalPages {
-		currentPage = totalPages
-	}
-	start := (currentPage - 1) * pageSize
-	end := start + pageSize
-	if start > total {
-		start = total
-	}
-	if end > total {
-		end = total
-	}
-	pageConns := accountFiltered[start:end]
-	sanitized := make([]map[string]any, 0, len(pageConns))
-	for _, c := range pageConns {
+	sanitized := make([]map[string]any, 0, len(result.Connections))
+	for _, c := range result.Connections {
 		sanitized = append(sanitized, sanitizeProviderConnection(c))
 	}
 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
-		"connections":     sanitized,
-		"providerOptions": providerOptions,
-		"pagination": map[string]any{
-			"page": currentPage, "pageSize": pageSize, "total": total, "totalPages": totalPages,
-		},
-		"totals": map[string]any{
-			"eligibleConnections": len(eligible), "providerFilteredConnections": len(providerFiltered),
+		"connections": sanitized, "providerOptions": result.ProviderOptions, "pagination": result.Pagination,
+		"totals": map[string]int{
+			"eligibleConnections": result.EligibleConnections, "providerFilteredConnections": result.ProviderFilteredConnections,
 		},
 	})
 }
@@ -180,18 +128,6 @@ func isUsageEligibleConnection(c *models.ProviderConnection) bool {
 	return c.AuthType == "oauth" || strSliceContains(usageApikeyProviders, c.Provider)
 }
 
-func uniqueSortedProviders(conns []*models.ProviderConnection) []string {
-	set := map[string]struct{}{}
-	for _, c := range conns {
-		set[c.Provider] = struct{}{}
-	}
-	out := make([]string, 0, len(set))
-	for p := range set {
-		out = append(out, p)
-	}
-	sort.Strings(out)
-	return out
-}
 
 func sortProviderConnections(conns []*models.ProviderConnection, sortMode string) {
 	order := map[string]int{}

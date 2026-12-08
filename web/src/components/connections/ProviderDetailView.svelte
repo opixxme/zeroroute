@@ -11,6 +11,7 @@
     type CreateConnectionPayload,
     type CustomModelBulkPatch,
     type FreebuffSessionStatusResponse,
+    type ConnectionSummaryGroup,
     type ProviderConnection,
     type ProviderNode,
     type ModelCaps,
@@ -59,13 +60,8 @@
   } from './types'
   import { proxyBadgeInfo } from './proxyBadge'
   import { isAbortError, runBoundedSweep, SWEEP_TIMEOUT_MS, USAGE_WORKERS } from './boundedSweep'
-  import { hasExpiredZeroQuota, hasFutureQuotaReset, hasStaleRateLimitError } from './connectionQuota'
-  import { isConnectionAlive, isConnectionDead } from './connectionHealth'
-  import {
-    connectionStatusRank,
-    sortConnectionsByStatus,
-    type ConnectionSortDirection,
-  } from './connectionSort'
+  import { hasExpiredZeroQuota, hasFutureQuotaReset, hasStaleRateLimitError, nextQuotaResetAt } from './connectionQuota'
+  import type { ConnectionSortDirection } from './connectionSort'
   import {
     formatCheckAllSummary,
     finalizeSweepStatuses,
@@ -112,10 +108,12 @@
   import Modal from '../../lib/ui/Modal.svelte'
   import FreebuffSessionBanner from './FreebuffSessionBanner.svelte'
   import ProviderIcon from './ProviderIcon.svelte'
+  import Pagination from '../Pagination.svelte'
+  import { connectionPageQuery, createLatestDetailRequest } from './detailPaging'
 
   interface Props {
     providerId: string
-    connections: ProviderConnection[]
+    refreshRevision?: number
     providerNodes: ProviderNode[]
     onBack: () => void
     onRefresh: () => void
@@ -125,10 +123,10 @@
 
   let {
     providerId,
-    connections = [],
+    refreshRevision = 0,
     providerNodes = [],
     onBack,
-    onRefresh,
+    onRefresh: notifyParentRefresh,
     onSelectProvider
   }: Props = $props()
 
@@ -205,17 +203,22 @@
   let savedFreeProxy = $state(false)
   // Quota & Cooldown tracking state
   let connectionQuotas = $state<Record<string, ConnectionUsageResponse>>({})
-  // Generation counter for the usage drain below: a new loadData pass bumps
-  // it, and the superseded sweep stops taking new connections.
+  // Explicit detail refreshes invalidate the current page's usage pass.
+  let usageRefreshVersion = $state(0)
+  let usageDocumentVisible = $state(typeof document === 'undefined' || !document.hidden)
   let usagePassId = 0
   let currentTime = $state(Date.now())
 
   onMount(() => {
+    const updateUsageVisibility = () => { usageDocumentVisible = !document.hidden }
+    updateUsageVisibility()
+    document.addEventListener('visibilitychange', updateUsageVisibility)
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return
       currentTime = Date.now()
     }, 1000)
     return () => {
+      document.removeEventListener('visibilitychange', updateUsageVisibility)
       clearInterval(timer)
       if (freebuffPollTimer) {
         clearInterval(freebuffPollTimer)
@@ -230,23 +233,63 @@
     selectedNode?.id || selectedCatalogItem?.alias || PROVIDER_ID_TO_ALIAS[providerId] || providerId
   )
 
-  // Filtered connections for this provider, sorted by priority ASC
-  let providerConnections = $derived(
-    connections
-      .filter((c) => c.provider === providerId)
-      .sort((a, b) => (a.priority ?? 999999) - (b.priority ?? 999999))
-  )
+  // Only the requested page is resident during ordinary navigation. Whole-provider
+  // snapshots are fetched separately, on an explicit operation that needs them.
+  let providerConnections = $state<ProviderConnection[]>([])
+  let summaryGroups = $state<ConnectionSummaryGroup[]>([])
+  let detailRefreshRevision = $state(0)
+  let pageTotal = $state(0)
+  let pageTotalPages = $state(1)
+  let pageLoading = $state(false)
+  let pageError = $state('')
+  let actionConnections = $state<ProviderConnection[]>([])
+  let actionInventoryLoading = $state(false)
+  let actionInventoryReady = $state(false)
+  let bulkInventoryLoading = $state(false)
+  let providerLifetime = new AbortController()
+  const pageRequest = createLatestDetailRequest()
+  const summaryRequest = createLatestDetailRequest()
+  const actionRequest = createLatestDetailRequest()
+  let providerSummaryGroups = $derived(summaryGroups.filter((group) => group.provider === providerId))
+  let providerTotal = $derived(providerSummaryGroups.reduce((sum, group) => sum + group.total, 0))
   let isProviderAllDisabled = $derived(
-    providerConnections.length > 0 && providerConnections.every((c) => c.isActive === 0)
+    providerTotal > 0 && providerSummaryGroups.every((group) => group.allDisabled)
   )
-  let isProviderActive = $derived(providerConnections.some((c) => c.isActive === 1))
+  let isProviderActive = $derived(providerTotal > 0 && !isProviderAllDisabled)
+
+  function onRefresh() {
+    detailRefreshRevision += 1
+    notifyParentRefresh()
+  }
+
+  async function fetchProviderConnections() {
+    const pid = providerId
+    const signal = providerLifetime.signal
+    const rows = await api.getConnections(pid, signal)
+    if (signal.aborted || pid !== providerId) throw new DOMException('Provider changed', 'AbortError')
+    return rows.sort((a, b) => (a.priority ?? 999999) - (b.priority ?? 999999))
+  }
+
+  async function findActiveConnection() {
+    const pid = providerId
+    const signal = providerLifetime.signal
+    for (let page = 1; ; page++) {
+      const result = await api.getConnectionPage(connectionPageQuery(pid, page, 'active-first', ''), signal)
+      if (signal.aborted || pid !== providerId) throw new DOMException('Provider changed', 'AbortError')
+      const active = result.connections.find((conn) => conn.isActive !== 0)
+      if (active || page >= result.pagination.totalPages) return active
+    }
+  }
 
   async function handleToggleProvider(targetActive: boolean) {
+    const lifetime = providerLifetime
     try {
-      await Promise.allSettled(
-        providerConnections.map((c) => api.updateConnection(c.id, { isActive: targetActive ? 1 : 0 }))
-      )
-      onRefresh()
+      const targets = await fetchProviderConnections()
+      await runBoundedSweep(targets, async (c) => {
+        await api.updateConnection(c.id, { isActive: targetActive ? 1 : 0 }, SWEEP_TIMEOUT_MS, lifetime.signal)
+        return true
+      }, { delayMs: 0, shouldStop: () => lifetime.signal.aborted })
+      if (!lifetime.signal.aborted) onRefresh()
     } catch (err) {
       notifications.error(`Toggle provider failed: ${err instanceof Error ? err.message : String(err)}`)
     }
@@ -505,7 +548,7 @@
   let compatibleTestLatency = $state<Record<string, number>>({})
   let compatibleTestAllRunning = $state(false)
   let isRemovingCompatibleModels = $state(false)
-  let canImportCompatible = $derived(providerConnections.some((c) => c.isActive !== 0))
+  let canImportCompatible = $derived(isProviderActive)
 
   // Settings & Strategies
   let settings = $state<Settings | null>(null)
@@ -522,7 +565,7 @@
   // Selection state
   let selectedConnIds = $state<string[]>([])
   let isAllSelected = $derived(
-    providerConnections.length > 0 && selectedConnIds.length === providerConnections.length
+    providerTotal > 0 && selectedConnIds.length === providerTotal
   )
 
   // One-by-One Health Check state.
@@ -808,7 +851,7 @@
   // instance actually holds a connection for. A provider with no credential is
   // not shareable — the receiver would get a row that cannot answer.
   let shareableProviders = $derived.by(() => {
-    const withConnections = new Set(providerConnections.filter((c) => c.isActive !== 0).map((c) => c.provider))
+    const withConnections = new Set(summaryGroups.filter((group) => !group.allDisabled && group.total > 0).map((group) => group.provider))
     const out: Array<{ id: string; name: string; isCompatible: boolean }> = []
     for (const n of providerNodes) out.push({ id: n.id, name: n.name || n.id, isCompatible: true })
     for (const item of PROVIDER_CATALOG) {
@@ -835,12 +878,15 @@
   // panel while the live seat sits on the next account.
   let selectedFreebuffConnId = $state<string>('')
   let freebuffSessions = $state<Record<string, FreebuffSessionStatusResponse>>({})
+  let freebuffAccountSnapshot = $state<ProviderConnection[] | null>(null)
+  let selectedFreebuffConnection = $state<ProviderConnection | null>(null)
+  let freebuffAccounts = $derived(freebuffAccountSnapshot ?? providerConnections)
   let targetFreebuffConn = $derived.by(() => {
     if (selectedFreebuffConnId) {
-      const found = providerConnections.find((c) => c.id === selectedFreebuffConnId)
+      const found = freebuffAccounts.find((c) => c.id === selectedFreebuffConnId) ?? selectedFreebuffConnection
       if (found) return found
     }
-    return providerConnections.find((c) => c.isActive === 1) ?? providerConnections[0]
+    return freebuffAccounts.find((c) => c.isActive === 1) ?? freebuffAccounts[0]
   })
   let freebuffConnection = $derived(targetFreebuffConn)
   let freebuffSession = $state<FreebuffSessionStatusResponse | null>(null)
@@ -855,11 +901,12 @@
   } | null>(null)
 
   async function loadFreebuffSession() {
-    if (!isFreebuff || providerConnections.length === 0) {
+    if (!isFreebuff) {
       freebuffSession = null
       return
     }
     const target = targetFreebuffConn
+    const lifetime = providerLifetime
     if (!target) {
       freebuffSession = null
       return
@@ -867,30 +914,38 @@
     isLoadingSession = true
     try {
       const res = await api.getFreebuffSessionStatus(target.id)
+      if (lifetime.signal.aborted) return
       freebuffSession = res
       if (res && target.id) {
         freebuffSessions = { ...freebuffSessions, [target.id]: res }
       }
-      for (const c of providerConnections) {
-        if (c.id !== target.id) {
-          api.getFreebuffSessionStatus(c.id).then((st) => {
-            if (st) {
-              freebuffSessions = { ...freebuffSessions, [c.id]: st }
-            }
-          }).catch(() => {})
-        }
-      }
+      await runBoundedSweep(freebuffAccounts.filter((c) => c.id !== target.id), async (c) => {
+        const status = await api.getFreebuffSessionStatus(c.id)
+        if (!lifetime.signal.aborted && status) freebuffSessions[c.id] = status
+        return true
+      }, { workers: USAGE_WORKERS, delayMs: 0, shouldStop: () => lifetime.signal.aborted })
     } catch (err) {
+      if (lifetime.signal.aborted) return
       console.error('Failed to fetch Freebuff session status:', err)
       freebuffSession = null
     } finally {
-      isLoadingSession = false
+      if (!lifetime.signal.aborted) isLoadingSession = false
     }
   }
 
   function selectFreebuffAccount(connId: string) {
     selectedFreebuffConnId = connId
+    selectedFreebuffConnection = freebuffAccounts.find((c) => c.id === connId) ?? null
     loadFreebuffSession()
+  }
+
+  async function loadAllFreebuffAccounts() {
+    try {
+      freebuffAccountSnapshot = await fetchProviderConnections()
+      await loadFreebuffSession()
+    } catch (err) {
+      if (!isAbortError(err)) notifications.error(`Could not load Freebuff accounts: ${err instanceof Error ? err.message : String(err)}`)
+    }
   }
 
   let sessionExpiresInMin = $derived.by(() => {
@@ -976,6 +1031,8 @@
 
   // Load models, settings, proxy pools
   async function loadData() {
+    usageRefreshVersion += 1
+    const lifetime = providerLifetime
     try {
       const [modelsData, settingsData, poolsData, aliasesData, capsData, syncedData] = await Promise.all([
         fetchProviderModelsData(providerId, storageAlias),
@@ -1012,6 +1069,7 @@
           if (!capsMerged[id]) capsMerged[id] = entry
         }
       }
+      if (lifetime.signal.aborted) return
       customModels = modelsData.customModels
       disabledModelIds = modelsData.disabledModelIds
       modelAliases = aliasesData?.aliases || {}
@@ -1027,7 +1085,7 @@
       const fetcher = selectedCatalogItem?.modelsFetcher
       if (fetcher?.url && fetcher?.type) {
         fetchSuggestedModels(fetcher).then((list) => {
-          suggestedModels = list
+          if (!lifetime.signal.aborted) suggestedModels = list
         })
       } else {
         suggestedModels = []
@@ -1046,37 +1104,6 @@
         freeProxyPoolId = strategy.proxyPoolId || 'none'
         freeRotateStrategy = (strategy.rotateStrategy as 'none' | 'round-robin' | 'random') || 'none'
       }
-      // Fetch quota info for each connection through a bounded pool, not
-      // one fetch per connection at once. The old loop fired all N
-      // GET /api/usage requests simultaneously: with 950 keyed connections
-      // those queue at the server's quota gate (~3/s, ~5 minutes) and
-      // occupy all ~6 of the browser's per-origin connections, so a user
-      // action started while usage is still draining — Apply Proxy's PUTs
-      // — never gets a connection and reads as stuck at 0/950 (reproduced
-      // 2026-12-02: 179.7s at 0, zero PUTs in the server log). Three
-      // workers leave half the pool free for user actions; the rows fill
-      // in progressively either way. A superseded pass (provider changed
-      // under it) stops taking new connections via the generation guard.
-      const usagePass = ++usagePassId
-      runBoundedSweep(
-        providerConnections,
-        async (c) => {
-          try {
-            const usage = await api.getConnectionUsage(c.id)
-            if (usage && !usage.error) {
-              connectionQuotas[c.id] = usage
-            }
-            return true
-          } catch {
-            return false
-          }
-        },
-        {
-          workers: USAGE_WORKERS,
-          delayMs: 0,
-          shouldStop: () => usagePass !== usagePassId,
-        },
-      ).catch(() => {})
       if (isFreebuff) {
         loadFreebuffSession()
       }
@@ -1241,11 +1268,12 @@
     }
   }
 
-  function getCooldownInfo(conn: ProviderConnection): { label: string; title: string; isExhausted: boolean; isLock?: boolean } | null {
+
+  function getCooldownInfo(conn: ProviderConnection, now = currentTime): { label: string; title: string; isExhausted: boolean; isLock?: boolean } | null {
     // 1. Check modelLock_* and rateLimitedUntil across conn, conn.data, and providerSpecificData (matching upstream ⏱ {timeLeft})
     const allProps = connectionRawProps(conn)
     const locks = Object.entries(allProps).filter(
-      ([k, v]) => (k.startsWith('modelLock_') || k === 'rateLimitedUntil') && v && new Date(v as string).getTime() > currentTime
+      ([k, v]) => (k.startsWith('modelLock_') || k === 'rateLimitedUntil') && v && new Date(v as string).getTime() > now
     )
     if (locks.length > 0) {
       let maxLock = 0
@@ -1253,7 +1281,7 @@
         const t = new Date(v as string).getTime()
         if (t > maxLock) maxLock = t
       }
-      const diff = Math.max(0, Math.floor((maxLock - currentTime) / 1000))
+      const diff = Math.max(0, Math.floor((maxLock - now) / 1000))
       const timeLeft =
         diff < 60
           ? `${diff}s`
@@ -1292,14 +1320,14 @@
         for (const [m, q] of exhausted) {
           if (q.resetAt) {
             const t = new Date(q.resetAt).getTime()
-            if (t > currentTime && (earliestReset === 0 || t < earliestReset)) {
+            if (t > now && (earliestReset === 0 || t < earliestReset)) {
               earliestReset = t
               resetModel = q.displayName || m
             }
           }
         }
-        if (earliestReset > currentTime) {
-          const diff = earliestReset - currentTime
+        if (earliestReset > now) {
+          const diff = earliestReset - now
           const hours = Math.floor(diff / (1000 * 60 * 60))
           const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))
           const secs = Math.floor((diff % (1000 * 60)) / 1000)
@@ -1333,7 +1361,7 @@
         ? Object.values(usage.quotas).some((q) => {
             if (!q.resetAt) return false
             const t = new Date(q.resetAt).getTime()
-            return t > currentTime
+            return t > now
           })
         : false)
     if (
@@ -1376,12 +1404,12 @@
   // fine once a key is added.
   // The count is reactive: it grows as the bounded usage drain fills
   // connectionQuotas in, and an account whose reset passes flips in live
-  // (currentTime ticks every second). Under-counting while usage is still
+  // (at the reset boundary). Under-counting while usage is still
   // draining is the safe direction — an account not yet flagged survives.
-  function isNonResettingQuota(conn: ProviderConnection): boolean {
+  function isNonResettingQuota(conn: ProviderConnection, now = currentTime): boolean {
     const usage = connectionQuotas[conn.id]
-    if (hasExpiredZeroQuota(usage, currentTime)) return true
-    const futureReset = hasFutureQuotaReset(connectionRawProps(conn), usage, currentTime)
+    if (hasExpiredZeroQuota(usage, now)) return true
+    const futureReset = hasFutureQuotaReset(connectionRawProps(conn), usage, now)
     return hasStaleRateLimitError(
       (conn as unknown as { errorCode?: number }).errorCode,
       normalizeLastError(conn.lastError),
@@ -1389,7 +1417,6 @@
     )
   }
 
-  let nonResettingQuotaConns = $derived(providerConnections.filter(isNonResettingQuota))
 
   // Connections-list sort by status. Default: active first, quota-exhausted
   // last; the control in the list toolbar flips the direction. The rank is
@@ -1399,28 +1426,149 @@
   // account — a live lock means it cannot serve traffic right now.
   let connectionSortDirection = $state<ConnectionSortDirection>('active-first')
 
-  function connectionSortRank(conn: ProviderConnection): number {
-    const cooldown = getCooldownInfo(conn)
-    const quotaExhausted =
-      cooldown?.isExhausted === true || cooldown?.isLock === true || isNonResettingQuota(conn)
-    return connectionStatusRank({
-      alive: isConnectionAlive(conn),
-      dead: isConnectionDead(conn),
-      quotaExhausted,
+  let connectionPage = $state(1)
+  let connectionSearch = $state('')
+  let connectionListElement = $state<HTMLDivElement>()
+  let connectionPageCount = $derived(pageTotalPages)
+  let currentConnectionPage = $derived(connectionPage)
+  let visibleProviderConnections = $derived(providerConnections)
+  let selectedConnIdSet = $derived(new Set(selectedConnIds))
+
+  // Re-query at a real reset boundary, never on the one-second label clock.
+  $effect(() => {
+    const now = Date.now()
+    let next = Infinity
+    for (const conn of providerConnections) {
+      next = Math.min(next, nextQuotaResetAt(connectionRawProps(conn), connectionQuotas[conn.id], now))
+    }
+    if (!Number.isFinite(next)) return
+    const timer = setTimeout(() => { detailRefreshRevision += 1 }, Math.min(2_147_483_647, Math.max(1, next - now + 1)))
+    return () => clearTimeout(timer)
+  })
+
+  $effect(() => {
+    const pid = providerId
+    if (!pid) return
+    const lifetime = new AbortController()
+    providerLifetime = lifetime
+    untrack(() => {
+      selectedConnIds = []
+      providerConnections = []
+      actionConnections = []
+      connectionQuotas = {}
+      oneByOneStatuses = {}
+      freebuffSession = null
+      freebuffSessions = {}
+      isLoadingSession = false
+      bulkInventoryLoading = false
+      isApplyingProxy = false
+      isDeletingStaleQuota = false
+      showApplyProxyModal = false
+      showDeleteStaleQuotaModal = false
+      editingConnection = null
+      showExportKeysModal = false
+      actionInventoryReady = false
+      freebuffAccountSnapshot = null
+      selectedFreebuffConnection = null
+      selectedFreebuffConnId = ''
+      isTestingOneByOne = false
+      oneByOneSummary = null
+      pageTotal = 0
+      pageTotalPages = 1
+      connectionPage = 1
+      connectionSearch = ''
+      showShareProviderModal = false
+      showTestAccountsModal = false
+      showAddKeyModal = false
     })
-  }
+    return () => {
+      lifetime.abort()
+      pageRequest.cancel()
+      summaryRequest.cancel()
+      actionRequest.cancel()
+      oneByOneAbort?.abort()
+      applyProxyAbortController?.abort()
+      deleteStaleQuotaAbortController?.abort()
+    }
+  })
 
-  // Display order for the connections list only — tests, selection and the
-  // priority chevrons keep working on providerConnections (priority order).
-  let sortedProviderConnections = $derived(
-    sortConnectionsByStatus(providerConnections, connectionSortRank, connectionSortDirection)
-  )
+  $effect(() => {
+    const pid = providerId
+    const revision = refreshRevision + detailRefreshRevision
+    void revision
+    summaryRequest.run((signal) => api.getConnectionSummary(signal)).then((result) => {
+      if (result && pid === providerId) summaryGroups = result.groups
+    }).catch((err) => {
+      if (!isAbortError(err)) notifications.error(`Could not load account totals: ${err instanceof Error ? err.message : String(err)}`)
+    })
+    return () => summaryRequest.cancel()
+  })
 
-  // Priority position per connection id, so the reorder chevrons keep
-  // meaning "move in priority order" even while the list is sorted by
-  // status: isFirst/isLast and swapPriority index into providerConnections,
-  // never into the displayed (status-sorted) order.
-  let priorityIndexById = $derived(new Map(providerConnections.map((c, i) => [c.id, i])))
+  let lastConnectionFilter = ''
+  $effect(() => {
+    const filter = `${providerId}\n${connectionSortDirection}\n${connectionSearch}`
+    if (lastConnectionFilter !== filter) {
+      lastConnectionFilter = filter
+      connectionPage = 1
+    }
+  })
+
+  $effect(() => {
+    const pid = providerId
+    const page = connectionPage
+    const direction = connectionSortDirection
+    const search = connectionSearch
+    const revision = refreshRevision + detailRefreshRevision
+    void revision
+    pageLoading = true
+    pageError = ''
+    providerConnections = []
+    const query = connectionPageQuery(pid, page, direction, search)
+    pageRequest.run((signal) => api.getConnectionPage(query, signal)).then((result) => {
+      if (!result || pid !== providerId || page !== connectionPage || direction !== connectionSortDirection || search !== connectionSearch) return
+      connectionQuotas = {}
+      providerConnections = result.connections
+      pageTotal = result.pagination.total
+      pageTotalPages = Math.max(1, result.pagination.totalPages)
+      connectionPage = result.pagination.page
+      pageLoading = false
+      if (isFreebuff) void loadFreebuffSession()
+    }).catch((err) => {
+      if (isAbortError(err)) return
+      pageLoading = false
+      pageError = err instanceof Error ? err.message : String(err)
+    })
+    return () => pageRequest.cancel()
+  })
+
+  // Share/bulk-import/test dialogs must see every account, not the current page.
+  // Their snapshot remains stable while the operator works in the dialog.
+  $effect(() => {
+    const pid = providerId
+    const open = showShareProviderModal || showTestAccountsModal || showAddKeyModal
+    if (!open) {
+      actionConnections = []
+      actionInventoryReady = false
+      actionInventoryLoading = false
+      return
+    }
+    actionInventoryLoading = true
+    actionInventoryReady = false
+    actionRequest.run((signal) => api.getConnections(pid, signal)).then((rows) => {
+      if (!rows || pid !== providerId) return
+      actionConnections = rows.sort((a, b) => (a.priority ?? 999999) - (b.priority ?? 999999))
+      actionInventoryLoading = false
+      actionInventoryReady = true
+    }).catch((err) => {
+      if (isAbortError(err)) return
+      actionInventoryLoading = false
+      showShareProviderModal = false
+      showTestAccountsModal = false
+      showAddKeyModal = false
+      notifications.error(`Could not load provider accounts: ${err instanceof Error ? err.message : String(err)}`)
+    })
+    return () => actionRequest.cancel()
+  })
 
   let lastLoadedProviderId = ''
   $effect(() => {
@@ -1429,10 +1577,53 @@
       untrack(() => {
         if (lastLoadedProviderId !== pid) {
           lastLoadedProviderId = pid
+          connectionPage = 1
           suggestedModels = []
         }
         loadData()
       })
+    }
+  })
+
+  $effect(() => {
+    const pid = providerId
+    const page = connectionPage
+    const direction = connectionSortDirection
+    const sourceConnections = providerConnections
+    const refreshVersion = usageRefreshVersion
+    const visible = usageDocumentVisible
+    const usagePass = ++usagePassId
+    if (!pid || !visible) return
+
+    // Usage is bounded to the page returned by the backend. A usage response
+    // updates badges only; it must not start another page request or sweep.
+    const pageConnections = untrack(() => visibleProviderConnections)
+    const controller = new AbortController()
+    const shouldStop = () =>
+      controller.signal.aborted || usagePass !== usagePassId ||
+      providerId !== pid || connectionPage !== page ||
+      connectionSortDirection !== direction || providerConnections !== sourceConnections ||
+      usageRefreshVersion !== refreshVersion || !usageDocumentVisible || document.hidden
+
+    runBoundedSweep(
+      pageConnections,
+      async (c) => {
+        try {
+          const usage = await api.getConnectionUsage(c.id, false, controller.signal)
+          if (!shouldStop() && usage && !usage.error) {
+            connectionQuotas[c.id] = usage
+          }
+          return true
+        } catch {
+          return false
+        }
+      },
+      { workers: USAGE_WORKERS, delayMs: 0, shouldStop },
+    ).catch(() => {})
+
+    return () => {
+      usagePassId += 1
+      controller.abort()
     }
   })
 
@@ -1493,11 +1684,19 @@
   }
 
   // Selection handlers
-  function toggleSelectAll() {
+  async function toggleSelectAll() {
     if (isAllSelected) {
       selectedConnIds = []
-    } else {
-      selectedConnIds = providerConnections.map((c) => c.id)
+      return
+    }
+    bulkInventoryLoading = true
+    try {
+      const targets = await fetchProviderConnections()
+      selectedConnIds = targets.map((c) => c.id)
+    } catch (err) {
+      if (!isAbortError(err)) notifications.error(`Could not select accounts: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      bulkInventoryLoading = false
     }
   }
 
@@ -1531,75 +1730,60 @@
   // One-by-One Health Test (upstream handleRunOneByOneTest): sequential probes
   // with a pause between them, a live summary, and a cooperative stop.
   async function runOneByOneTest() {
-    if (isTestingOneByOne || providerConnections.length === 0) return
-
-    const queued: Record<string, { state: 'queued' | 'testing' | 'success' | 'failed'; error?: string | null }> = {}
-    for (const c of providerConnections) {
-      queued[c.id] = { state: 'queued', error: null }
-    }
-
+    if (isTestingOneByOne || providerTotal === 0) return
+    const lifetime = providerLifetime
+    isTestingOneByOne = true
     isStopTesting = false
     isStoppingOneByOne = false
-    oneByOneCurrentId = null
-    oneByOneStatuses = queued
-    oneByOneSummary = {
-      total: providerConnections.length,
-      completed: 0,
-      passed: 0,
-      failed: 0,
-      stopped: false
-    }
-    isTestingOneByOne = true
     oneByOneAbort = new AbortController()
-    const signal = oneByOneAbort.signal
-
+    const controller = oneByOneAbort
+    const stopForProviderChange = () => controller.abort()
+    lifetime.signal.addEventListener('abort', stopForProviderChange, { once: true })
     try {
+      const targets = await api.getConnections(providerId, controller.signal)
+      if (controller.signal.aborted || lifetime !== providerLifetime) return
+      const queued: Record<string, ProbeStatus> = {}
+      for (const conn of targets) queued[conn.id] = { state: 'queued', error: null }
+      oneByOneStatuses = queued
+      oneByOneCurrentId = null
+      oneByOneSummary = { total: targets.length, completed: 0, passed: 0, failed: 0, stopped: false }
       const result = await runBoundedSweep(
-        providerConnections,
+        targets,
         async (conn) => {
           oneByOneCurrentId = conn.id
-          // In-place mutation, not a spread: replacing the whole record
-          // re-evaluates all 622 rows on every probe (each row reads
-          // oneByOneStatuses[conn.id]), which capped the sweep at ~10/s.
-          // Mutating one key notifies only that row, so the sweep runs at
-          // the pool's pace instead of the list's render pace. The initial
-          // full assignment above still replaces the record once, and the
-          // single-row refresh below keeps its spread (one probe, no cost).
           oneByOneStatuses[conn.id] = testingStatus()
           try {
-            const res = await api.testConnection(conn.id, SWEEP_TIMEOUT_MS, signal)
+            const res = await api.testConnection(conn.id, SWEEP_TIMEOUT_MS, controller.signal)
+            if (lifetime !== providerLifetime) return false
             oneByOneStatuses[conn.id] = probeOutcomeFrom(res)
             return res?.valid === true
           } catch (err) {
-            if (isAbortError(err) && isStopTesting) {
-              // Stopped mid-probe: the row was never tested, so it goes back
-              // to queued instead of wearing a failed badge.
-              oneByOneStatuses[conn.id] = { state: 'queued', error: null }
-            } else {
-              oneByOneStatuses[conn.id] = probeOutcomeFromError(err)
-            }
+            if (lifetime !== providerLifetime) throw err
+            oneByOneStatuses[conn.id] = isAbortError(err) && controller.signal.aborted
+              ? { state: 'queued', error: null } : probeOutcomeFromError(err)
             throw err
           }
         },
         {
-          shouldStop: () => isStopTesting,
-          onProgress: (p) => {
-            oneByOneSummary = {
-              total: providerConnections.length,
-              ...p,
-              stopped: false
-            }
+          shouldStop: () => isStopTesting || controller.signal.aborted,
+          onProgress: (progress) => {
+            if (lifetime === providerLifetime) oneByOneSummary = { total: targets.length, ...progress, stopped: false }
           },
         },
       )
-      oneByOneSummary = { ...result, stopped: result.stopped }
+      if (lifetime === providerLifetime) oneByOneSummary = result
+    } catch (err) {
+      if (!isAbortError(err)) notifications.error(`Could not test accounts: ${err instanceof Error ? err.message : String(err)}`)
     } finally {
-      oneByOneCurrentId = null
-      isTestingOneByOne = false
-      isStoppingOneByOne = false
-      isStopTesting = false
-      oneByOneAbort = null
-      onRefresh()
+      lifetime.signal.removeEventListener('abort', stopForProviderChange)
+      if (lifetime === providerLifetime) {
+        oneByOneCurrentId = null
+        isTestingOneByOne = false
+        isStoppingOneByOne = false
+        isStopTesting = false
+        oneByOneAbort = null
+        onRefresh()
+      }
     }
   }
 
@@ -1657,12 +1841,9 @@
   // The in-flight flag also stops a second click from firing a swap computed
   // from the same stale list (last-write-wins, so the list appeared frozen).
   async function swapPriority(connId: string, delta: -1 | 1) {
-    const idx = providerConnections.findIndex((c) => c.id === connId)
-    if (idx < 0 || reorderingConnId) return
-    const conn = providerConnections[idx]
-    const target = providerConnections[idx + delta]
-    if (!target) return
-
+    if (reorderingConnId) return
+    const conn = providerConnections.find((c) => c.id === connId)
+    if (!conn) return
     reorderingConnId = conn.id
     try {
       await api.reorderConnection(conn.id, delta < 0 ? 'up' : 'down')
@@ -1736,6 +1917,7 @@
   // others. The round-robin assignment itself is unchanged — it is computed
   // by the caller before this runs.
   async function applyProxyAssignments(assignments: Array<{ id: string; poolId: string | null }>) {
+    const lifetime = providerLifetime
     isApplyingProxy = true
     applyProxyAbort = false
     applyProxyDone = 0
@@ -1759,7 +1941,7 @@
           } catch (err) {
             // A PUT aborted by Cancel carries no verdict: it is not a
             // failed update, and it must not advance the counter.
-            if (isAbortError(err) && applyProxyAbort) throw err
+            if (isAbortError(err) && signal.aborted) throw err
             return false
           }
         },
@@ -1770,12 +1952,13 @@
           // 200ms pause made the parallel apply SLOWER than the old
           // sequential loop (622 in ~32s vs ~17s sequential).
           delayMs: 0,
-          shouldStop: () => applyProxyAbort,
+          shouldStop: () => applyProxyAbort || signal.aborted,
           onProgress: (p) => {
-            applyProxyDone = p.completed
+            if (!lifetime.signal.aborted) applyProxyDone = p.completed
           },
         },
       )
+      if (lifetime.signal.aborted) return
       onRefresh()
       showApplyProxyModal = false
       if (result.stopped) {
@@ -1784,9 +1967,11 @@
         notifications.error(`Updated with ${result.failed} failed request(s).`)
       }
     } finally {
-      isApplyingProxy = false
-      applyProxyAbort = false
-      applyProxyAbortController = null
+      if (!lifetime.signal.aborted) {
+        isApplyingProxy = false
+        applyProxyAbort = false
+        applyProxyAbortController = null
+      }
     }
   }
 
@@ -1801,9 +1986,31 @@
     showApplyProxyModal = false
   }
 
-  function openDeleteStaleQuotaModal() {
-    deleteStaleQuotaTargets = nonResettingQuotaConns
-    showDeleteStaleQuotaModal = true
+  async function openDeleteStaleQuotaModal() {
+    if (bulkInventoryLoading) return
+    bulkInventoryLoading = true
+    const lifetime = providerLifetime
+    try {
+      const targets = await fetchProviderConnections()
+      // The ordinary usage pass is page-bounded. This deliberate quota action
+      // must classify accounts on every page before presenting deletion targets.
+      await runBoundedSweep(targets, async (conn) => {
+        const usage = await api.getConnectionUsage(conn.id, false, lifetime.signal)
+        if (!lifetime.signal.aborted && usage && !usage.error) connectionQuotas[conn.id] = usage
+        return true
+      }, { workers: USAGE_WORKERS, delayMs: 0, shouldStop: () => lifetime.signal.aborted })
+      if (lifetime.signal.aborted) return
+      deleteStaleQuotaTargets = targets.filter((conn) => isNonResettingQuota(conn, Date.now()))
+      if (deleteStaleQuotaTargets.length === 0) {
+        notifications.info('No accounts with non-resetting quota found.')
+        return
+      }
+      showDeleteStaleQuotaModal = true
+    } catch (err) {
+      if (!isAbortError(err)) notifications.error(`Could not check provider quota: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      bulkInventoryLoading = false
+    }
   }
 
   function closeDeleteStaleQuotaModal() {
@@ -1825,6 +2032,7 @@
   async function confirmDeleteStaleQuota() {
     const targets = deleteStaleQuotaTargets
     if (targets.length === 0 || isDeletingStaleQuota) return
+    const lifetime = providerLifetime
     isDeletingStaleQuota = true
     deleteStaleQuotaAbort = false
     deleteStaleQuotaDone = 0
@@ -1843,7 +2051,7 @@
           } catch (err) {
             // A DELETE aborted by Stop carries no verdict: it is not a
             // failed delete, and it must not advance the counter.
-            if (isAbortError(err) && deleteStaleQuotaAbort) throw err
+            if (isAbortError(err) && signal.aborted) throw err
             return false
           }
         },
@@ -1852,12 +2060,13 @@
           // (~25ms), not an upstream call, so there is no provider to
           // protect from a burst.
           delayMs: 0,
-          shouldStop: () => deleteStaleQuotaAbort,
+          shouldStop: () => deleteStaleQuotaAbort || signal.aborted,
           onProgress: (p) => {
-            deleteStaleQuotaDone = p.completed
+            if (!lifetime.signal.aborted) deleteStaleQuotaDone = p.completed
           },
         },
       )
+      if (lifetime.signal.aborted) return
       onRefresh()
       showDeleteStaleQuotaModal = false
       if (result.stopped) {
@@ -1868,16 +2077,21 @@
         notifications.success(`Deleted ${result.completed} account(s) with non-resetting quota.`)
       }
     } finally {
-      isDeletingStaleQuota = false
-      deleteStaleQuotaAbort = false
-      deleteStaleQuotaAbortController = null
+      if (!lifetime.signal.aborted) {
+        isDeletingStaleQuota = false
+        deleteStaleQuotaAbort = false
+        deleteStaleQuotaAbortController = null
+      }
     }
   }
 
   async function handleApplyProxyPool(poolId: string | null) {
-    await applyProxyAssignments(
-      providerConnections.map((c) => ({ id: c.id, poolId }))
-    )
+    try {
+      const targets = await fetchProviderConnections()
+      await applyProxyAssignments(targets.map((c) => ({ id: c.id, poolId })))
+    } catch (err) {
+      if (!isAbortError(err)) notifications.error(`Could not apply proxy: ${err instanceof Error ? err.message : String(err)}`)
+    }
   }
 
   async function handleApplyProxyRotate() {
@@ -1885,13 +2099,15 @@
       notifications.success('No active proxy pools available.')
       return
     }
-    // One-to-one (rotate): connection i gets active pool i, wrapping around.
-    await applyProxyAssignments(
-      providerConnections.map((c, i) => ({
+    try {
+      const targets = await fetchProviderConnections()
+      await applyProxyAssignments(targets.map((c, i) => ({
         id: c.id,
-        poolId: activeProxyPools[i % activeProxyPools.length].id
-      }))
-    )
+        poolId: activeProxyPools[i % activeProxyPools.length].id,
+      })))
+    } catch (err) {
+      if (!isAbortError(err)) notifications.error(`Could not rotate proxies: ${err instanceof Error ? err.message : String(err)}`)
+    }
   }
 
   // Edit connection modal. Every field, the probe and the payload live in
@@ -3258,10 +3474,10 @@
 
   async function handleImportCompatibleModels(freeOnly = false) {
     if (isImportingCompatibleModels) return
-    const active = providerConnections.find((c) => c.isActive !== 0)
-    if (!active) return
     isImportingCompatibleModels = true
     try {
+      const active = await findActiveConnection()
+      if (!active) return
       const res = await api.getConnectionModels(active.id)
       const models = res.models || []
       if (models.length === 0) {
@@ -3311,13 +3527,13 @@
 
   async function handleImportLiveCatalogModels() {
     if (isImportingLiveCatalogModels) return
-    const active = providerConnections.find((c) => c.isActive !== 0)
-    if (!active) {
-      notifications.success('Add an active connection first to fetch models.')
-      return
-    }
     isImportingLiveCatalogModels = true
     try {
+      const active = await findActiveConnection()
+      if (!active) {
+        notifications.success('Add an active connection first to fetch models.')
+        return
+      }
       const res = await api.getConnectionModels(active.id)
       const models = res.models || []
       if (models.length === 0) {
@@ -3460,15 +3676,15 @@
     if (isCheckingLatest) return
     // Captured up front: a provider switch mid-fetch invalidates the response.
     const pid = providerId
-    const active = providerConnections.find((c) => c.isActive !== 0)
-    if (!active) {
-      notifications.success('Add an active connection first to fetch models.')
-      return
-    }
     isCheckingLatest = true
     latestError = null
     latestModels = []
     try {
+      const active = await findActiveConnection()
+      if (!active) {
+        notifications.success('Add an active connection first to fetch models.')
+        return
+      }
       const res = await api.getConnectionModels(active.id)
       if (pid !== providerId) return
       const known = new Set<string>([
@@ -4018,7 +4234,7 @@
           </div>
           <div class="flex items-center gap-2 flex-wrap">
             <p class="text-text-muted">
-              {providerConnections.length} connection{providerConnections.length === 1 ? '' : 's'}
+              {providerTotal} connection{providerTotal === 1 ? '' : 's'}
             </p>
             {#if isProviderAllDisabled}
               <Badge variant="default" size="sm">
@@ -4030,7 +4246,7 @@
         </div>
       </div>
 
-      {#if providerConnections.length > 0}
+      {#if providerTotal > 0}
         <div class="flex shrink-0 items-center gap-2 self-center ml-auto">
           <Toggle
             size="sm"
@@ -4341,7 +4557,7 @@
           </button>
         {/if}
 
-        {#if providerConnections.length > 0 && proxyPools.length > 0}
+        {#if providerTotal > 0 && proxyPools.length > 0}
           <button
             type="button"
             onclick={() => (showApplyProxyModal = true)}
@@ -4350,20 +4566,21 @@
             <span class="material-symbols-outlined text-[18px]">lan</span>{t('Apply Proxy')}</button>
         {/if}
 
-        {#if nonResettingQuotaConns.length > 0}
+        {#if providerTotal > 0}
           <button
             type="button"
             onclick={openDeleteStaleQuotaModal}
+            disabled={bulkInventoryLoading}
             class="inline-flex items-center justify-center gap-2 font-semibold transition-[color,background-color,border-color,transform] duration-150 ease-out cursor-pointer active:scale-[0.97] bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/30 h-7 px-3 text-xs rounded-[8px]"
           >
             <span class="material-symbols-outlined text-[18px]">delete</span>
-            {t('Delete accounts with non-resetting quota')} ({nonResettingQuotaConns.length})</button>
+            {t('Delete accounts with non-resetting quota')}</button>
         {/if}
 
         <button
           type="button"
           onclick={runOneByOneTest}
-          disabled={isTestingOneByOne || providerConnections.length === 0}
+          disabled={isTestingOneByOne || providerTotal === 0}
           class="inline-flex items-center justify-center gap-2 font-semibold transition-[color,background-color,border-color,transform] duration-150 ease-out cursor-pointer active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed bg-surface-2 hover:bg-surface-3 text-text-main border border-border h-7 px-3 text-xs rounded-[8px]"
         >
           <span class="material-symbols-outlined text-[18px] {isTestingOneByOne ? 'animate-spin text-primary' : ''}">sync</span>
@@ -4373,7 +4590,7 @@
         <button
           type="button"
           onclick={() => (showTestAccountsModal = true)}
-          disabled={providerConnections.length === 0}
+          disabled={providerTotal === 0}
           class="inline-flex items-center justify-center gap-2 font-semibold transition-[color,background-color,border-color,transform] duration-150 ease-out cursor-pointer active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed bg-surface-2 hover:bg-surface-3 text-text-main border border-border h-7 px-3 text-xs rounded-[8px]"
         >
           <span class="material-symbols-outlined text-[18px]">fact_check</span>
@@ -4453,13 +4670,14 @@
     {/if}
 
     <!-- Select All Checkbox & Sensor Email Toggle -->
-    {#if providerConnections.length > 0}
+    {#if providerTotal > 0}
       <div class="mb-3 flex items-center justify-between gap-2 border-b border-black/[0.03] pb-2 dark:border-white/[0.03]">
         <label class="flex cursor-pointer items-center gap-1.5 text-xs text-text-muted hover:text-primary">
           <input
             type="checkbox"
             checked={isAllSelected}
             onchange={toggleSelectAll}
+            disabled={bulkInventoryLoading}
             class="h-3.5 w-3.5 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
           />{t('Select All')}</label>
 
@@ -4491,9 +4709,26 @@
         </div>
       </div>
     {/if}
+    <input
+      type="search"
+      bind:value={connectionSearch}
+      aria-label="Search all provider accounts"
+      placeholder="Search all accounts by name, email, ID or status…"
+      class="mb-3 w-full rounded-lg border border-border-subtle bg-surface px-3 py-2 text-sm text-text-main"
+    />
+    {#if actionInventoryLoading || bulkInventoryLoading}
+      <p class="mb-3 text-xs text-text-muted" role="status">Loading all provider accounts…</p>
+    {/if}
 
     <!-- Connections List -->
-      {#if providerConnections.length === 0}
+    {#if pageLoading}
+      <p class="py-4 text-sm text-text-muted" role="status">Loading accounts…</p>
+    {:else if pageError}
+      <p class="py-4 text-sm text-red-500" role="alert">{pageError}</p>
+      <button type="button" onclick={onRefresh} class="text-sm text-primary cursor-pointer">Retry</button>
+    {:else if connectionSearch && providerConnections.length === 0}
+      <p class="py-4 text-sm text-text-muted">No matching accounts.</p>
+    {:else if providerConnections.length === 0}
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex items-center gap-3">
           <div class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-primary/10 text-primary shrink-0">
@@ -4577,18 +4812,18 @@
       <!-- relative z-50: the open row proxy dropdown paints a fixed inset-0
            click-away backdrop over the whole viewport, which otherwise swallows
            the first click on any priority chevron. -->
-      <div class="relative z-50 flex min-w-0 flex-col divide-y divide-black/[0.03] dark:divide-white/[0.03] max-h-[500px] overflow-y-auto pr-1">
-        {#each sortedProviderConnections as conn, idx (conn.id)}
-          {@const priorityIdx = priorityIndexById.get(conn.id) ?? idx}
+      <div bind:this={connectionListElement} class="relative z-50 flex min-w-0 flex-col divide-y divide-black/[0.03] dark:divide-white/[0.03] max-h-[500px] overflow-y-auto pr-1">
+        {#each visibleProviderConnections as conn, idx (conn.id)}
+          {@const priorityIdx = conn.priorityPosition}
           {@const isFirst = priorityIdx === 0}
-          {@const isLast = priorityIdx === providerConnections.length - 1}
-          {@const isSelected = selectedConnIds.includes(conn.id)}
+          {@const isLast = priorityIdx === providerTotal - 1}
+          {@const isSelected = selectedConnIdSet.has(conn.id)}
           {@const status = oneByOneStatuses[conn.id]}
           {@const specificData = conn.providerSpecificData as Record<string, unknown> | undefined}
           {@const assignedPoolId = (typeof specificData?.proxyPoolId === 'string' ? specificData.proxyPoolId : null)}
           {@const proxyBadge = proxyBadgeFor(conn)}
           {@const lastErr = normalizeLastError(conn.lastError || status?.error) || ''}
-          {@const priorityNum = conn.priority ?? priorityIdx + 1}
+          {@const priorityNum = conn.priority ?? (priorityIdx !== undefined ? priorityIdx + 1 : idx + 1)}
           {@const isConnActive = conn.isActive === 1}
           {@const cooldownInfo = getCooldownInfo(conn)}
           <!-- badgeFor owns the precedence between the live probe and the
@@ -4940,6 +5175,18 @@
           </div>
         {/each}
       </div>
+      {#if connectionPageCount > 1}
+        <Pagination
+          page={currentConnectionPage}
+          pageCount={connectionPageCount}
+          total={pageTotal}
+          noun="connection"
+          onPage={(page) => {
+            connectionPage = page
+            connectionListElement?.scrollTo(0, 0)
+          }}
+        />
+      {/if}
     {/if}
 
     <!-- Bottom Add Button (upstream: compatible nodes add keys only via the details card) -->
@@ -5000,7 +5247,7 @@
           <span class="material-symbols-outlined text-[18px]">desktop_windows</span>
           {isLeaseConnecting ? t('Connecting…') : t('Use Desktop App')}</button>
       {/if}
-      {#if providerConnections.length > 0}
+      {#if providerTotal > 0}
         <button
           type="button"
           onclick={() => (showExportKeysModal = true)}
@@ -5208,7 +5455,7 @@
                       {copiedModelId === row.id ? 'Copied!' : 'Copy'}
                     </span>
                   </div>
-                  {#if providerConnections.length > 0}
+                  {#if providerTotal > 0}
                     <div class="relative group/btn">
                       <button
                         type="button"
@@ -5346,6 +5593,9 @@
     {/if}
     {#if isFreebuff}
       <div class="mb-4">
+        {#if providerTotal > freebuffAccounts.length}
+          <button type="button" onclick={loadAllFreebuffAccounts} class="mb-2 text-xs text-primary cursor-pointer">Load all {providerTotal} Freebuff accounts for session selection</button>
+        {/if}
         <FreebuffSessionBanner
           session={freebuffSession}
           isLoading={isLoadingSession}
@@ -5353,7 +5603,7 @@
           onRefresh={loadFreebuffSession}
           models={visibleModels.map((m) => ({ id: m.id, name: m.name }))}
           onSwitch={switchFreebuffModel}
-          connections={providerConnections.map((c) => {
+          connections={freebuffAccounts.map((c) => {
             const specific = c.providerSpecificData as Record<string, any> | undefined
             return {
               id: c.id,
@@ -5543,7 +5793,7 @@
       >
         <span class="material-symbols-outlined text-sm">add</span>{t('Add Model')}</button>
 
-      {#if (providerId === 'cline' || providerId === 'clinepass' || providerId === 'qoder' || providerId === 'qoder-cn' || providerId === 'commandcode' || providerId === 'vercel-ai-gateway' || providerId === 'chutes' || providerId === 'nvidia' || providerId === 'ollama' || providerId === 'openrouter' || providerId === 'devin-desktop' || providerId === 'ghe-copilot') && providerConnections.some((c) => c.isActive !== 0)}
+      {#if (providerId === 'cline' || providerId === 'clinepass' || providerId === 'qoder' || providerId === 'qoder-cn' || providerId === 'commandcode' || providerId === 'vercel-ai-gateway' || providerId === 'chutes' || providerId === 'nvidia' || providerId === 'ollama' || providerId === 'openrouter' || providerId === 'devin-desktop' || providerId === 'ghe-copilot') && isProviderActive}
         <button
           type="button"
           onclick={handleImportLiveCatalogModels}
@@ -5584,7 +5834,7 @@
           <span class="material-symbols-outlined text-sm">heart_broken</span>{t('Disable dead models')}</button>
       {/if}
 
-      {#if canListLiveModels && providerConnections.some((c) => c.isActive !== 0)}
+      {#if canListLiveModels && isProviderActive}
         <button
           type="button"
           onclick={handleCheckLatestModels}
@@ -5597,7 +5847,7 @@
         </button>
       {/if}
 
-      {#if providerConnections.some((c) => c.isActive !== 0)}
+      {#if isProviderActive}
         <button
           type="button"
           onclick={handleSyncModelDeprecations}
@@ -6099,7 +6349,7 @@
     <div class="relative flex max-h-[85vh] w-full flex-col bg-surface border border-border-subtle rounded-[14px] shadow-[var(--shadow-elev)] fade-in max-w-lg">
       <div class="flex shrink-0 items-center justify-between px-6 pt-5 pb-3 border-b border-border-subtle">
         <h2 class="text-lg font-semibold text-text-main">
-          Apply Proxy ({providerConnections.length} connections)
+          Apply Proxy ({providerTotal} connections)
         </h2>
         <button
           type="button"
@@ -6176,7 +6426,7 @@
       <div class="flex shrink-0 items-center justify-between gap-3 px-6 py-4 border-t border-border-subtle">
         <p class="text-xs text-text-muted" aria-live="polite">
           {#if isApplyingProxy}
-            Applying {applyProxyDone} / {providerConnections.length}…
+            Applying {applyProxyDone} / {providerTotal}…
           {:else}
             {filteredProxyPools.length} of {proxyPools.length} pools
           {/if}
@@ -6317,12 +6567,12 @@
 
 <!-- 6. Add Key Connection Modal (for non-oauth providers) -->
 <AddConnectionModal
-  isOpen={showAddKeyModal}
+  isOpen={showAddKeyModal && actionInventoryReady}
   providerId={providerId}
   providerName={providerName}
   isCompatible={!!selectedNode}
   isAnthropic={selectedNode?.apiType === 'responses'}
-  existingNames={connections.map((c) => c.name).filter((n): n is string => !!n)}
+  existingNames={actionConnections.map((c) => c.name).filter((n): n is string => !!n)}
   {proxyPools}
   error={addConnectionError}
   onClose={() => {
@@ -6340,22 +6590,22 @@
   onClose={() => (showExportKeysModal = false)}
 />
 <ShareProviderModal
-  isOpen={showShareProviderModal}
+  isOpen={showShareProviderModal && actionInventoryReady}
   providerId={providerId}
   providerName={providerName}
   isCompatibleNode={isCompatibleNode}
   node={selectedNode}
-  connections={providerConnections}
+  connections={actionConnections}
   availableProviders={shareableProviders}
   onClose={() => (showShareProviderModal = false)}
 />
 
 <TestAccountsModal
-  isOpen={showTestAccountsModal}
+  isOpen={showTestAccountsModal && actionInventoryReady}
   {providerId}
   providerName={providerName}
   models={testAccountsModels}
-  connections={providerConnections}
+  connections={actionConnections}
   onClose={() => (showTestAccountsModal = false)}
   {onRefresh}
 />

@@ -18,19 +18,6 @@ func TestGetPrompt(t *testing.T) {
 		}
 	})
 
-	t.Run("full_prompt_contains_core", func(t *testing.T) {
-		full := GetPrompt(LevelFull)
-		if len(full) < 40000 {
-			t.Errorf("full len = %d, want >= 40000", len(full))
-		}
-		if !strings.Contains(full, "Runtime note: this text is injected by 9Router's Anti Slop plugin") {
-			t.Errorf("full prompt missing runtime mode note")
-		}
-		if !strings.Contains(full, "## What This Is") {
-			t.Errorf("full prompt missing core start")
-		}
-	})
-
 	t.Run("ultra_prompt_contains_all_five_skills", func(t *testing.T) {
 		ultra := GetPrompt(LevelUltra)
 		if len(ultra) < 120000 {

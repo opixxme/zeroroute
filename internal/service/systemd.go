@@ -40,7 +40,7 @@ func userUnitPath() string {
 func renderSystemdUnit(exe string, args []string) string {
 	var b strings.Builder
 	b.WriteString("[Unit]\n")
-	b.WriteString("Description=zrouterx AI API proxy gateway\n")
+	b.WriteString("Description=ZeroRoute AI API proxy gateway\n")
 	b.WriteString("After=network-online.target\n")
 	b.WriteString("Wants=network-online.target\n\n")
 	b.WriteString("[Service]\n")

@@ -4,11 +4,11 @@ import { parseCustomModelsResponse, parseDisabledModelsMap, type CustomModelEntr
 import type { SyncedModelEntry, SyncedModelSnapshot } from '../../api/client'
 
 export interface PickerExtrasSource {
-  getModelAliases: () => Promise<{ aliases?: Record<string, string> } | null>
-  getCustomModels: () => Promise<unknown>
-  getDisabledModels: () => Promise<unknown>
-  getModelDeprecations: () => Promise<{ deprecations?: Record<string, unknown> } | null>
-  getSyncedModels: () => Promise<{ synced?: Record<string, SyncedModelSnapshot> } | null>
+  getModelAliases: (signal?: AbortSignal) => Promise<{ aliases?: Record<string, string> } | null>
+  getCustomModels: (signal?: AbortSignal) => Promise<unknown>
+  getDisabledModels: (signal?: AbortSignal) => Promise<unknown>
+  getModelDeprecations: (provider?: string, signal?: AbortSignal) => Promise<{ deprecations?: Record<string, unknown> } | null>
+  getSyncedModels: (provider?: string, signal?: AbortSignal) => Promise<{ synced?: Record<string, SyncedModelSnapshot> } | null>
 }
 
 export interface ResolvedPickerExtras {
@@ -60,13 +60,13 @@ export function parseSyncedModels(res: unknown): Record<string, SyncedModelEntry
  * Each endpoint catches on its own: one failing request must not discard the
  * two that succeeded.
  */
-export async function loadPickerExtras(source: PickerExtrasSource): Promise<ResolvedPickerExtras> {
+export async function loadPickerExtras(source: PickerExtrasSource, signal?: AbortSignal): Promise<ResolvedPickerExtras> {
   const [aliasRes, customRes, disabledRes, deprecationRes, syncedRes] = await Promise.all([
-    source.getModelAliases().catch(() => null),
-    source.getCustomModels().catch(() => null),
-    source.getDisabledModels().catch(() => null),
-    source.getModelDeprecations().catch(() => null),
-    source.getSyncedModels().catch(() => null),
+    source.getModelAliases(signal).catch(() => null),
+    source.getCustomModels(signal).catch(() => null),
+    source.getDisabledModels(signal).catch(() => null),
+    source.getModelDeprecations(undefined, signal).catch(() => null),
+    source.getSyncedModels(undefined, signal).catch(() => null),
   ])
 
   return {

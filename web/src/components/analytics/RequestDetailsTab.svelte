@@ -7,7 +7,7 @@
   import Button from '../../lib/ui/Button.svelte'
   import Card from '../../lib/ui/Card.svelte'
   import ProviderArtwork from '../providers/ProviderArtwork.svelte'
-  import { api, normalizeLastError, type ProviderConnection } from '../../api/client'
+  import { api, normalizeLastError } from '../../api/client'
   import UsageDashboard from './UsageDashboard.svelte'
   import { isPanelVisible } from '../../lib/usagePanel.svelte'
   import { copyToClipboard } from '../../lib/clipboard'
@@ -38,7 +38,6 @@
     onRefresh: () => void
     /** Custom provider nodes, so a synthetic id renders as its configured name. */
     providerNodes?: { id: string; name?: string }[]
-    connections?: ProviderConnection[]
   }
 
   let {
@@ -51,13 +50,14 @@
     onPageChange,
     onRefresh,
     providerNodes = [],
-    connections = [],
   }: Props = $props()
 
   let selectedDetail = $state<RequestDetailItem | null>(null)
   let searchFilter = $state('')
   let detailLoading = $state(false)
   let detailError = $state('')
+  let detailController: AbortController | null = null
+  $effect(() => () => detailController?.abort())
 
   // The list response carries only what the table renders — the request
   // messages and response body stay server-side until a row is opened, which
@@ -69,6 +69,9 @@
     // its cursor and click handler, so the guard is what stops an invisible
     // dialog from opening behind a hidden section.
     if (!isPanelVisible('details.payload')) return
+    detailController?.abort()
+    const controller = new AbortController()
+    detailController = controller
     selectedDetail = item
     detailError = ''
     const id = item.id
@@ -78,28 +81,32 @@
     }
     detailLoading = true
     try {
-      const res = await api.getRequestDetail(id)
+      const res = await api.getRequestDetail(id, controller.signal)
+      if (controller.signal.aborted) return
       // A newer row opened while this read was in flight wins.
       if (selectedDetail?.id === id && res?.detail) {
         selectedDetail = { ...selectedDetail, ...(res.detail as RequestDetailItem) }
       }
     } catch (err) {
+      if (controller.signal.aborted) return
       if (selectedDetail?.id === id) {
         detailError = normalizeLastError(err) || 'The full payload could not be loaded.'
       }
     } finally {
-      detailLoading = false
+      if (!controller.signal.aborted) detailLoading = false
     }
   }
 
   function closeDetail() {
+    detailController?.abort()
+    detailLoading = false
     selectedDetail = null
     detailError = ''
   }
 
   function resolveAccount(item: RequestDetailItem | null | undefined): { name: string; email?: string } {
     if (!item) return { name: 'Default' }
-    if (item.account) {
+    if (item.account && item.account !== item.connectionId) {
       if (item.account.includes('@')) {
         return { name: item.connName || item.account, email: item.account }
       }
@@ -107,12 +114,7 @@
     }
     if (item.connName) return { name: item.connName, email: item.connEmail }
     if (item.connEmail) return { name: item.connEmail, email: item.connEmail }
-    if (item.connectionId) {
-      const conn = connections.find((c) => c.id === item.connectionId)
-      if (conn?.name) return { name: conn.name, email: conn.email || undefined }
-      if (conn?.email) return { name: conn.email, email: conn.email }
-      return { name: item.connectionId }
-    }
+    if (item.connectionId) return { name: item.connectionId }
     return { name: 'Default' }
   }
 

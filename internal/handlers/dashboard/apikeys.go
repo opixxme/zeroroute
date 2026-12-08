@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -31,7 +32,21 @@ import (
 // leaked key cannot dump the whole key set.
 func (h *DashboardHandler) HandleGetApiKeys(w http.ResponseWriter, r *http.Request) {
 	protectKeyReveal(w)
-	keys, err := h.Repo.GetApiKeys()
+	paged := r.URL.Query().Has("page")
+	var page db.APIKeyPage
+	var keys []*models.APIKey
+	var err error
+	if paged {
+		opts, parseErr := apiKeyPageOptions(r)
+		if parseErr != nil {
+			handlerutil.WriteJSONError(w, http.StatusBadRequest, parseErr.Error())
+			return
+		}
+		page, err = h.Repo.GetApiKeyPage(r.Context(), opts)
+		keys = page.Keys
+	} else {
+		keys, err = h.Repo.GetApiKeys()
+	}
 	if err != nil {
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -44,7 +59,8 @@ func (h *DashboardHandler) HandleGetApiKeys(w http.ResponseWriter, r *http.Reque
 	// here would have the dashboard advertise an open key the request path is
 	// in fact denying. Every key is reported restricted-with-nothing-allowed
 	// instead, which is the safe direction and matches what the gate will do.
-	allowlists, err := h.Repo.GetAllowedModelsForKeys(apiKeyIDs(keys))
+	ids := apiKeyIDs(keys)
+	allowlists, err := h.Repo.GetAllowedModelsForKeys(ids)
 	accessReadFailed := err != nil
 	if accessReadFailed {
 		log.Error("apikeys", "read model allowlists for the key list failed; reporting every key as restricted", "error", err)
@@ -53,7 +69,7 @@ func (h *DashboardHandler) HandleGetApiKeys(w http.ResponseWriter, r *http.Reque
 	// The effective policy is the key's own rows unioned with its plan's, which
 	// is what the gate enforces. The plan half is one joined query for the whole
 	// page for the same reason the allowlist is.
-	plans, planErr := h.Repo.GetPlansForKeys(apiKeyIDs(keys))
+	plans, planErr := h.Repo.GetPlansForKeys(ids)
 	if planErr != nil && !errors.Is(planErr, db.ErrNoPlansTable) {
 		// The plan half of the union is unknown for every key on this page, so
 		// the union is unknown — the same fail-closed answer as above rather
@@ -66,7 +82,11 @@ func (h *DashboardHandler) HandleGetApiKeys(w http.ResponseWriter, r *http.Reque
 	// whole page: the ledger scan the sum runs over is the listing's heaviest
 	// read, and paying it once per row was the N+1 that dominated the request
 	// on a ledger past a hundred thousand rows.
-	usage, usageErr := h.Repo.GetApiKeyTokenUsageForKeys(r.Context(), keys)
+	usage := page.TokenUsage
+	var usageErr error
+	if usage == nil {
+		usage, usageErr = h.Repo.GetApiKeyTokenUsageForKeys(r.Context(), keys)
+	}
 	if usageErr != nil {
 		// A read failure reports 0 rather than failing the listing, because
 		// the progress bar is informational; the limiter enforces the same
@@ -167,7 +187,57 @@ func (h *DashboardHandler) HandleGetApiKeys(w http.ResponseWriter, r *http.Reque
 			"limitKind": string(k.LimitKind),
 		})
 	}
+	if paged {
+		handlerutil.WriteJSON(w, http.StatusOK, struct {
+			Keys       []map[string]any          `json:"keys"`
+			Pagination db.ConnectionPagination   `json:"pagination"`
+			Metrics    db.APIKeyInventoryMetrics `json:"metrics"`
+		}{sanitized, page.Pagination, page.Metrics})
+		return
+	}
 	handlerutil.WriteJSON(w, http.StatusOK, sanitized)
+}
+
+// apiKeyPageOptions validates the opt-in list contract. Omitting page keeps
+// the legacy full-array endpoint used by explicit export and bulk actions.
+func apiKeyPageOptions(r *http.Request) (db.APIKeyPageOptions, error) {
+	query := r.URL.Query()
+	opts := db.APIKeyPageOptions{Page: 1, PageSize: 50, Search: query.Get("search"), Sort: db.APIKeySortNewest}
+	for _, parameter := range []struct {
+		name  string
+		value *int
+	}{{"page", &opts.Page}, {"pageSize", &opts.PageSize}} {
+		if value := query.Get(parameter.name); value != "" {
+			parsed, err := strconv.Atoi(value)
+			if err != nil || parsed < 1 {
+				return opts, errors.New(parameter.name + " must be a positive integer")
+			}
+			*parameter.value = parsed
+		}
+	}
+	for _, parameter := range []struct {
+		name  string
+		value *db.APIKeyPillPhase
+	}{{"active", &opts.Active}, {"requests", &opts.Requests}, {"tokens", &opts.Tokens}, {"unused", &opts.Unused}} {
+		phase := db.APIKeyPillPhase(query.Get(parameter.name))
+		switch phase {
+		case "", db.APIKeyPillOff:
+			phase = db.APIKeyPillOff
+		case db.APIKeyPillForward, db.APIKeyPillReverse:
+		default:
+			return opts, errors.New(parameter.name + " must be off, forward or reverse")
+		}
+		*parameter.value = phase
+	}
+	if sort := db.APIKeySort(query.Get("sort")); sort != "" {
+		switch sort {
+		case db.APIKeySortNewest, db.APIKeySortName, db.APIKeySortRequests:
+			opts.Sort = sort
+		default:
+			return opts, errors.New("sort must be newest, name or requests")
+		}
+	}
+	return opts, nil
 }
 
 // apiKeySecretFor returns the stored secret to a dashboard credential and the

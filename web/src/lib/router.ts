@@ -2,6 +2,7 @@
 // ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 export type ActiveTab =
   | 'login'
+  | 'dashboard'
   | 'endpoint'
   | 'connections'
   | 'combos'
@@ -34,10 +35,11 @@ export type ActiveTab =
   | 'free-tier'
   | 'webexec'
   | 'webhooks'
-  | 'keys' // legacy alias for the endpoint tab; see ROUTE_TO_TAB below
+  | 'keys'
 
 export const TAB_ROUTES: Record<ActiveTab, string> = {
   login: '/login',
+  dashboard: '/dashboard',
   endpoint: '/dashboard/endpoint',
   connections: '/dashboard/providers',
   combos: '/dashboard/combos',
@@ -67,17 +69,15 @@ export const TAB_ROUTES: Record<ActiveTab, string> = {
   'free-tier': '/dashboard/free-tier',
   webexec: '/dashboard/webexec',
   webhooks: '/dashboard/webhooks',
-  // Legacy alias: keys are managed on the endpoint tab (issue #199), so both
-  // tabs resolve to the same route rather than leaving one unreachable.
-  keys: '/dashboard/endpoint',
+  keys: '/dashboard/keys',
 }
 
 const ROUTE_TO_TAB: Record<string, ActiveTab> = {
   '/login': 'login',
 
-  // endpoint
-  '/': 'endpoint',
-  '/dashboard': 'endpoint',
+  // overview and endpoint configuration
+  '/': 'dashboard',
+  '/dashboard': 'dashboard',
   '/dashboard/endpoint': 'endpoint',
   '/endpoint': 'endpoint',
 
@@ -121,11 +121,9 @@ const ROUTE_TO_TAB: Record<string, ActiveTab> = {
   '/dashboard/cli-tools': 'cli-tools',
   '/cli-tools': 'cli-tools',
 
-  // Client API keys now live on the endpoint tab (issue #199), so the old key
-  // URLs resolve there instead of to a tab that no longer renders. Keeping the
-  // mapping means a bookmarked /dashboard/keys still lands on the key table.
-  '/dashboard/keys': 'endpoint',
-  '/keys': 'endpoint',
+  // Gateway access keys, separate from endpoint and provider credentials.
+  '/dashboard/keys': 'keys',
+  '/keys': 'keys',
 
   // media providers
   '/dashboard/media-providers/embedding': 'media-embedding',
@@ -239,7 +237,7 @@ export const USAGE_SECTION_BY_TAB: Partial<Record<ActiveTab, UsageSection>> = {
 }
 
 export function pathToTab(pathname: string): ActiveTab {
-  if (!pathname) return 'endpoint'
+  if (!pathname) return 'dashboard'
   const clean = pathname.trim().split('?')[0].split('#')[0]
   const normalized = (clean.replace(/\/+$/, '') || '/').toLowerCase()
   if (ROUTE_TO_TAB[normalized]) {
@@ -269,7 +267,7 @@ export function pathToTab(pathname: string): ActiveTab {
   if (normalized.includes('usage') || normalized.includes('analytics')) return 'analytics'
   if (normalized.includes('combos')) return 'combos'
   if (normalized.includes('providers') || normalized.includes('connections')) return 'connections'
-  if (normalized.includes('keys')) return 'endpoint'
+  if (normalized.includes('keys')) return 'keys'
   if (normalized.includes('security')) return 'security'
   if (normalized.includes('audit-log')) return 'audit-log'
   if (normalized.includes('free-tier')) return 'free-tier'
@@ -277,7 +275,7 @@ export function pathToTab(pathname: string): ActiveTab {
   if (normalized.includes('webhooks')) return 'webhooks'
   if (normalized.includes('plans')) return 'plans'
   if (normalized.includes('profile') || normalized.includes('settings')) return 'settings'
-  return 'endpoint'
+  return 'dashboard'
 }
 
 export function parseProviderId(pathname: string): string | null {

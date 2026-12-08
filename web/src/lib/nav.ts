@@ -39,7 +39,7 @@ export interface NavGroup {
 }
 
 /** Sidebar entries the panel must never hide: the panel lives behind Settings. */
-export const ALWAYS_VISIBLE_NAV_IDS: readonly string[] = ['settings']
+export const ALWAYS_VISIBLE_NAV_IDS: readonly string[] = ['dashboard', 'keys', 'settings']
 
 /** The Plans entry, shared with NAV_GROUPS and the Settings toggle. */
 const PLANS_LINK: NavLink = { kind: 'link', id: 'plans', label: 'Plans', icon: 'workspace_premium' }
@@ -73,37 +73,18 @@ const NAV_ID_PATTERN = /^[a-z0-9-]{1,32}$/
 
 export const NAV_GROUPS: NavGroup[] = [
   {
-    id: 'main',
+    id: 'overview',
+    label: 'Overview',
     entries: [
-      { kind: 'link', id: 'endpoint', label: 'Endpoint & Key', icon: 'api' },
-      { kind: 'link', id: 'connections', label: 'Providers', icon: 'dns' },
-      { kind: 'link', id: 'combos', label: 'Combo & Vision Adapter', icon: 'layers' },
+      { kind: 'link', id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
       { kind: 'link', id: 'analytics', label: 'Usage', icon: 'bar_chart' },
-      { kind: 'link', id: 'quota', label: 'Quota Tracker', icon: 'data_usage' },
-      { kind: 'link', id: 'token-saver', label: 'Token Saver', icon: 'savings' },
-      { kind: 'link', id: 'cli-tools', label: 'CLI Tools', icon: 'terminal' },
     ],
   },
   {
-    id: 'advanced-features',
-    label: 'Advanced Features',
+    id: 'providers',
+    label: 'Providers',
     entries: [
-      { kind: 'link', id: 'security', label: 'Security', icon: 'shield_lock' },
-      { kind: 'link', id: 'security-log', label: 'Security Log', icon: 'security' },
-      { kind: 'link', id: 'audit-log', label: 'Audit Log', icon: 'history' },
-      { kind: 'link', id: 'jailbreak', label: 'Persona', icon: 'masks' },
-      { kind: 'link', id: 'free-tier', label: 'Free Tier', icon: 'redeem' },
-      // The sidebar's icon names are Material Symbols glyphs; 'language' is
-      // the globe this entry wants.
-      { kind: 'link', id: 'webexec', label: 'Web Executors', icon: 'language' },
-      { kind: 'link', id: 'webhooks', label: 'Webhooks', icon: 'notifications' },
-      PLANS_LINK,
-    ],
-  },
-  {
-    id: 'system',
-    label: 'System',
-    entries: [
+      { kind: 'link', id: 'connections', label: 'Providers', icon: 'dns' },
       {
         kind: 'accordion',
         id: 'media-providers',
@@ -119,18 +100,49 @@ export const NAV_GROUPS: NavGroup[] = [
           { kind: 'link', id: 'media-web', label: 'Web Fetch & Search', icon: 'travel_explore' },
         ],
       },
-      { kind: 'link', id: 'proxy-pools', label: 'Proxy Pools', icon: 'lan' },
-      { kind: 'link', id: 'skills', label: 'Skills', icon: 'extension' },
-      // Console Log and Settings sit last on purpose: they are the two entries
-      // an operator reaches for after everything else, and Settings is the one
-      // entry that must never disappear — so it is the final row, out of the
-      // way of the delete/arrange gestures above it.
-      { kind: 'link', id: 'console-log', label: 'Console Log', icon: 'terminal' },
-      { kind: 'link', id: 'settings', label: 'Settings', icon: 'settings' },
+      { kind: 'link', id: 'free-tier', label: 'Free Tier', icon: 'redeem' },
     ],
   },
+  {
+    id: 'access-routing',
+    label: 'Access & Routing',
+    entries: [
+      { kind: 'link', id: 'keys', label: 'Key Management', icon: 'key' },
+      { kind: 'link', id: 'endpoint', label: 'Endpoints & Tunnels', icon: 'api' },
+      { kind: 'link', id: 'combos', label: 'Combo & Vision Adapter', icon: 'layers' },
+      { kind: 'link', id: 'proxy-pools', label: 'Proxy Pools', icon: 'lan' },
+    ],
+  },
+  {
+    id: 'tools',
+    label: 'Tools',
+    entries: [
+      { kind: 'link', id: 'quota', label: 'Quota Tracker', icon: 'data_usage' },
+      { kind: 'link', id: 'token-saver', label: 'Token Saver', icon: 'savings' },
+      { kind: 'link', id: 'cli-tools', label: 'CLI Tools', icon: 'terminal' },
+      { kind: 'link', id: 'webexec', label: 'Web Executors', icon: 'language' },
+      { kind: 'link', id: 'skills', label: 'Skills', icon: 'extension' },
+      { kind: 'link', id: 'jailbreak', label: 'Persona', icon: 'masks' },
+      PLANS_LINK,
+    ],
+  },
+  {
+    id: 'security-logs',
+    label: 'Security & Logs',
+    entries: [
+      { kind: 'link', id: 'security', label: 'Security', icon: 'shield_lock' },
+      { kind: 'link', id: 'security-log', label: 'Security Log', icon: 'security' },
+      { kind: 'link', id: 'audit-log', label: 'Audit Log', icon: 'history' },
+      { kind: 'link', id: 'console-log', label: 'Console Log', icon: 'terminal' },
+      { kind: 'link', id: 'webhooks', label: 'Webhooks', icon: 'notifications' },
+    ],
+  },
+  {
+    id: 'system',
+    label: 'System',
+    entries: [{ kind: 'link', id: 'settings', label: 'Settings', icon: 'settings' }],
+  },
 ]
-
 /** Every entry id in render order, accordions before their children. */
 export const NAV_ORDER: string[] = NAV_GROUPS.flatMap((group) =>
   group.entries.flatMap((entry) =>
@@ -206,8 +218,8 @@ export const NAV_PRESETS: NavPresetDef[] = [
   {
     id: 'super-lite',
     label: 'Super Lite',
-    hint: 'Endpoint & Key, Providers, Combos, Usage, Settings, Security',
-    visible: ['endpoint', 'connections', 'combos', 'analytics', 'settings', 'security'],
+    hint: 'Dashboard, Providers, Key Management, Usage and Settings',
+    visible: ['dashboard', 'connections', 'keys', 'analytics', 'settings'],
   },
 ]
 
@@ -253,10 +265,7 @@ function buildTabOwners(): Record<string, string[]> {
       }
     }
   }
-  // Aliases the sidebar keeps lit for another path: /dashboard/keys is the
-  // legacy Endpoint & Key route, Terminal lives inside Console Log, and the
-  // Cache/Compression sections live inside Usage.
-  own('keys', 'endpoint')
+  // Terminal lives inside Console Log; Cache/Compression live inside Usage.
   own('terminal', 'console-log')
   own('usage-cache', 'analytics')
   own('usage-compression', 'analytics')
@@ -458,12 +467,10 @@ export function isNavHidden(tab: ActiveTab, hidden: unknown): boolean {
 }
 
 /**
- * The sidebar entry that lights up for a tab. Endpoint & Key stays lit for the
- * legacy /dashboard/keys path, Console Log for Terminal, and Usage for the
- * Cache and Compression sections.
+ * The sidebar entry that lights up for a tab. Console Log includes Terminal;
+ * Usage includes the Cache and Compression sections.
  */
 export function isNavLinkActive(id: ActiveTab, activeTab: ActiveTab): boolean {
-  if (id === 'endpoint') return activeTab === 'endpoint' || activeTab === 'keys'
   if (id === 'console-log') return activeTab === 'console-log' || activeTab === 'terminal'
   if (id === 'analytics') {
     return (

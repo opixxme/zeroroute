@@ -85,7 +85,7 @@ func (s *MCPServer) toolListKeys(ctx context.Context) (any, *jsonrpcError) {
 }
 
 func (s *MCPServer) toolGetHealth(ctx context.Context) (any, *jsonrpcError) {
-	return map[string]any{"status": "ok", "name": "ZRouterX"}, nil
+	return map[string]any{"status": "ok", "name": "ZeroRoute"}, nil
 }
 
 func (s *MCPServer) toolListModels(ctx context.Context) (any, *jsonrpcError) {

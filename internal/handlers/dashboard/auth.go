@@ -20,7 +20,7 @@ import (
 )
 
 // resetHint mirrors upstream RESET_HINT in src/app/api/auth/login/route.js.
-const resetHint = "Forgot password? Reset to default via ZRouterX CLI → Settings → Reset Password to Default."
+const resetHint = "Forgot password? Reset to default via ZeroRoute CLI → Settings → Reset Password to Default."
 
 // HandleAuthLogin handles POST /api/auth/login: verify the dashboard password
 // and, when TOTP enrollment is enabled, require a second factor before a

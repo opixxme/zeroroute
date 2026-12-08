@@ -21,6 +21,14 @@ func TestSyntxModelAndPrompt(t *testing.T) {
 	if !strings.Contains(text, "[System]\nbe brief") || !strings.Contains(text, "[User]\nhello syntx") || title != "hello syntx" || thinking {
 		t.Fatalf("text=%q title=%q thinking=%t", text, title, thinking)
 	}
+	_, title, _ = syntxPrompt([]byte(`{"messages":[{"role":"user","content":"ZeroRoute"},{"role":"user","content":"next turn"}]}`), false)
+	if title != "ZeroRoute" {
+		t.Fatalf("first user message title = %q, want ZeroRoute", title)
+	}
+	_, title, _ = syntxPrompt([]byte(`{"messages":[{"role":"system","content":"be brief"}]}`), false)
+	if title != "ZeroRoute" {
+		t.Fatalf("title without a user message = %q, want ZeroRoute", title)
+	}
 }
 
 func TestForwardSyntx(t *testing.T) {

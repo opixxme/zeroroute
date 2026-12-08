@@ -41,9 +41,8 @@ const BundleVersion = 1
 // importers can read new exports; product branding is separate.
 const Gateway = "9RouterX"
 
-// displayGateway keeps current product branding in messages. Import also
-// accepts this identity from already-issued version-1 bundles.
-const displayGateway = "ZRouterX"
+// historicalGateway is accepted from version-1 bundles issued by ZRouterX.
+const historicalGateway = "ZRouterX"
 
 // secretSettingKeys are the settings the bundle must never carry. Mirrors the
 // dashboard's own secretSettingKeys (internal/handlers/dashboard/settings.go)

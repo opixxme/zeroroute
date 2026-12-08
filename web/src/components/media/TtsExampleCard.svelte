@@ -4,7 +4,7 @@
   import { t } from '../../lib/i18n.svelte'
   import { onMount, onDestroy } from 'svelte'
   import { buildTTSBody, buildTTSCurl, getTTSAudioExtension, pcmToWavBlob, GEMINI_TTS_LANGUAGES, type TTSAudioExtension, type TTSResponseFormat } from '../../lib/ttsPlayground'
-  import { api, getStoredAPIKey, type APIKey, type ProviderConnection } from '../../api/client'
+  import { api, getStoredAPIKey, type APIKey } from '../../api/client'
   import { copyToClipboard } from '../../lib/clipboard'
   import { getModelKind, getModelsByProviderId } from '../../lib/models'
   import { TTS_PROVIDER_CONFIG } from '../../lib/ttsProviders'
@@ -13,10 +13,10 @@
   interface Props {
     providerId: string
     apiKeys?: APIKey[]
-    connections?: ProviderConnection[]
+    connectionCount?: number
   }
 
-  let { providerId, apiKeys = [], connections = [] }: Props = $props()
+  let { providerId, apiKeys = [], connectionCount = 0 }: Props = $props()
 
   const DEFAULT_TTS_RESPONSE_EXAMPLE = `// Audio will appear here after running.
 // Example JSON response (response_format=json):
@@ -76,7 +76,6 @@
   let useTunnel = $state(false)
 
   let activeApiKey = $state('')
-  let connectionCount = $derived(connections.filter((c) => c.provider === providerId && c.isActive !== 0).length)
 
   onMount(() => {
     const stored = getStoredAPIKey()

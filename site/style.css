@@ -1,7 +1,7 @@
 /* 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id */
-/* ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) */
+/* ZeroRoute — fork of ZRouterX (`zaiyin/zrouterx`), maintained at https://github.com/opixxme/zeroroute */
 /*
- * ZRouterX project page + wiki.
+ * ZeroRoute project page + wiki.
  *
  * The palette is the dashboard's own glyph token set (web/src/index.css), not a
  * second invented palette: DARK is the default identity — the dashboard ships
@@ -423,12 +423,8 @@ a:hover {
   letter-spacing: -0.01em;
 }
 
-/* The brand mark. The logo asset (site/logo-zrouterx-128.png, resized from
-   web/public/logo-zrouterx.png) has a transparent background, and a
-   transparent flame on the pale light theme would float without an edge —
-   so it sits in a solid dark tile in BOTH themes, the way the dashboard's
-   login view presents the same mark on its dark panel. #0e0f11 is the dark
-   --9x-bg value from web/src/index.css; 10px is --radius-brand. */
+/* Shared ZeroRoute artwork from web/public/logo-zeroroute-192.png. Keep the
+   solid dark tile in both themes, matching the dashboard's brand panel. */
 .wordmark-mark {
   display: grid;
   place-items: center;
@@ -1760,7 +1756,7 @@ h4 {
 }
 
 .colophon-finale::after {
-  content: "ZRouterX";
+  content: "ZeroRoute";
   position: absolute;
   left: 50%;
   bottom: 0;

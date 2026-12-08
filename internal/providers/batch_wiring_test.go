@@ -225,7 +225,7 @@ func TestProviderBatchAliasesRoundTrip(t *testing.T) {
 		t.Errorf("keenable metadata = %+v", kenMeta)
 	}
 	kenCfg := KnownProviders["keenable"]
-	if kenCfg.FetchURL != "https://api.keenable.ai/v1/fetch" || kenCfg.SearchURL != "https://api.keenable.ai/v1/search" || kenCfg.StaticHeaders["X-Keenable-Title"] != "ZRouterX" {
+	if kenCfg.FetchURL != "https://api.keenable.ai/v1/fetch" || kenCfg.SearchURL != "https://api.keenable.ai/v1/search" || kenCfg.StaticHeaders["X-Keenable-Title"] != "ZeroRoute" {
 		t.Errorf("keenable config = %+v", kenCfg)
 	}
 	if got := ResolveAlias("keenable"); got != "keenable" {

@@ -1228,7 +1228,7 @@
                 id="saml-issuer"
                 type="text"
                 bind:value={samlIssuer}
-                placeholder={t('https://zrouterx.local')}
+                placeholder={t('https://zeroroute.local')}
                 class="w-full px-3 py-1.5 rounded-lg bg-bg border border-border text-xs font-mono text-text-main"
               />
             </div>

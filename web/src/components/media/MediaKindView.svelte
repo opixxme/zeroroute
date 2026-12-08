@@ -2,9 +2,9 @@
 <!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { t } from '../../lib/i18n.svelte'
-  import { onMount } from 'svelte'
+  import { onDestroy } from 'svelte'
   import { notifications } from '../../lib/notifications'
-  import { api, type APIKey, type Combo, type ProviderConnection, type ProviderNode, type Settings } from '../../api/client'
+  import { api, type APIKey, type Combo, type ConnectionSummary, type ProviderNode, type Settings } from '../../api/client'
   import { getProvidersByKind, type ProviderCatalogItem } from '../../lib/providers'
   import { hasAnyNodeLimitPatch } from '../../lib/node-limits'
   import type { ProviderNodeLimitsPatch } from '../../api/client'
@@ -14,10 +14,12 @@
   import MediaProviderCard from './MediaProviderCard.svelte'
   import MediaProviderDetail from './MediaProviderDetail.svelte'
   import { MEDIA_KIND_INFO, type MediaKind } from './mediaTypes'
+  import { createProviderSummaryLookup } from '../connections/providerStats'
 
   interface Props {
     kind: MediaKind
-    connections?: ProviderConnection[]
+    connectionSummary?: ConnectionSummary
+    refreshRevision?: number
     apiKeys?: APIKey[]
     settings?: Settings
     combos?: Combo[]
@@ -28,7 +30,8 @@
 
   let {
     kind,
-    connections = [],
+    connectionSummary,
+    refreshRevision = 0,
     apiKeys = [],
     settings = {},
     combos = [],
@@ -58,12 +61,15 @@
     }
   })
 
-  onMount(() => {
-    if (isEmbedding) {
-      api.getProviderNodes().then((nodes) => {
-        customNodes = (nodes || []).filter((n) => n.type === 'custom-embedding')
-      }).catch(() => {})
-    }
+  $effect(() => {
+    if (!isEmbedding) return
+    const controller = new AbortController()
+    void api.getProviderNodes(controller.signal).then((nodes) => {
+      if (!controller.signal.aborted) customNodes = (nodes || []).filter((n) => n.type === 'custom-embedding')
+    }).catch((err) => {
+      if (!controller.signal.aborted) notifications.error(`Failed to load custom providers: ${err instanceof Error ? err.message : String(err)}`)
+    })
+    return () => controller.abort()
   })
 
   let customProviders = $derived(
@@ -80,13 +86,27 @@
   )
 
   let allProviders = $derived([...providers, ...customProviders])
+  let providerStats = $derived(createProviderSummaryLookup(connectionSummary?.groups ?? []))
+  const toggleReads = new Set<AbortController>()
+  onDestroy(() => { for (const controller of toggleReads) controller.abort() })
 
   async function handleToggleProvider(providerId: string, newActive: boolean) {
-    const list = connections.filter((c) => c.provider === providerId)
-    await Promise.allSettled(
-      list.map((c) => api.updateConnection(c.id, { isActive: newActive ? 1 : 0 }))
-    )
-    onRefresh()
+    const controller = new AbortController()
+    toggleReads.add(controller)
+    try {
+      const list = await api.getConnections(providerId, controller.signal)
+      if (controller.signal.aborted) return
+      const results = await Promise.allSettled(
+        list.map((c) => api.updateConnection(c.id, { isActive: newActive ? 1 : 0 }))
+      )
+      const failed = results.filter((result) => result.status === 'rejected').length
+      if (failed) notifications.error(`Failed to update ${failed} connection${failed === 1 ? '' : 's'}`)
+      onRefresh()
+    } catch (err) {
+      if (!controller.signal.aborted) notifications.error(`Failed to load provider connections: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      toggleReads.delete(controller)
+    }
   }
 
   async function handleCreateCombo() {
@@ -141,7 +161,8 @@
   <MediaProviderDetail
     provider={selectedProvider}
     {kind}
-    {connections}
+    {connectionSummary}
+    {refreshRevision}
     {apiKeys}
     {settings}
     onBack={() => (selectedProvider = null)}
@@ -203,7 +224,7 @@
           <MediaProviderCard
             {provider}
             {kind}
-            {connections}
+            stats={providerStats(provider.id)}
             onToggle={handleToggleProvider}
             onSelect={() => {
               if (onSelectProvider) {
@@ -218,7 +239,7 @@
           <MediaProviderCard
             {provider}
             {kind}
-            {connections}
+            stats={providerStats(provider.id)}
             isCustom
             onToggle={handleToggleProvider}
             onSelect={() => {

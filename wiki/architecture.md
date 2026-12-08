@@ -13,7 +13,7 @@ section: Under the Hood
        │ http://localhost:20128/v1
        ↓
 ┌─────────────────────────────────────────────┐
-│         ZRouterX (Smart Router)           │
+│         ZeroRoute (Smart Router)           │
 │  • RTK Token Saver (cut tool_result tokens) │
 │  • Format translation (OpenAI ↔ Claude)     │
 │  • Quota tracking                           │
@@ -62,4 +62,4 @@ single strategy name.
 
 ## Further reading
 
-Full internals: [`ARCHITECTURE.md`](https://github.com/zaiyin/zrouterx/blob/main/ARCHITECTURE.md).
+Full internals: [`ARCHITECTURE.md`](https://github.com/opixxme/zeroroute/blob/main/ARCHITECTURE.md).

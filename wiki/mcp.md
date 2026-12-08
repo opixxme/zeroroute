@@ -1,6 +1,6 @@
 # MCP Server Guide
 
-ZRouterX ships a built-in Model Context Protocol (MCP) server
+ZeroRoute ships a built-in Model Context Protocol (MCP) server
 (`internal/mcpserver`) exposing gateway operations over JSON-RPC 2.0. Two
 transports are supported:
 

@@ -1,6 +1,6 @@
-# ZRouterX — Team Engineering & AI Collaboration Guidelines
+# ZeroRoute — Team Engineering & AI Collaboration Guidelines
 
-This repository (`ZRouterX`, module `zrouterx/proxy`) is the high-performance, native Golang implementation and companion of [**decolua/9router**](https://github.com/decolua/9router). It continues the [**9router-go**](https://github.com/luqman-v1/9router-go) fork (luqman-v1).
+This repository is [**ZeroRoute**](https://github.com/opixxme/zeroroute), a fork of [**zaiyin/zrouterx**](https://github.com/zaiyin/zrouterx), derived from yanstd888's 9RouterX Go port of [**decolua/9router**](https://github.com/decolua/9router) and [**luqman-v1/9router-go**](https://github.com/luqman-v1/9router-go). Keep the technical identity (`zrouterx/proxy`, the `zrouterx` executable, `ZROUTERX_*` variables, existing data paths and release asset names) stable; public project links and release destinations belong to `opixxme/zeroroute`. Historical ZRouterX references below describe the inherited implementation and sync conventions.
 
 ---
 
@@ -603,7 +603,7 @@ When tasked with syncing a feature, bugfix, or provider from upstream:
    - Set the base explicitly, and pass the repo when creating the PR so a
      mismatched default cannot silently redirect it:
      ```bash
-     gh pr create --repo zaiyin/zrouterx --base main --head fix/<slug> \
+     gh pr create --repo opixxme/zeroroute --base main --head fix/<slug> \
        --title "..." --body "..."
      ```
    - **A file that does not exist on `main` blocks the PR, not the branch.** If

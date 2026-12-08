@@ -80,7 +80,7 @@ func takeOver(c *cli.Context, p migrationPrompts) error {
 	if err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintln(p.out, "Health: 200; GET / fingerprint: ZRouterX")
+	_, _ = fmt.Fprintln(p.out, "Health: 200; GET / fingerprint: ZeroRoute")
 	printMigrationData(p.out, cfg.DatabasePath)
 	if len(disabled) == 0 {
 		disabled = []string{"none"}
@@ -150,7 +150,7 @@ func (p migrationPrompts) disableLegacy(old daemon.PortConflict) ([]string, erro
 }
 func (p migrationPrompts) installGateway(c *cli.Context, cfg *config.Config, target string) (service.Info, error) {
 	var info service.Info
-	if err := p.confirm(fmt.Sprintf("Install/start ZRouterX using %s on port %d, DATA_DIR=%s?", service.Detect(), cfg.Port, config.ResolveDataDir())); err != nil {
+	if err := p.confirm(fmt.Sprintf("Install/start ZeroRoute using %s on port %d, DATA_DIR=%s?", service.Detect(), cfg.Port, config.ResolveDataDir())); err != nil {
 		return info, err
 	}
 	// Persist effective configuration in the same backend's argv, not the launching shell.

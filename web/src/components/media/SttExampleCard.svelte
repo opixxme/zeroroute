@@ -3,7 +3,7 @@
 <script lang="ts">
   import { t } from '../../lib/i18n.svelte'
   import { onMount } from 'svelte'
-  import { api, getStoredAPIKey, type APIKey, type ProviderConnection } from '../../api/client'
+  import { api, getStoredAPIKey, type APIKey } from '../../api/client'
   import { copyToClipboard } from '../../lib/clipboard'
   import { getModelKind, getModelsByProviderId, PROVIDER_ID_TO_ALIAS } from '../../lib/models'
   import { parseCustomModelsResponse, subscribeCustomModelsChanged } from '../../lib/customModels'
@@ -12,10 +12,10 @@
   interface Props {
     providerId: string
     apiKeys?: APIKey[]
-    connections?: ProviderConnection[]
+    connectionCount?: number
   }
 
-  let { providerId, apiKeys = [], connections = [] }: Props = $props()
+  let { providerId, apiKeys = [], connectionCount = 0 }: Props = $props()
 
   let builtinSttModels = $derived(getModelsByProviderId(providerId).filter((m) => getModelKind(m) === 'stt'))
   let customSttModels = $state<any[]>([])
@@ -51,7 +51,6 @@
   let copiedRes = $state(false)
 
   let activeApiKey = $state('')
-  let connectionCount = $derived(connections.filter((c) => c.provider === providerId && c.isActive !== 0).length)
 
   onMount(() => {
     const stored = getStoredAPIKey()
@@ -72,16 +71,24 @@
     // Upstream parity: (d.models || []) filtered by kind + providerAlias,
     // reload on focus + customModelChanged (upstream SttExampleCard loadCustom).
     const storageAlias = PROVIDER_ID_TO_ALIAS[providerId] || providerId
+    let controller: AbortController | null = null
     const loadCustom = () => {
-      api.getCustomModels?.().then((d: any) => {
+      controller?.abort()
+      controller = new AbortController()
+      const signal = controller.signal
+      api.getCustomModels?.(signal).then((d: any) => {
+        if (signal.aborted) return
         const list = parseCustomModelsResponse(d).filter(
           (m: any) => getModelKind(m) === 'stt' && (m.providerAlias === storageAlias || m.providerAlias === providerId)
         )
         customSttModels = list
-      }).catch(() => {})
+      }).catch((err) => {
+        if (!signal.aborted) error = `Failed to load custom models: ${err instanceof Error ? err.message : String(err)}`
+      })
     }
     loadCustom()
-    return subscribeCustomModelsChanged(loadCustom)
+    const unsubscribe = subscribeCustomModelsChanged(loadCustom)
+    return () => { controller?.abort(); unsubscribe() }
   })
 
   let effectiveEndpoint = $derived(useTunnel && tunnelEndpoint ? tunnelEndpoint : localEndpoint)

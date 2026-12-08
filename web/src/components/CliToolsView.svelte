@@ -65,7 +65,7 @@
   // has to be shaped like a real config, so it carries an explicit
   // placeholder rather than an empty string (an empty apiKey makes pi treat
   // the provider as unauthenticated) and the card says why it is a placeholder.
-  const API_KEY_PLACEHOLDER = '<your-zrouterx-api-key>'
+  const API_KEY_PLACEHOLDER = '<your-zeroroute-api-key>'
   let snippetApiKey = $derived(apiKeys[0]?.key || API_KEY_PLACEHOLDER)
 
   // The note under a card's snippet has three cases, not two: no key at all, a
@@ -147,7 +147,7 @@
           : []),
         enable1mContext
           ? `Run 'claude --model claude-sonnet-4-6[1m]' (or append [1m] to any supported 1M context model).`
-          : `Run 'claude' in any directory to start coding with ZRouterX routing.`,
+          : `Run 'claude' in any directory to start coding with ZeroRoute routing.`,
       ],
     },
     {
@@ -160,7 +160,7 @@
       configType: 'settings',
       instructions: [
         'Open Cursor Settings > Models.',
-        `Under OpenAI API Key: enter your ZRouterX API Key.`,
+        `Under OpenAI API Key: enter your ZeroRoute API Key.`,
         `Click Override OpenAI Base URL and enter: ${localOrigin}/v1`,
         'Enable your favorite models in the Cursor model list.',
       ],
@@ -177,7 +177,7 @@
         'Open Cline extension settings in VS Code.',
         'Select API Provider: "OpenAI Compatible".',
         `Set Base URL: ${localOrigin}/v1`,
-        'Set API Key: enter your ZRouterX API Key.',
+        'Set API Key: enter your ZeroRoute API Key.',
         'Set Model ID: choose any configured model or combo.',
       ],
     },
@@ -191,7 +191,7 @@
       configType: 'mitm',
       instructions: [
         'Antigravity MITM intercepts Google Cloud Code PA traffic transparently.',
-        `Point HTTP_PROXY or system proxy to ZRouterX on port 20128.`,
+        `Point HTTP_PROXY or system proxy to ZeroRoute at ${localOrigin}.`,
         'All tools with _ide suffixes will be seamlessly uncloaked and routed to configured connections.',
       ],
     },
@@ -205,7 +205,7 @@
       configType: 'mitm',
       instructions: [
         'Kiro MITM captures telemetry and auth token exchanges.',
-        `Ensure Kiro network routing directs through ZRouterX gateway.`,
+        `Ensure Kiro network routing directs through ZeroRoute gateway.`,
       ],
     },
     {
@@ -350,7 +350,7 @@
       color: '#D97757',
       configType: 'settings',
       instructions: [
-        'Add ZRouterX MCP servers to your claude_desktop_config.json.',
+        'Add ZeroRoute MCP servers to your claude_desktop_config.json.',
         `Point MCP endpoints to ${localOrigin}/v1.`,
       ],
     },
@@ -365,7 +365,7 @@
       instructions: [
         'In Roo Code provider settings, select OpenAI Compatible.',
         `Base URL: ${localOrigin}/v1`,
-        'API Key: enter your ZRouterX key.',
+        'API Key: enter your ZeroRoute key.',
       ],
     },
     {
@@ -388,7 +388,7 @@
       category: 'cli',
       image: '/providers/amp.png',
       color: '#F97316',
-      description: 'Sourcegraph Amp coding assistant CLI with ZRouterX model aliases',
+      description: 'Sourcegraph Amp coding assistant CLI with ZeroRoute model aliases',
       configType: 'guide',
       instructions: [
         `export OPENAI_BASE_URL="${localOrigin}/v1"`,
@@ -446,7 +446,7 @@
       instructions: [
         `/plugin marketplace add manalkaff/opendesign`,
         `/plugin install opendesign@opendesign`,
-        `Inherits host agent's model config via ZRouterX.`,
+        `Inherits host agent's model config via ZeroRoute.`,
       ],
     },
     {
@@ -455,13 +455,13 @@
       category: 'cli',
       image: '/providers/pi.png',
       color: '#111827',
-      description: 'pi coding agent — point ~/.pi/agent/models.json at the ZRouterX gateway',
+      description: 'pi coding agent — point ~/.pi/agent/models.json at the ZeroRoute gateway',
       configType: 'guide',
       instructions: [
-        `Add a ZRouterX provider to ~/.pi/agent/models.json (Windows: %USERPROFILE%\\.pi\\agent\\models.json):`,
-        `{"providers":{"9router":{"baseUrl":"${localOrigin}/v1","api":"openai-completions","apiKey":"${snippetApiKey}","models":[{"id":"kr/claude-sonnet-4.5","name":"ZRouterX kr/claude-sonnet-4.5","reasoning":true,"contextWindow":200000,"maxTokens":64000}]}}}`,
+        `Add a ZeroRoute provider to ~/.pi/agent/models.json (Windows: %USERPROFILE%\\.pi\\agent\\models.json):`,
+        `{"providers":{"9router":{"baseUrl":"${localOrigin}/v1","api":"openai-completions","apiKey":"${snippetApiKey}","models":[{"id":"kr/claude-sonnet-4.5","name":"ZeroRoute kr/claude-sonnet-4.5","reasoning":true,"contextWindow":200000,"maxTokens":64000}]}}}`,
         keyNote(
-          `No API key exists yet — open API Keys, create one, then reopen this card. Pasting the line as-is will send "<your-zrouterx-api-key>" upstream and get 401.`,
+          `No API key exists yet — open Key Management, create one, then reopen this card. Pasting the line as-is will send "<your-zeroroute-api-key>" upstream and get 401.`,
           `Run 'pi', then /model to pick the model — models.json is re-read without a restart.`,
         ),
         `If the model does not show up, set "api" to "openai-responses"; the gateway serves both lanes.`,
@@ -477,8 +477,8 @@
       description: 'omp coding agent — register the gateway in ~/.omp/agent/models.yml',
       configType: 'guide',
       instructions: [
-        `Add a ZRouterX provider to ~/.omp/agent/models.yml (profiles live in ~/.omp/profiles/<name>/agent/):`,
-        `providers:\n  9router:\n    baseUrl: ${localOrigin}/v1\n    api: openai-completions\n    authHeader: true\n    apiKey: ZROUTERX_API_KEY\n    models:\n      - id: kr/claude-sonnet-4.5\n        name: ZRouterX kr/claude-sonnet-4.5\n        reasoning: true\n        contextWindow: 200000\n        maxTokens: 64000`,
+        `Add a ZeroRoute provider to ~/.omp/agent/models.yml (profiles live in ~/.omp/profiles/<name>/agent/):`,
+        `providers:\n  9router:\n    baseUrl: ${localOrigin}/v1\n    api: openai-completions\n    authHeader: true\n    apiKey: ZROUTERX_API_KEY\n    models:\n      - id: kr/claude-sonnet-4.5\n        name: ZeroRoute kr/claude-sonnet-4.5\n        reasoning: true\n        contextWindow: 200000\n        maxTokens: 64000`,
         keyNote(
           `No API key exists yet — open API Keys, create one, then reopen this card; ZROUTERX_API_KEY has to be set to that key before 'omp' can authenticate.`,
           `export ZROUTERX_API_KEY="${snippetApiKey}" before starting 'omp' — the key is read from the environment first, and an unset variable is sent as its literal name.`,
@@ -496,7 +496,7 @@
       description: 'Crush AI terminal agent — configure ~/.config/crush/crush.json',
       configType: 'guide',
       instructions: [
-        `Add ZRouterX to your Crush config in ~/.config/crush/crush.json:`,
+        `Add ZeroRoute to your Crush config in ~/.config/crush/crush.json:`,
         `{"providers":{"9router":{"type":"openai-compat","base_url":"${localOrigin}/v1","api_key":"${snippetApiKey}","models":["claude-sonnet-4-6"]}}}`,
         keyNote(
           `No API key exists yet — create one in API Keys first, then update "api_key".`,
@@ -514,11 +514,11 @@
       description: 'Forge AI coding CLI — configure ~/.forge/config.toml',
       configType: 'guide',
       instructions: [
-        `Configure ZRouterX endpoint under the [openai] section in ~/.forge/config.toml:`,
+        `Configure ZeroRoute endpoint under the [openai] section in ~/.forge/config.toml:`,
         `[openai]\nbase_url = "${localOrigin}/v1"\napi_key = "${snippetApiKey}"`,
         keyNote(
           `No API key exists yet — create one in API Keys first, then update api_key.`,
-          `Run 'forge' to start working with models routed through ZRouterX.`,
+          `Run 'forge' to start working with models routed through ZeroRoute.`,
         ),
         `Optionally override model via --model flag or config.toml default_model setting.`,
       ],
@@ -532,7 +532,7 @@
       description: 'Smelt terminal coding agent — configure ~/.smelt/config.json',
       configType: 'guide',
       instructions: [
-        `Add ZRouterX gateway configuration to ~/.smelt/config.json:`,
+        `Add ZeroRoute gateway configuration to ~/.smelt/config.json:`,
         `{"baseUrl":"${localOrigin}/v1","apiKey":"${snippetApiKey}","_managedBy":"9router"}`,
         keyNote(
           `No API key exists yet — create one in API Keys first, then update "apiKey".`,
@@ -550,7 +550,7 @@
       description: 'CodeWhale terminal developer suite — configure ~/.codewhale/config.toml',
       configType: 'guide',
       instructions: [
-        `Add ZRouterX endpoint under [openai] in ~/.codewhale/config.toml:`,
+        `Add ZeroRoute endpoint under [openai] in ~/.codewhale/config.toml:`,
         `[openai]\nbase_url = "${localOrigin}/v1"\napi_key = "${snippetApiKey}"`,
         keyNote(
           `No API key exists yet — create one in API Keys first, then update api_key.`,
@@ -616,7 +616,7 @@
           <h1 class="font-headline text-2xl sm:text-3xl font-bold text-text-main tracking-tight flex items-center gap-2">
             CLI & IDE Tools
           </h1>
-          <p class="font-body text-xs sm:text-sm text-text-muted">{t('Configure Cursor, Claude Code, Cline, and terminal agents to connect to ZRouterX')}</p>
+          <p class="font-body text-xs sm:text-sm text-text-muted">{t('Configure Cursor, Claude Code, Cline, and terminal agents to connect to ZeroRoute')}</p>
         </div>
       </div>
     </div>

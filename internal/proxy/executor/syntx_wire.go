@@ -93,7 +93,8 @@ func syntxPrompt(body []byte, modelThinking bool) (string, string, bool) {
 		return "", "", modelThinking
 	}
 	lines := make([]string, 0, len(request.Messages))
-	title := "ZRouterX"
+	title := "ZeroRoute"
+	titleSet := false
 	for _, message := range request.Messages {
 		text := syntxContent(message.Content)
 		if text == "" {
@@ -104,7 +105,8 @@ func syntxPrompt(body []byte, modelThinking bool) (string, string, bool) {
 			role = "user"
 		}
 		lines = append(lines, "["+strings.ToUpper(role[:1])+role[1:]+"]\n"+text)
-		if role == "user" && title == "ZRouterX" {
+		if role == "user" && !titleSet {
+			titleSet = true
 			title = text
 			if len(title) > 80 {
 				title = title[:80]

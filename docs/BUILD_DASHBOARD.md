@@ -1,4 +1,4 @@
-# ZRouterX Native Embedded Dashboard: Build and Architecture Guide
+# ZeroRoute Native Embedded Dashboard Build and Architecture Guide
 
 This document describes the current native Go gateway and its embedded Svelte/Vite dashboard. It is a build and operations guide, not a feature-compatibility checklist. The current release metadata is `v1.9.1`; the repository manifest tracks upstream `v0.5.85`, while the changelog separately lists `v0.5.86` parity items. Do not treat those statements as a complete upstream-parity guarantee.
 
@@ -100,7 +100,7 @@ Before using an existing SQLite file, verify that its schema is compatible with 
 The Dockerfile is self-contained for a normal image build: its frontend stage installs Bun dependencies and builds `web/dist`, and the Go stage downloads modules and embeds the generated assets. It still requires network access to fetch Go and Bun modules, sufficient build resources, and a valid `VERSION` argument/fallback.
 
 ```bash
-VERSION="$(cat VERSION)" docker build -t zrouterx .
+VERSION="$(cat VERSION)" docker build -t zeroroute .
 ```
 
 The runtime image contains the Go binary and CA/time-zone support; it does not require a JavaScript runtime. Persistent application data must be mounted outside the container image and passed with `DATA_DIR`.

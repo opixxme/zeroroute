@@ -150,7 +150,7 @@ func (h *Handler) HandleTest(w http.ResponseWriter, r *http.Request) {
 	}
 	err = t.Send(Event{
 		Type:     EventTestPing,
-		Title:    "ZRouterX test ping",
+		Title:    "ZeroRoute test ping",
 		Body:     "A test notification from the dashboard.",
 		Severity: SeverityInfo,
 	})

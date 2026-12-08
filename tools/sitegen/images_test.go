@@ -13,7 +13,7 @@ import (
 	htmltoken "golang.org/x/net/html"
 )
 
-const rawBadge = `<a href="https://trendshift.io/repositories/348263?utm_source=trendshift-badge&amp;utm_medium=badge" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/348263/daily?language=Go" alt="ZRouterX | Trendshift" width="250" height="55"/></a>`
+const rawBadge = `<a href="https://trendshift.io/repositories/348263?utm_source=trendshift-badge&amp;utm_medium=badge" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/348263/daily?language=Go" alt="ZeroRoute | Trendshift" width="250" height="55"/></a>`
 
 func TestRenderRawHTMLImage(t *testing.T) {
 	for _, renderer := range []string{"readme", "wiki"} {
@@ -39,7 +39,7 @@ func TestRenderRawHTMLImage(t *testing.T) {
 				}
 				rendered = string(page.Body)
 			}
-			for _, attr := range []string{`loading="lazy"`, `decoding="async"`, `width="250"`, `height="55"`, `alt="ZRouterX | Trendshift"`} {
+			for _, attr := range []string{`loading="lazy"`, `decoding="async"`, `width="250"`, `height="55"`, `alt="ZeroRoute | Trendshift"`} {
 				if !strings.Contains(rendered, attr) {
 					t.Errorf("missing %s in rendered raw image: %s", attr, rendered)
 				}

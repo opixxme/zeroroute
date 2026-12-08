@@ -4,7 +4,7 @@
   import { t } from '../../lib/i18n.svelte'
   import { Check, Layers, Search, X } from 'lucide-svelte'
   import { notifications } from '../../lib/notifications'
-  import { api, type Combo, type ProviderConnection, type ProviderNode, type SmartRule } from '../../api/client'
+  import { api, type Combo, type ConnectionSummary, type ProviderNode, type SmartRule } from '../../api/client'
   import {
     clearJudgeModel,
     comboStrategyOptions,
@@ -35,7 +35,7 @@
   import { pushEscapeHandler } from '../../lib/ui/escapeStack'
   interface Props {
     combos?: Combo[]
-    connections?: ProviderConnection[]
+    connectionSummary?: ConnectionSummary
     providerNodes?: ProviderNode[]
     onRefresh: () => void
     isCreatingOpen?: boolean
@@ -43,7 +43,7 @@
 
   let {
     combos = [],
-    connections = [],
+    connectionSummary,
     providerNodes = [],
     onRefresh,
     isCreatingOpen = $bindable(false),
@@ -1052,7 +1052,7 @@
 <ModelPickerModal
   isOpen={showModelPicker}
   target={modelPickerTarget}
-  {connections}
+  {connectionSummary}
   combos={llmCombos}
   {providerNodes}
   currentComboName={editingCombo?.name}

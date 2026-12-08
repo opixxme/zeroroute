@@ -8,16 +8,15 @@ import (
 	"zrouterx/proxy/internal/updater"
 )
 
-// ProductIdentity stamps the API identity headers on every response
-// (ZRouterX rebrand FASE 0.3). Go's net/http sends no Server header by
-// default, so without this middleware a probe cannot tell the gateway from
-// anything else on the port; X-Powered-By carries the running version the
-// same way the tray and the dashboard footer do.
+// ProductIdentity stamps the API identity headers on every response.
+// Go's net/http sends no Server header by default, so without this middleware
+// a probe cannot tell the gateway from anything else on the port;
+// X-Powered-By carries the running version alongside the public product name.
 //
 // The headers are informational only: no client behavior keys off them, so a
 // proxy in front may strip them without breaking anything.
 
-const ProductName = "ZRouterX"
+const ProductName = "ZeroRoute"
 
 func ProductIdentity(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

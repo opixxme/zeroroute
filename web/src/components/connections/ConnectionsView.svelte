@@ -1,16 +1,18 @@
 <!-- 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id -->
 <!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
-  import { api, type ProviderConnection, type ProviderNode, type ProviderNodeLimitsPatch } from '../../api/client'
+  import { api, type ConnectionSummary, type ProviderNode, type ProviderNodeLimitsPatch } from '../../api/client'
   import { notifications } from '../../lib/notifications'
   import { hasAnyNodeLimitPatch } from '../../lib/node-limits'
   import ProvidersOverviewGrid from './ProvidersOverviewGrid.svelte'
   import ProviderDetailView from './ProviderDetailView.svelte'
   import AddCompatibleNodeModal from './AddCompatibleNodeModal.svelte'
   import type { ProviderStatusFilter } from './types'
+  import { runBoundedSweep } from './boundedSweep'
 
   interface Props {
-    connections?: ProviderConnection[]
+    connectionSummary: ConnectionSummary
+    refreshRevision?: number
     providerNodes?: ProviderNode[]
     onRefresh: () => void
     selectedProviderId?: string | null
@@ -26,7 +28,8 @@
   }
 
   let {
-    connections = [],
+    connectionSummary,
+    refreshRevision = 0,
     providerNodes = [],
     onRefresh,
     onImport = () => {},
@@ -45,11 +48,17 @@
   }
 
   async function handleToggleAll(providerId: string, newActive: boolean) {
-    const conns = connections.filter((c) => c.provider === providerId)
-    await Promise.allSettled(
-      conns.map((c) => api.updateConnection(c.id, { isActive: newActive ? 1 : 0 }))
-    )
-    onRefresh()
+    try {
+      const conns = await api.getConnections(providerId)
+      const result = await runBoundedSweep(conns, async (conn) => {
+        await api.updateConnection(conn.id, { isActive: newActive ? 1 : 0 })
+        return true
+      }, { delayMs: 0 })
+      if (result.failed) notifications.error(`${result.failed} account(s) could not be updated.`)
+      onRefresh()
+    } catch (error) {
+      notifications.error(error instanceof Error ? error.message : 'Could not load provider accounts.')
+    }
   }
 
   async function handleCreateNode(data: {
@@ -95,7 +104,7 @@
 {#if selectedProviderId}
   <ProviderDetailView
     providerId={selectedProviderId}
-    {connections}
+    {refreshRevision}
     {providerNodes}
     onBack={() => {
       selectedProviderId = null
@@ -106,7 +115,7 @@
   />
 {:else}
   <ProvidersOverviewGrid
-    {connections}
+    {connectionSummary}
     {providerNodes}
     bind:statusFilter
     onSelectProvider={(id) => {

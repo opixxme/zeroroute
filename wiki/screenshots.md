@@ -6,15 +6,16 @@ section: Contributing
 
 # Screenshots
 
-This gallery preserves historical dashboard captures from the v1.0.0-era
-shadcn build; it is not a fresh capture of the latest release. The capture
-setup used fictional providers, demo models, and masked demo keys. Later UI and
-feature changes can differ from these images. No new screenshots were taken
-for this documentation update.
+This gallery preserves historical **9RouterX** dashboard captures from the
+v1.0.0-era shadcn build; it is not a fresh capture of ZeroRoute. The inherited
+name and logo in these images identify their origin, not the current project's
+branding. The capture setup used fictional providers, demo models, and masked
+demo keys. Later UI and feature changes can differ from these images. No new
+screenshots were taken for this documentation update.
 
 Each page was captured in **dark and light themes**, at **desktop (1280px)** and
 **mobile (390px)** widths. Click any image to open the file under
-[`docs/screenshots/`](https://github.com/zaiyin/zrouterx/tree/main/docs/screenshots).
+[`docs/screenshots/`](https://github.com/opixxme/zeroroute/tree/main/docs/screenshots).
 
 ## Providers
 

@@ -769,6 +769,8 @@ type RequestDetailListRow struct {
 	LatencyTotal int64
 	TokensJSON   string
 	Account      string
+	ConnName     string
+	ConnEmail    string
 	Cost         float64
 	Combo        string
 	Protocol     string
@@ -787,6 +789,8 @@ const requestDetailListSelect = `
 	       COALESCE(json_extract(data, '$.latency.total'), 0),
 	       COALESCE(json_extract(data, '$.tokens'), '{}'),
 	       COALESCE(json_extract(data, '$.account'), ''),
+         COALESCE(json_extract(data, '$.connName'), ''),
+         COALESCE(json_extract(data, '$.connEmail'), ''),
 	       COALESCE(json_extract(data, '$.cost'), 0.0),
 	       COALESCE(json_extract(data, '$.combo'), ''),
 	       COALESCE(json_extract(data, '$.protocol'), ''),
@@ -842,7 +846,7 @@ func (r *Repo) GetRequestDetailsPaged(ctx context.Context, limit, offset int, si
 		var dataValid int
 		if err := rows.Scan(&row.ID, &row.Timestamp, &row.Provider, &row.Model,
 			&row.ConnectionID, &row.Status, &row.LatencyTTFT, &row.LatencyTotal, &row.TokensJSON,
-			&row.Account, &row.Cost, &row.Combo, &row.Protocol,
+			&row.Account, &row.ConnName, &row.ConnEmail, &row.Cost, &row.Combo, &row.Protocol,
 			&row.LoopWarning,
 			&dataValid); err != nil {
 			return nil, total, fmt.Errorf("scan requestDetails: %w", err)
@@ -939,7 +943,10 @@ func (r *Repo) GetRequestDetailByID(id string) (string, error) {
 		return "", fmt.Errorf("get request detail: empty id")
 	}
 	var data string
-	if err := r.db.QueryRow(`SELECT data FROM requestDetails WHERE id = ?`, id).Scan(&data); err != nil {
+	if err := r.db.QueryRow(`SELECT CASE WHEN json_valid(data) THEN
+      CASE WHEN COALESCE(json_extract(data, '$.connectionId'), '') = '' AND COALESCE(connectionId, '') != ''
+        THEN json_set(data, '$.connectionId', connectionId) ELSE data END
+      ELSE data END FROM requestDetails WHERE id = ?`, id).Scan(&data); err != nil {
 		return "", fmt.Errorf("get request detail %s: %w", id, err)
 	}
 	return data, nil

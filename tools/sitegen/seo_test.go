@@ -104,22 +104,33 @@ func TestSoftwareSchemaPreservesUpstreamAuthor(t *testing.T) {
 			Name string `json:"name"`
 			URL  string `json:"url"`
 		} `json:"author"`
+		Maintainer struct {
+			Name string `json:"name"`
+			URL  string `json:"url"`
+		} `json:"maintainer"`
+		IsBasedOn string `json:"isBasedOn"`
 	}
 	if err := json.Unmarshal(softwareSchema("1.5.64"), &schema); err != nil {
 		t.Fatal(err)
 	}
-	if schema.Name != "ZRouterX" || schema.URL != siteBaseURL {
+	if schema.Name != "ZeroRoute" || schema.URL != siteBaseURL {
 		t.Errorf("fork identity = %q, %q", schema.Name, schema.URL)
 	}
 	if schema.Author.Name != "Muhammad Dian" || schema.Author.URL != "https://yanstd888.github.io/" {
 		t.Errorf("upstream author changed: %+v", schema.Author)
+	}
+	if schema.Maintainer.Name != "opixxme" || schema.Maintainer.URL != "https://github.com/opixxme" {
+		t.Errorf("current maintainer = %+v", schema.Maintainer)
+	}
+	if schema.IsBasedOn != "https://github.com/zaiyin/zrouterx" {
+		t.Errorf("predecessor = %q", schema.IsBasedOn)
 	}
 }
 
 func TestStructuredData(t *testing.T) {
 	body := []byte(`<h1 id="readme">Readme</h1><h2>Frequently Asked Questions (FAQ)</h2><details><summary>Can I use &quot;quotes&quot;?</summary><p>Yes, with &lt;/script&gt; escaped.</p></details><h2>Other</h2><details><summary>Not an FAQ</summary><p>Exclude this answer.</p></details>`)
 	for _, version := range []string{"9.9.9", ""} {
-		output, err := renderPage(body, "zaiyin/zrouterx", heroStats{Version: version})
+		output, err := renderPage(body, "opixxme/zeroroute", heroStats{Version: version})
 		if err != nil {
 			t.Fatal(err)
 		}

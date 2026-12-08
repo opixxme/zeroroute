@@ -39,10 +39,10 @@ import (
 var CurrentVersion = "1.5.83"
 
 // DefaultUpdateURL is the primary remote version manifest URL.
-var DefaultUpdateURL = "https://raw.githubusercontent.com/zaiyin/zrouterx/main/version.json"
+var DefaultUpdateURL = "https://raw.githubusercontent.com/opixxme/zeroroute/main/version.json"
 
 // DefaultGitHubRepo is the repository for GitHub Releases API fallback.
-var DefaultGitHubRepo = "zaiyin/zrouterx"
+var DefaultGitHubRepo = "opixxme/zeroroute"
 
 // pinnedManifestHost is the only host the manifest channel may ever be pointed
 // at, no matter what the environment says (anti-SSRF; see manifestURL). The
@@ -84,7 +84,7 @@ type UpdateInfo struct {
 	Source         string `json:"source,omitempty"` // "manifest" or "github_releases"
 	// Release-channel fields from the merged contract. MinVersion is the oldest
 	// release the publisher still supports; ReleaseURL is the human release
-	// page (the banner links it only when its host is github.com/yanstd888).
+	// page (the dashboard links it only when it belongs to the ZeroRoute repository).
 	MinVersion  string `json:"minVersion,omitempty"`
 	ReleaseURL  string `json:"releaseUrl,omitempty"`
 	PublishedAt string `json:"publishedAt,omitempty"`
@@ -436,7 +436,7 @@ func checkGitHubReleases(ctx context.Context, apiURL string) (*UpdateInfo, error
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/vnd.github.v3+json")
-	req.Header.Set("User-Agent", "zrouterx/"+CurrentVersion)
+	req.Header.Set("User-Agent", "ZeroRoute/"+CurrentVersion)
 
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
@@ -1085,11 +1085,11 @@ func runCheckCycle(ctx context.Context) {
 	}
 
 	if !info.HasUpdate {
-		log.Debug("updater", "zrouterx is up to date", "version", info.CurrentVersion)
+		log.Debug("updater", "ZeroRoute is up to date", "version", info.CurrentVersion)
 		return
 	}
 
-	log.Info("updater", "NEW ZROUTERX VERSION AVAILABLE!",
+	log.Info("updater", "NEW ZEROROUTE VERSION AVAILABLE!",
 		"current", info.CurrentVersion,
 		"latest", info.LatestVersion,
 		"downloadUrl", info.DownloadURL,

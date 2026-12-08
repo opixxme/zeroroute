@@ -2,16 +2,20 @@
 <!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { t } from '../../lib/i18n.svelte'
+  import { onDestroy } from 'svelte'
   import { notifications } from '../../lib/notifications'
   import { Download, Play, Plus, Search, Server } from 'lucide-svelte'
-  import { api, type ProviderConnection, type ProviderNode } from '../../api/client'
+  import { api, type ConnectionSummary, type ProviderNode } from '../../api/client'
   import Button from '../../lib/ui/Button.svelte'
   import { PROVIDER_CATALOG, isChatProvider } from '../../lib/providers'
   import ProviderCard from './ProviderCard.svelte'
-  import { getProviderStats, matchesFilter, matchesSearch, providerAuthTypes, type ProviderStatusFilter } from './types'
+  import { matchesFilter, matchesSearch, providerAuthTypes, type ProviderStatusFilter } from './types'
+  import { createProviderSummaryLookup } from './providerStats'
   import { SWEEP_TIMEOUT_MS, runBoundedSweep } from './boundedSweep'
+  import Pagination from '../Pagination.svelte'
+  import { providerPage } from './providerPage'
   interface Props {
-    connections: ProviderConnection[]
+    connectionSummary: ConnectionSummary
     providerNodes: ProviderNode[]
     onSelectProvider: (id: string) => void
     onToggleAll: (id: string, active: boolean) => void
@@ -29,7 +33,7 @@
   }
 
   let {
-    connections = [],
+    connectionSummary,
     providerNodes = [],
     onSelectProvider,
     onToggleAll,
@@ -40,9 +44,16 @@
   }: Props = $props()
 
   let searchQuery = $state('')
-  let showAllApikey = $state(false)
+  let pages = $state({ custom: 1, oauth: 1, free: 1, apikey: 1, web: 1 })
 
-  const APIKEY_INITIAL_VISIBLE = 20
+  $effect(() => {
+    // Search/status apply to the complete catalog, then start each result at page one.
+    void searchQuery
+    void statusFilter
+    pages = { custom: 1, oauth: 1, free: 1, apikey: 1, web: 1 }
+  })
+
+  let getStats = $derived(createProviderSummaryLookup(connectionSummary.groups))
 
   // Single-select status chips (same pill style as ModelFilterChips): the
   // dropdown this replaced hid the options behind a click, and the new
@@ -66,31 +77,31 @@
   // 1. Custom Providers
   let customNodes = $derived(
     providerNodes
-      .filter((n) => matchesSearch(n.name, searchQuery, n.id) && matchesFilter(getProviderStats(connections, n.id), statusFilter))
-      .map((n) => ({ ...n, stats: getProviderStats(connections, n.id) }))
+      .filter((n) => matchesSearch(n.name, searchQuery, n.id) && matchesFilter(getStats(n.id), statusFilter))
+      .map((n) => ({ ...n, stats: getStats(n.id) }))
   )
 
   // 2. OAuth Providers
   let oauthProviders = $derived(
     PROVIDER_CATALOG
-      .filter((p) => isChatProvider(p) && !p.hidden && p.category === 'oauth' && matchesSearch(p.name, searchQuery, p.id, p.alias) && matchesFilter(getProviderStats(connections, p.id, providerAuthTypes(p, ['oauth'])), statusFilter))
-      .map((p) => ({ ...p, stats: getProviderStats(connections, p.id, providerAuthTypes(p, ['oauth'])) }))
+      .filter((p) => isChatProvider(p) && !p.hidden && p.category === 'oauth' && matchesSearch(p.name, searchQuery, p.id, p.alias) && matchesFilter(getStats(p.id, providerAuthTypes(p, ['oauth'])), statusFilter))
+      .map((p) => ({ ...p, stats: getStats(p.id, providerAuthTypes(p, ['oauth'])) }))
       .sort((a, b) => (b.stats.connected > 0 ? 1 : 0) - (a.stats.connected > 0 ? 1 : 0) || a.name.localeCompare(b.name))
   )
 
   // 3. Free Tier Providers
   let freeTierProviders = $derived(
     PROVIDER_CATALOG
-      .filter((p) => isChatProvider(p) && !p.hidden && (p.category === 'free' || p.category === 'freeTier') && matchesSearch(p.name, searchQuery, p.id, p.alias) && matchesFilter(getProviderStats(connections, p.id), statusFilter, p.noAuth))
-      .map((p) => ({ ...p, stats: getProviderStats(connections, p.id) }))
+      .filter((p) => isChatProvider(p) && !p.hidden && (p.category === 'free' || p.category === 'freeTier') && matchesSearch(p.name, searchQuery, p.id, p.alias) && matchesFilter(getStats(p.id), statusFilter, p.noAuth))
+      .map((p) => ({ ...p, stats: getStats(p.id) }))
       .sort((a, b) => (b.stats.connected > 0 || b.noAuth ? 1 : 0) - (a.stats.connected > 0 || a.noAuth ? 1 : 0) || a.name.localeCompare(b.name))
   )
 
   // 4. API Key Providers
   let apikeyProviders = $derived(
     PROVIDER_CATALOG
-      .filter((p) => isChatProvider(p) && !p.hidden && (p.category === 'apikey') && matchesSearch(p.name, searchQuery, p.id, p.alias) && matchesFilter(getProviderStats(connections, p.id, providerAuthTypes(p, ['apikey', 'api_key'])), statusFilter))
-      .map((p) => ({ ...p, stats: getProviderStats(connections, p.id, providerAuthTypes(p, ['apikey', 'api_key'])) }))
+      .filter((p) => isChatProvider(p) && !p.hidden && (p.category === 'apikey') && matchesSearch(p.name, searchQuery, p.id, p.alias) && matchesFilter(getStats(p.id, providerAuthTypes(p, ['apikey', 'api_key'])), statusFilter))
+      .map((p) => ({ ...p, stats: getStats(p.id, providerAuthTypes(p, ['apikey', 'api_key'])) }))
       .sort((a, b) => (b.stats.connected > 0 ? 1 : 0) - (a.stats.connected > 0 ? 1 : 0) || a.name.localeCompare(b.name))
   )
 
@@ -98,16 +109,25 @@
   // browser session cookie. Always rendered so the operator sees the category
   // exists; opt-in lanes carry the disabled flag from the catalog.
   let webCookieProviders = $derived(
-    PROVIDER_CATALOG.filter((p) => isChatProvider(p) && !p.hidden && p.category === 'webCookie' && matchesSearch(p.name, searchQuery, p.id, p.alias) && matchesFilter(getProviderStats(connections, p.id), statusFilter))
-      .map((p) => ({ ...p, stats: getProviderStats(connections, p.id) }))
+    PROVIDER_CATALOG.filter((p) => isChatProvider(p) && !p.hidden && p.category === 'webCookie' && matchesSearch(p.name, searchQuery, p.id, p.alias) && matchesFilter(getStats(p.id), statusFilter))
+      .map((p) => ({ ...p, stats: getStats(p.id) }))
       .sort((a, b) => a.name.localeCompare(b.name))
   )
 
-  let visibleApikeyProviders = $derived(
-    showAllApikey || searchQuery.trim() !== '' || statusFilter !== 'all'
-      ? apikeyProviders
-      : apikeyProviders.slice(0, APIKEY_INITIAL_VISIBLE)
-  )
+  let customPage = $derived(providerPage(customNodes, pages.custom))
+  let oauthPage = $derived(providerPage(oauthProviders, pages.oauth))
+  let freePage = $derived(providerPage(freeTierProviders, pages.free))
+  let apikeyPage = $derived(providerPage(apikeyProviders, pages.apikey))
+  let webPage = $derived(providerPage(webCookieProviders, pages.web))
+
+  $effect(() => {
+    // A refresh/deletion can shrink a category while the operator is on its last page.
+    pages.custom = customPage.page
+    pages.oauth = oauthPage.page
+    pages.free = freePage.page
+    pages.apikey = apikeyPage.page
+    pages.web = webPage.page
+  })
 
   // "Test All" sweeps: every tier gets a real probe sweep through the
   // shared bounded pool (boundedSweep.ts): six probes at a time, so one
@@ -148,6 +168,13 @@
     apikey: freshTierSweepState(),
   })
 
+  onDestroy(() => {
+    for (const state of Object.values(tierSweeps)) {
+      state.stop = true
+      state.abort?.abort()
+    }
+  })
+
   const TIER_LABELS: Record<TierKey, string> = {
     custom: 'Custom providers',
     oauth: 'OAuth providers',
@@ -155,33 +182,46 @@
     apikey: 'API Key providers',
   }
 
-  let customNodeIds = $derived(new Set(providerNodes.map((n) => n.id)))
-  let customConnections = $derived(connections.filter((c) => customNodeIds.has(c.provider)))
-
-  function tierConnections(category: 'oauth' | 'free' | 'apikey', sectionTypes: string[]): ProviderConnection[] {
-    const providers =
-      category === 'free'
-        ? PROVIDER_CATALOG.filter((p) => isChatProvider(p) && !p.hidden && (p.category === 'free' || p.category === 'freeTier'))
-        : PROVIDER_CATALOG.filter((p) => isChatProvider(p) && !p.hidden && p.category === category)
-    // The same provider→connections matching the section stats use, so the
-    // sweep tests exactly the connections the tier's cards roll up.
-    return providers.flatMap((p) => getProviderStats(connections, p.id, providerAuthTypes(p, sectionTypes)).connections)
+  function tierProviders(tier: TierKey): Map<string, string[] | null> {
+    if (tier === 'custom') return new Map(providerNodes.map((n) => [n.id, null]))
+    const types = tier === 'oauth' ? ['oauth'] : tier === 'apikey' ? ['apikey', 'api_key'] : []
+    return new Map(PROVIDER_CATALOG
+      .filter((p) => isChatProvider(p) && !p.hidden && (tier === 'free' ? p.category === 'free' || p.category === 'freeTier' : p.category === tier))
+      .map((p) => [p.id, tier === 'free' ? null : providerAuthTypes(p, types)]))
   }
 
-  let oauthConnections = $derived(tierConnections('oauth', ['oauth']))
-  let freeTierConnections = $derived(tierConnections('free', []))
-  let apikeyConnections = $derived(tierConnections('apikey', ['apikey', 'api_key']))
+  function tierCount(tier: TierKey): number {
+    const providers = tierProviders(tier)
+    return connectionSummary.groups.reduce((total, group) => {
+      if (!providers.has(group.provider)) return total
+      const types = providers.get(group.provider)
+      return total + (!types?.length || types.includes(group.authType) ? group.total : 0)
+    }, 0)
+  }
 
-  async function runTierTestAll(tier: TierKey, items: ProviderConnection[]) {
+  let customConnections = $derived(tierCount('custom'))
+  let oauthConnections = $derived(tierCount('oauth'))
+  let freeTierConnections = $derived(tierCount('free'))
+  let apikeyConnections = $derived(tierCount('apikey'))
+
+  async function runTierTestAll(tier: TierKey) {
     const state = tierSweeps[tier]
-    if (state.isTesting || items.length === 0) return
+    if (state.isTesting || tierCount(tier) === 0) return
     state.isTesting = true
     state.isStopping = false
     state.stop = false
     state.abort = new AbortController()
     const signal = state.abort.signal
-    state.summary = { total: items.length, completed: 0, passed: 0, failed: 0, stopped: false }
+    state.summary = { total: tierCount(tier), completed: 0, passed: 0, failed: 0, stopped: false }
     try {
+      // An explicit sweep needs all matching accounts, not just visible cards.
+      const providers = tierProviders(tier)
+      const inventory = await api.getConnections(undefined, signal)
+      const items = inventory.filter((conn) => {
+        if (!providers.has(conn.provider)) return false
+        const types = providers.get(conn.provider)
+        return !types?.length || types.includes(conn.authType)
+      })
       const result = await runBoundedSweep(
         items,
         async (conn) => {
@@ -196,6 +236,9 @@
         },
       )
       state.summary = { ...result, stopped: result.stopped }
+    } catch (error) {
+      if (!signal.aborted) notifications.error(error instanceof Error ? error.message : 'Could not load accounts for testing.')
+      return
     } finally {
       state.isTesting = false
       state.isStopping = false
@@ -227,13 +270,13 @@
 </script>
 
 <div class="flex flex-col gap-8 animate-fade-in">
-  {#snippet tierTestControls(tier: TierKey, items: ProviderConnection[], emptyTitle: string, title: string)}
+  {#snippet tierTestControls(tier: TierKey, count: number, emptyTitle: string, title: string)}
     <Button
       size="sm"
       variant="outline"
-      onclick={() => runTierTestAll(tier, items)}
-      disabled={tierSweeps[tier].isTesting || items.length === 0}
-      title={items.length === 0 ? t(emptyTitle) : t(title)}
+      onclick={() => runTierTestAll(tier)}
+      disabled={tierSweeps[tier].isTesting || count === 0}
+      title={count === 0 ? t(emptyTitle) : t(title)}
       class="text-xs w-full sm:w-auto text-text-muted hover:text-text-main"
     >
       <Play class="w-3.5 h-3.5 mr-1 text-text-muted {tierSweeps[tier].isTesting ? 'animate-spin' : ''}" />{tierSweeps[tier].isTesting ? t('Testing...') : t('Test All')}</Button>
@@ -311,7 +354,7 @@
       </div>
     {:else}
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-        {#each customNodes as node (node.id)}
+        {#each customPage.items as node (node.id)}
           <ProviderCard
             id={node.id}
             name={node.name}
@@ -322,6 +365,9 @@
           />
         {/each}
       </div>
+      {#if customPage.pageCount > 1}
+        <Pagination page={customPage.page} pageCount={customPage.pageCount} total={customPage.total} noun="provider" onPage={(page) => (pages.custom = page)} />
+      {/if}
     {/if}
   </div>
 
@@ -334,7 +380,7 @@
       </div>
       {@render tierSummaryBox(tierSweeps.oauth.summary)}
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-        {#each oauthProviders as p (p.id)}
+        {#each oauthPage.items as p (p.id)}
           <ProviderCard
             id={p.id}
             name={p.name}
@@ -344,6 +390,9 @@
           />
         {/each}
       </div>
+      {#if oauthPage.pageCount > 1}
+        <Pagination page={oauthPage.page} pageCount={oauthPage.pageCount} total={oauthPage.total} noun="provider" onPage={(page) => (pages.oauth = page)} />
+      {/if}
     </div>
   {/if}
 
@@ -356,7 +405,7 @@
       </div>
       {@render tierSummaryBox(tierSweeps.free.summary)}
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-        {#each freeTierProviders as p (p.id)}
+        {#each freePage.items as p (p.id)}
           <ProviderCard
             id={p.id}
             name={p.name}
@@ -367,6 +416,9 @@
           />
         {/each}
       </div>
+      {#if freePage.pageCount > 1}
+        <Pagination page={freePage.page} pageCount={freePage.pageCount} total={freePage.total} noun="provider" onPage={(page) => (pages.free = page)} />
+      {/if}
     </div>
   {/if}
 
@@ -379,7 +431,7 @@
       </div>
       {@render tierSummaryBox(tierSweeps.apikey.summary)}
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-        {#each visibleApikeyProviders as p (p.id)}
+        {#each apikeyPage.items as p (p.id)}
           <ProviderCard
             id={p.id}
             name={p.name}
@@ -389,14 +441,8 @@
           />
         {/each}
       </div>
-      {#if !showAllApikey && !searchQuery.trim() && statusFilter === 'all' && apikeyProviders.length > visibleApikeyProviders.length}
-        <button
-          type="button"
-          onclick={() => (showAllApikey = true)}
-          class="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-xs font-medium text-text-muted hover:text-brand-500 hover:border-brand-500/40 transition-colors cursor-pointer"
-        >
-          Show all {apikeyProviders.length} providers
-        </button>
+      {#if apikeyPage.pageCount > 1}
+        <Pagination page={apikeyPage.page} pageCount={apikeyPage.pageCount} total={apikeyPage.total} noun="provider" onPage={(page) => (pages.apikey = page)} />
       {/if}
     </div>
   {/if}
@@ -410,7 +456,7 @@
       <p class="text-xs text-text-subtle">{t('No web-cookie providers in the catalog.')}</p>
     {:else}
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-        {#each webCookieProviders as p (p.id)}
+        {#each webPage.items as p (p.id)}
           <div class="relative">
             {#if p.optInDisabled}
               <span
@@ -428,6 +474,9 @@
           </div>
         {/each}
       </div>
+      {#if webPage.pageCount > 1}
+        <Pagination page={webPage.page} pageCount={webPage.pageCount} total={webPage.total} noun="provider" onPage={(page) => (pages.web = page)} />
+      {/if}
     {/if}
   </div>
 </div>

@@ -1,4 +1,4 @@
-# ZRouterX Updater Contract — handoff to the release-publishing agent (Bagian B)
+# ZeroRoute Updater Contract — handoff to the release-publishing agent (Bagian B)
 
 This document is the single source of truth for the version feed that
 `internal/updater` consumes and the dashboard banner (Bagian A, this repo)
@@ -17,13 +17,13 @@ repository, workflow, or npm package was created or pushed.
 Published at the hard-coded primary channel:
 
 ```
-https://raw.githubusercontent.com/zaiyin/zrouterx/main/version.json
+https://raw.githubusercontent.com/opixxme/zeroroute/main/version.json
 ```
 
 with fallback to the GitHub Releases API:
 
 ```
-https://api.github.com/repos/zaiyin/zrouterx/releases/latest
+https://api.github.com/repos/opixxme/zeroroute/releases/latest
 ```
 
 Both hosts are compiled-in constants (`internal/updater/updater.go`,
@@ -39,12 +39,12 @@ The manifest merges two generations of keys — all are accepted:
 {
   "version": "0.6.0",
   "minVersion": "0.5.0",
-  "releaseUrl": "https://github.com/zaiyin/zrouterx/releases/tag/v0.6.0",
+  "releaseUrl": "https://github.com/opixxme/zeroroute/releases/tag/v0.6.0",
   "notes": "ringkasan singkat",
   "publishedAt": "2026-11-07T00:00:00Z",
 
   "latestVersion": "0.6.0",
-  "downloadUrl": "https://github.com/zaiyin/zrouterx/releases/latest",
+  "downloadUrl": "https://github.com/opixxme/zeroroute/releases/latest",
   "sha256": "<hex sha256 of the platform asset>",
   "releaseNotes": "optional longer notes"
 }
@@ -58,7 +58,7 @@ The manifest merges two generations of keys — all are accepted:
 | `downloadUrls` | optional | `checkManifest` | map keyed `"<goos>_<goarch>"` with a `"default"` fallback |
 | `releaseNotes` / `notes` | optional | banner | either spelling; `releaseNotes` wins |
 | `minVersion` | optional | banner (informational) | oldest release still supported |
-| `releaseUrl` | optional | banner | **only linked over HTTPS on github.com or www.github.com, within `/zaiyin/zrouterx`** (client-side `releaseUrlTrust`, server never follows it) |
+| `releaseUrl` | optional | banner | **only linked over HTTPS on github.com or www.github.com, within `/opixxme/zeroroute`** (client-side `releaseUrlTrust`, server never follows it) |
 | `publishedAt` | optional | debug dump | ISO 8601 |
 
 The Releases API fallback fills `tag_name`, `body`, `assets` (and reads the
@@ -69,7 +69,7 @@ digest from a `SHA256SUMS.txt` asset). The Go type is
 
 ### Fork bootstrap before the first release
 
-`VERSION` retains the source's inherited version (`1.5.64`). Until ZRouterX
+`VERSION` retains the source's inherited version (`1.5.64`). Until ZeroRoute
 publishes its own artifacts, `version.json` instead reports `latestVersion:
 "0.0.0"`, links the fork's releases index, and omits download URLs, digests,
 and `publishedAt`. This is a no-update sentinel, not a published binary
@@ -134,9 +134,10 @@ Banner behavior per channel (`web/src/components/UpdateBanner.svelte`):
 - **binary** — "Update now" opens `releaseUrl` (only if trusted, §1) and the
   banner shows the per-OS asset name + `sha256` when present. No
   auto-download; `zrouterx update` remains the install path.
-- **npm** — static monospace command `npm i -g zrouterx@latest` + copy
-  button. The package name **`zrouterx`** is fixed in
-  `updateBanner.ts` (`NPM_PACKAGE_CMD`); Bagian B publishes under that name.
+- **npm** — static monospace command `npm i -g @opixxme/zeroroute@latest` + copy
+  button. The package name **`@opixxme/zeroroute`** is fixed in
+  `updateBanner.ts` (`NPM_PACKAGE_CMD`); the release workflow publishes it
+  with platform-specific optional dependencies.
 - **dev** — info line + release link only (no skip button).
 - "Skip this version" (binary/npm) stores the version in
   `localStorage["zrouterx.update.skipped"]`; skipped or equal/older versions
@@ -160,7 +161,7 @@ version that no longer exists anywhere.
 **1. GitHub Release + tag** (the binary/self-update channel):
 
 ```sh
-gh release delete vX.Y.Z --repo zaiyin/zrouterx --cleanup-tag --yes
+gh release delete vX.Y.Z --repo opixxme/zeroroute --cleanup-tag --yes
 ```
 
 `--cleanup-tag` removes the git tag with it (equivalently
@@ -180,23 +181,23 @@ Until this is pushed, every install still sees the bad version as "latest"
 from raw.githubusercontent.com even though its release page is gone — never
 skip this step.
 
-**3. npm** (wrapper `zrouterx` + platform packages
-`@zaiyin/zrouterx-<os>-<arch>`):
+**3. npm** (wrapper `@opixxme/zeroroute`, installing the `zrouterx` executable, + platform packages
+`@opixxme/zeroroute-<os>-<arch>`):
 
 - Within 72h of publish: `npm unpublish --force <pkg>@<version>` per package.
   After an unpublish, npm blocks republishing the same version for 24h —
   roll the version instead of retrying the same number.
 - Past the 72h window unpublish is refused by npm policy: deprecate instead —
   `npm deprecate <pkg>@<version> "broken; upgrade to X.Y.Z"`. Deprecation
-  surfaces a warning on install and keeps `npm i -g zrouterx@latest` working.
+  surfaces a warning on install and keeps `npm i -g @opixxme/zeroroute@latest` working.
 - The wrapper pins its `optionalDependencies` to exact versions, so a broken
   platform package is fixed by publishing `<patch+1>` of that one package and
   a wrapper release pinning it — no need to unpublish anything.
 
-**4. Docker** (`ghcr.io/zaiyin/zrouterx`): tags are mutable — rebuild from the
+**4. Docker** (`ghcr.io/opixxme/zeroroute`): tags are mutable — rebuild from the
 previous good tag and push to overwrite `:latest`/`:1.Y`/`:1.Y.Z`
 (the release workflow's docker job does this on any re-tag), or delete the
-single bad tag in the GitHub package page (Packages → zrouterx).
+single bad tag in the GitHub package page (Packages → zeroroute).
 
 **Drill record:** the test release (`v0.0.0-test.1` pattern, spec §5.1/§5.5)
 is deleted the same way after E2E passes: `gh release delete --cleanup-tag`,

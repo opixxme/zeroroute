@@ -239,6 +239,10 @@ func TestMCPServerInitialize(t *testing.T) {
 	if result["protocolVersion"] == nil {
 		t.Error("protocolVersion missing from initialize result")
 	}
+	serverInfo, ok := result["serverInfo"].(map[string]any)
+	if !ok || serverInfo["name"] != "ZeroRoute" {
+		t.Errorf("serverInfo = %v, want ZeroRoute", result["serverInfo"])
+	}
 }
 
 func TestMCPServerUnknownMethod(t *testing.T) {

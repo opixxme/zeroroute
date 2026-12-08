@@ -1,5 +1,5 @@
 # 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id
-# ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
+# ZeroRoute — fork of ZRouterX (`zaiyin/zrouterx`), maintained at https://github.com/opixxme/zeroroute
 name: Release
 
 on:
@@ -22,11 +22,10 @@ permissions:
 
 env:
   # Docker Hub repository — the OPTIONAL bonus channel. The primary container
-  # channel is GHCR (ghcr.io/<owner>/zrouterx, pushed with the built-in
-  # GITHUB_TOKEN, no secrets). ZRouterX publishes images under the fork
-  # owner's namespace; the optional Docker Hub push below is best-effort
-  # and never reddens the workflow.
-  DOCKERHUB_IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/zrouterx
+  # channel is GHCR (ghcr.io/opixxme/zeroroute, pushed with the built-in
+  # GITHUB_TOKEN, no secrets). The optional Docker Hub push below is
+  # best-effort and never reddens the workflow. Both publish only to opixxme.
+  DOCKERHUB_IMAGE: opixxme/zeroroute
 
 jobs:
   # The release channel is derived from the tag and nothing else — not the
@@ -46,7 +45,7 @@ jobs:
   # why :latest had never moved at all. Both are replaced by the explicit
   # per-channel tag lists computed below.
   channel:
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    if: github.repository == 'opixxme/zeroroute' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
     name: Resolve release channel
     runs-on: ubuntu-latest
     outputs:
@@ -66,11 +65,11 @@ jobs:
       - name: Probe Docker Hub credentials
         id: dockerhub
         run: |
-          if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+          if [ "$DOCKERHUB_USERNAME" = "opixxme" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
             echo "has=true" >> "$GITHUB_OUTPUT"
           else
             echo "has=false" >> "$GITHUB_OUTPUT"
-            echo "DOCKERHUB_USERNAME/DOCKERHUB_TOKEN not configured; the docker job will be skipped."
+            echo "Docker Hub requires DOCKERHUB_USERNAME=opixxme and DOCKERHUB_TOKEN; the optional push will be skipped."
           fi
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -282,7 +281,7 @@ jobs:
           > explicitly:
           >
           > \`\`\`sh
-          > docker pull ghcr.io/${{ github.repository_owner }}/zrouterx:${GITHUB_REF_NAME#v}
+          > docker pull ghcr.io/opixxme/zeroroute:${GITHUB_REF_NAME#v}
           > \`\`\`
           >
           > Issues found here are still worth reporting — but check the stable
@@ -336,7 +335,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # version.json on main is the manifest every install polls
-      # (raw.githubusercontent.com/<owner>/zrouterx/main/version.json). Since
+      # (raw.githubusercontent.com/opixxme/zeroroute/main/version.json). Since
       # #72 made the digest mandatory, a manifest without one is a dead end:
       # CheckUpdate refuses to answer from it whenever it advertises an update,
       # and the install then rides on the Releases API fallback — which returned
@@ -464,7 +463,7 @@ jobs:
 
   docker:
     # GHCR is the primary container channel (upstream decolua/9router parity:
-    # ghcr.io/<owner>/zrouterx). It needs no secrets — the built-in GITHUB_TOKEN
+    # ghcr.io/opixxme/zeroroute). It needs no secrets — the built-in GITHUB_TOKEN
     # plus `permissions: packages: write` below always suffice, so the job is
     # gated on the tag only, never on the has_dockerhub probe. The Docker Hub
     # push survives as an optional bonus behind that probe, and every bonus
@@ -494,14 +493,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The owner expression keeps the path honest: ghcr.io/zaiyin/zrouterx,
-      # never a hard-coded username and never a doubled owner prefix
-      # (metadata-action leaves a fully-qualified image reference as-is).
+      # Publish only the canonical ZeroRoute image, regardless of actor identity.
       - name: Extract metadata (GHCR)
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/${{ github.repository_owner }}/zrouterx
+          images: ghcr.io/opixxme/zeroroute
           tags: ${{ needs.channel.outputs.docker_tags }}
 
       - name: Build and push (GHCR)

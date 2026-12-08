@@ -16,6 +16,9 @@ func TestPortConflictFingerprints(t *testing.T) {
 		kind               GatewayKind
 		hint               bool
 	}{
+		{"ZeroRoute title", "<title>ZeroRoute — AI Gateway</title>", "", GatewayX, true},
+		{"ZeroRoute health fallback", "hello", `{"status":"ok","name":"ZeroRoute"}`, GatewayX, true},
+		{"unrelated page mentions ZeroRoute", "<title>Other</title>Connect to ZeroRoute", "", GatewayUnknown, false},
 		{"X", "<title>ZRouterX</title>", "", GatewayX, true},
 		{"historical X title", "<title>9RouterX</title>", "", GatewayX, true},
 		{"X health fallback", "hello", `{"service":"zrouterx","status":"ok"}`, GatewayX, true},
@@ -82,6 +85,7 @@ func TestProcessGatewayDoesNotClassifyArbitraryArguments(t *testing.T) {
 		p    ProcessInfo
 		want GatewayKind
 	}{
+		{"current app name", ProcessInfo{Executable: "/usr/local/bin/ZeroRoute"}, GatewayX},
 		{"X Unix", ProcessInfo{Executable: "/usr/local/bin/zrouterx"}, GatewayX},
 		{"historical X Unix", ProcessInfo{Executable: "/usr/local/bin/9routerx"}, GatewayX},
 		{"X Windows", ProcessInfo{Executable: `C:\\bin\\zrouterx.exe`}, GatewayX},

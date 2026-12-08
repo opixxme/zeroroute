@@ -28,6 +28,17 @@ import {
 } from './pickerData'
 
 describe('pickerData', () => {
+  it('resolves summary-only provider membership without fabricated accounts', () => {
+    const node = { id: 'openai-compatible-local', name: 'Local Relay', type: 'openai-compatible', prefix: 'local' } as ProviderNode
+    const groups = resolveModelPickerGroups([{ provider: 'claude' }, { provider: node.id }], [node], {
+      customModels: [{ providerAlias: node.id, id: 'local-model', type: 'llm' }],
+    })
+    assert.ok(groups.find((group) => group.id === 'claude'))
+    const local = groups.find((group) => group.id === node.id)
+    assert.equal(local?.name, 'Local Relay')
+    assert.deepEqual(local?.models.map((model) => model.value), ['local/local-model'])
+  })
+
   it('includes connected providers and no-auth providers regardless of isActive', () => {
     const connections: ProviderConnection[] = [
       {

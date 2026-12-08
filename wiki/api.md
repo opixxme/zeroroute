@@ -6,7 +6,7 @@ section: Getting Started
 
 # API
 
-zrouterx speaks the OpenAI, Claude, Gemini and Ollama dialects, and adds media,
+ZeroRoute speaks the OpenAI, Claude, Gemini and Ollama dialects, and adds media,
 batching, and a dashboard REST API. This is a grouped reference to the main
 mounted routes, not an exhaustive OpenAPI schema. Provider-specific support and
 operational limits are linked from each section.

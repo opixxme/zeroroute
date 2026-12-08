@@ -29,7 +29,7 @@ func mitmEnable(_ *cli.Context) error {
 	if err := mgr.Enable(); err != nil {
 		return fmt.Errorf("MITM enable failed: %w", err)
 	}
-	fmt.Println("MITM proxy enabled. Intercepted traffic on :443 → ZRouterX proxy.")
+	fmt.Println("MITM proxy enabled. Intercepted traffic on :443 → ZeroRoute proxy.")
 	return nil
 }
 

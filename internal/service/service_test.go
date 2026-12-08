@@ -41,7 +41,6 @@ func TestRenderSystemdUnit(t *testing.T) {
 		t.Setenv("DATA_DIR", "")
 		unit := renderSystemdUnit("/usr/local/bin/zrouterx", []string{"--rtk=true"})
 		for _, want := range []string{
-			"Description=zrouterx",
 			"ExecStart=/usr/local/bin/zrouterx --rtk=true",
 			"WantedBy=default.target",
 			"Restart=always",

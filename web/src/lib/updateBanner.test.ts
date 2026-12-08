@@ -53,22 +53,22 @@ describe('asset per-OS mapping', () => {
 
 describe('release URL trust (anti link injection)', () => {
   it('links the fork release host', () => {
-    expect(releaseUrlTrust('https://github.com/zaiyin/zrouterx/releases/tag/v0.6.0')).toBe('trusted')
-    expect(releaseUrlTrust('https://github.com/zaiyin/zrouterx/releases')).toBe('trusted')
-    expect(releaseUrlTrust('https://github.com/zaiyin/zrouterx/releases/latest')).toBe('trusted')
+    expect(releaseUrlTrust('https://github.com/opixxme/zeroroute/releases/tag/v0.6.0')).toBe('trusted')
+    expect(releaseUrlTrust('https://github.com/opixxme/zeroroute/releases')).toBe('trusted')
+    expect(releaseUrlTrust('https://github.com/opixxme/zeroroute/releases/latest')).toBe('trusted')
   })
 
   it('refuses lookalike hosts and other repos', () => {
-    expect(releaseUrlTrust('https://github.com.evil.example/zaiyin/zrouterx/releases')).toBe('untrusted')
+    expect(releaseUrlTrust('https://github.com.evil.example/opixxme/zeroroute/releases')).toBe('untrusted')
     expect(releaseUrlTrust('https://github.com/other/zrouterx/releases/latest')).toBe('untrusted')
-    expect(releaseUrlTrust('https://gitlab.com/zaiyin/zrouterx/releases')).toBe('untrusted')
-    expect(releaseUrlTrust('https://github.com/zaiyin/zrouterx-lookalike/releases')).toBe('untrusted')
+    expect(releaseUrlTrust('https://gitlab.com/opixxme/zeroroute/releases')).toBe('untrusted')
+    expect(releaseUrlTrust('https://github.com/opixxme/zeroroute-lookalike/releases')).toBe('untrusted')
     expect(releaseUrlTrust('https://github.com/yanstd888/9routerx/releases')).toBe('untrusted')
-    expect(releaseUrlTrust('https://github.com/zaiyin/zrouterx.evil/releases')).toBe('untrusted')
+    expect(releaseUrlTrust('https://github.com/opixxme/zeroroute.evil/releases')).toBe('untrusted')
   })
 
   it('refuses non-https and non-URL values', () => {
-    expect(releaseUrlTrust('http://github.com/zaiyin/zrouterx/releases')).toBe('untrusted')
+    expect(releaseUrlTrust('http://github.com/opixxme/zeroroute/releases')).toBe('untrusted')
     expect(releaseUrlTrust('javascript:alert(1)')).toBe('untrusted')
     expect(releaseUrlTrust('not a url')).toBe('untrusted')
   })
@@ -143,6 +143,6 @@ describe('skip list (localStorage)', () => {
   })
 
   it('the npm command is the static, documented string', () => {
-    expect(NPM_PACKAGE_CMD).toBe('npm i -g zrouterx@latest')
+    expect(NPM_PACKAGE_CMD).toBe('npm i -g @opixxme/zeroroute@latest')
   })
 })

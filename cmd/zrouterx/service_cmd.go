@@ -63,7 +63,7 @@ func serviceUninstall(_ *cli.Context) error {
 		if info, ok := service.Status(); ok {
 			return fmt.Errorf("failed to remove %s entry %s — check permissions and retry", info.Backend, info.Path)
 		}
-		fmt.Println("zrouterx autostart is not installed.")
+		fmt.Println("ZeroRoute autostart is not installed.")
 		return nil
 	}
 	for _, info := range removed {
@@ -85,7 +85,7 @@ func serviceStart(cCtx *cli.Context) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("zrouterx started via %s (%s, starts on boot)\n", info.Backend, activeState(info))
+	fmt.Printf("ZeroRoute started via %s (%s, starts on boot)\n", info.Backend, activeState(info))
 	return nil
 }
 
@@ -99,7 +99,7 @@ func serviceStop(cCtx *cli.Context) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("zrouterx stopped via %s (still enabled for boot)\n", info.Backend)
+	fmt.Printf("ZeroRoute stopped via %s (still enabled for boot)\n", info.Backend)
 	return nil
 }
 
@@ -113,7 +113,7 @@ func serviceRestart(cCtx *cli.Context) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("zrouterx restarted via %s (%s)\n", info.Backend, activeState(info))
+	fmt.Printf("ZeroRoute restarted via %s (%s)\n", info.Backend, activeState(info))
 	return nil
 }
 
@@ -131,7 +131,7 @@ func warnPidConflict() {
 func serviceStatus(_ *cli.Context) error {
 	info, ok := service.Status()
 	if !ok {
-		fmt.Println("zrouterx autostart is not installed.")
+		fmt.Println("ZeroRoute autostart is not installed.")
 		fmt.Println("  Install with: zrouterx service install")
 		return nil
 	}

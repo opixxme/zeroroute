@@ -6,6 +6,7 @@ import {
   hasFutureQuotaReset,
   hasStaleRateLimitError,
   isQuotaPoolExhausted,
+  nextQuotaResetAt,
 } from './connectionQuota'
 
 const NOW = new Date('2026-12-02T12:00:00Z').getTime()
@@ -63,6 +64,33 @@ describe('hasFutureQuotaReset', () => {
 
   test('unparseable timestamps do not count as a reset', () => {
     expect(hasFutureQuotaReset({ modelLock_foo: 'not-a-date' }, undefined, NOW)).toBe(false)
+  })
+})
+
+describe('nextQuotaResetAt', () => {
+  test('a key without pending locks or resets needs no timer', () => {
+    expect(nextQuotaResetAt({}, undefined, NOW)).toBe(Infinity)
+    expect(nextQuotaResetAt({ rateLimitedUntil: PAST, modelLock_bad: 'not-a-date', expiresAt: FUTURE }, undefined, NOW)).toBe(Infinity)
+  })
+
+  test('visits every lock and quota boundary in chronological order', () => {
+    const first = new Date(NOW + 1000).toISOString()
+    const second = new Date(NOW + 2000).toISOString()
+    const third = new Date(NOW + 3000).toISOString()
+    const props = { modelLock_model: third, rateLimitedUntil: first }
+    const usage = { quotas: { model: { total: 100, remaining: 0, resetAt: second } } }
+    expect(nextQuotaResetAt(props, usage, NOW)).toBe(NOW + 1000)
+    expect(nextQuotaResetAt(props, usage, NOW + 1000)).toBe(NOW + 2000)
+    expect(nextQuotaResetAt(props, usage, NOW + 2000)).toBe(NOW + 3000)
+    expect(nextQuotaResetAt(props, usage, NOW + 3000)).toBe(Infinity)
+    expect(hasExpiredZeroQuota(usage, NOW + 2000)).toBe(true)
+  })
+
+  test('normal-quota reset timestamps still release a pending stale-429 gate', () => {
+    const usage = { quotas: { model: { total: 100, remaining: 50, resetAt: FUTURE } } }
+    expect(nextQuotaResetAt({}, usage, NOW)).toBe(Date.parse(FUTURE))
+    expect(nextQuotaResetAt({}, usage, Date.parse(FUTURE))).toBe(Infinity)
+    expect(hasStaleRateLimitError(429, null, hasFutureQuotaReset({}, usage, Date.parse(FUTURE)))).toBe(true)
   })
 })
 

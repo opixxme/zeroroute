@@ -577,7 +577,7 @@ func (h *ChatHandler) HandleChangelog(w http.ResponseWriter, r *http.Request) {
 	}
 
 	urls := []string{
-		"https://raw.githubusercontent.com/zaiyin/zrouterx/main/CHANGELOG.md",
+		"https://raw.githubusercontent.com/opixxme/zeroroute/main/CHANGELOG.md",
 		"https://raw.githubusercontent.com/decolua/9router/refs/heads/master/CHANGELOG.md",
 	}
 	client := &http.Client{Timeout: 5 * time.Second}
@@ -655,7 +655,7 @@ func (h *ChatHandler) HandleTriggerUpdate(w http.ResponseWriter, r *http.Request
 	if !info.HasUpdate {
 		handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
 			"status":  "up_to_date",
-			"message": "ZRouterX is already on the latest version",
+			"message": "ZeroRoute is already on the latest version",
 			"version": info.CurrentVersion,
 		})
 		return

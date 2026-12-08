@@ -233,10 +233,9 @@ func TestPatchTOMLNewSectionInFileWithoutTrailingNewline(t *testing.T) {
 	}
 }
 
-// The output gate is gone (see the note at the top of tomlp.go): the strict
-// parser now runs on the input only, because it is quadratic and running it
-// twice doubled the cost of every patch. These are the conflicts it used to
-// catch, pinned here so the cheaper pre-splice check cannot silently lose one.
+// Output verification uses a syntax scan and a read-back after the input's
+// namespace/scalar validation. These are the conflicts a full strict output
+// decode used to catch, pinned here so the pre-splice check cannot lose one.
 func TestPatchTOMLCreateConflicts(t *testing.T) {
 	tests := []struct {
 		name string

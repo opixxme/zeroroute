@@ -103,23 +103,13 @@ func benchPatch(t *testing.T, format Format, src []byte, edit Edit) float64 {
 	return float64(res.NsPerOp())
 }
 
-// TestPatchTOMLAddsNoPass pins the TOML fix as a ratio, because the absolute
-// number belongs to a dependency.
-//
-// go-toml's duplicate detection is O(n²) in the keys of one table: 64 KB of
-// keys parses in 25 ms, 512 KB in 1.0 s. Patch has to run that parser — it is
-// the only layer that rejects a duplicate key — so no amount of work here makes
-// a 512 KB TOML patch linear, and a wall-clock budget at that size would be
-// asserting a property of someone else's code.
-//
-// What Patch controls is how many times it pays. It used to pay twice, once on
-// the input and again on the output, which is the 2.0x this test measured
-// before the fix. The output check is now the linear unstable scan plus a
-// read-back of the edited key. On an idle core the ratio is ~1.05–1.15x; under
-// concurrent test execution on busy 2-vCPU CI runners with GC variance, it
-// reaches up to ~1.60x. A budget of 1.80x leaves sufficient headroom for runner
-// scheduling jitter while deterministically catching any regression back to the
-// two-pass 2.0x+ behavior.
+// TestPatchTOMLAddsNoPass caps Patch's cost relative to the original full strict
+// decode, whose duplicate detection is quadratic in the keys of one table.
+// The 1.80x ceiling catches the former two-full-decode implementation without
+// depending on the machine's absolute speed. Patch now validates namespaces
+// with indexed lookups and decodes numeric/date literals in one single-key
+// array; it need not pay even one full-document quadratic decode. Keep the
+// original comparison and ceiling as a regression bound.
 func TestPatchTOMLAddsNoPass(t *testing.T) {
 	if testing.Short() {
 		t.Skip("256 KB sample is the point of this test; -short skips it")

@@ -449,7 +449,7 @@ func readCurrencyRates(ctx context.Context, client *http.Client, source string, 
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "9Router")
+	req.Header.Set("User-Agent", "ZeroRoute")
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err

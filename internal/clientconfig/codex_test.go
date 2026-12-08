@@ -36,7 +36,6 @@ max_threads = 4
 		`model = "cc/claude-sonnet-5-5"`,
 		`model_provider = "9router"`,
 		`[model_providers.9router]`,
-		`name = "9Router"`,
 		`base_url = "http://localhost:20130/v1"`,
 		`wire_api = "responses"`,
 		`Authorization = "Bearer sk-codex-1"`,

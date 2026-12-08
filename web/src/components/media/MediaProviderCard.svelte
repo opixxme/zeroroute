@@ -2,7 +2,7 @@
 <!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { t } from '../../lib/i18n.svelte'
-  import type { ProviderConnection } from '../../api/client'
+  import type { ProviderStats } from '../connections/types'
   import type { ProviderCatalogItem } from '../../lib/providers'
   import Badge from '../../lib/ui/Badge.svelte'
   import Card from '../../lib/ui/Card.svelte'
@@ -12,7 +12,7 @@
   interface Props {
     provider: ProviderCatalogItem
     kind: string
-    connections: ProviderConnection[]
+    stats: ProviderStats
     isCustom?: boolean
     onToggle?: (providerId: string, newActive: boolean) => void
     onSelect?: () => void
@@ -21,35 +21,18 @@
   let {
     provider,
     kind,
-    connections = [],
+    stats,
     isCustom = false,
     onToggle,
     onSelect,
   }: Props = $props()
 
-  function getEffectiveStatus(conn: ProviderConnection): string {
-    const isCooldown = Object.entries(conn).some(
-      ([k, v]) => k.startsWith('modelLock_') && v && new Date(v as string).getTime() > Date.now()
-    )
-    return conn.testStatus === 'unavailable' && !isCooldown ? 'active' : (conn.testStatus || 'active')
-  }
 
   let isNoAuth = $derived(!!provider.noAuth)
-  let providerConns = $derived(connections.filter((c) => c.provider === provider.id))
-  let connected = $derived(
-    providerConns.filter((c) => {
-      const s = getEffectiveStatus(c)
-      return s === 'active' || s === 'success'
-    }).length
-  )
-  let error = $derived(
-    providerConns.filter((c) => {
-      const s = getEffectiveStatus(c)
-      return s === 'error' || s === 'expired' || s === 'unavailable'
-    }).length
-  )
-  let total = $derived(providerConns.length)
-  let allDisabled = $derived(total > 0 && providerConns.every((c) => c.isActive === 0 || c.isActive === false))
+  let connected = $derived(stats.connected)
+  let error = $derived(stats.errorCount)
+  let total = $derived(stats.total)
+  let allDisabled = $derived(stats.allDisabled)
 
   let bgColor = $derived(
     provider.color && provider.color.length > 7

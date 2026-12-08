@@ -1,5 +1,4 @@
 {
-  "latestVersion": "1.5.83",
-  "releaseNotes": "ZRouterX 1.5.74: gemini-web and web-executor proxy/timeout fixes, Antigravity image identity fix, Cloudflare image normalization and preview, arena parsing fix and member picker, media-provider detail port, DANA donate QR, cookies JSON import tab, web-executor health check counting real connections.",
-  "releaseUrl": "https://github.com/zaiyin/zrouterx/releases/tag/v1.5.74"
+  "latestVersion": "0.0.0",
+  "releaseNotes": "ZeroRoute has no published release yet."
 }

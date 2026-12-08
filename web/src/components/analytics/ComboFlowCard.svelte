@@ -165,8 +165,8 @@
     <!-- the route: gateway into the combo, one hop -->
     <div class="cf-route">
       <div class="cf-chip" data-role="router" data-state={routeState}>
-        <img src="/android-chrome-192x192.png" alt="" loading="lazy" decoding="async" />
-        <span>{t('ZRouterX')}</span>
+        <img src="/logo-zeroroute-192.png" alt="" loading="lazy" decoding="async" />
+        <span>{t('ZeroRoute')}</span>
       </div>
       <span class="cf-route-arrow" data-state={routeState} aria-hidden="true">
         <svg viewBox="0 0 40 12" preserveAspectRatio="none">

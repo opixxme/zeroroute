@@ -50,6 +50,27 @@ describe('nav model', () => {
       expect(TAB_ROUTES[link.id as keyof typeof TAB_ROUTES]).toBeTruthy()
     }
   })
+  it('groups entries by feature area', () => {
+    expect(NAV_GROUPS.map((group) => group.label)).toEqual([
+      'Overview',
+      'Providers',
+      'Access & Routing',
+      'Tools',
+      'Security & Logs',
+      'System',
+    ])
+    expect(NAV_GROUPS.find((group) => group.id === 'providers')?.entries.map((entry) => entry.id)).toEqual([
+      'connections',
+      'media-providers',
+      'free-tier',
+    ])
+    expect(NAV_GROUPS.find((group) => group.id === 'access-routing')?.entries.map((entry) => entry.id)).toEqual([
+      'keys',
+      'endpoint',
+      'combos',
+      'proxy-pools',
+    ])
+  })
 
   it('uses every id exactly once', () => {
     expect(new Set(NAV_ORDER).size).toBe(NAV_ORDER.length)
@@ -157,15 +178,15 @@ describe('stored hide list', () => {
 
   it('survives a junk payload without losing a valid entry', () => {
     expect(setNavVisible({ hidden: ['quota', 'bogus'] }, 'media-tts', false)).toEqual([
-      'quota',
       'media-tts',
+      'quota',
     ])
   })
 })
 
 describe('route guard', () => {
-  it('follows the aliases the sidebar keeps lit', () => {
-    expect(isNavHidden('keys', { hidden: ['endpoint'] })).toBe(true)
+  it('follows route aliases that share a sidebar entry', () => {
+    expect(isNavHidden('keys', { hidden: ['endpoint'] })).toBe(false)
     expect(isNavHidden('terminal', { hidden: ['console-log'] })).toBe(true)
     expect(isNavHidden('usage-cache', { hidden: ['analytics'] })).toBe(true)
     expect(isNavHidden('usage-compression', { hidden: ['analytics'] })).toBe(true)
@@ -184,8 +205,8 @@ describe('route guard', () => {
 })
 
 describe('active highlighting', () => {
-  it('keeps the aliased entries lit', () => {
-    expect(isNavLinkActive('endpoint', 'keys')).toBe(true)
+  it('keeps aliased entries lit without conflating separate routes', () => {
+    expect(isNavLinkActive('endpoint', 'keys')).toBe(false)
     expect(isNavLinkActive('console-log', 'terminal')).toBe(true)
     expect(isNavLinkActive('analytics', 'usage-cache')).toBe(true)
     expect(isNavLinkActive('analytics', 'usage-compression')).toBe(true)
@@ -216,26 +237,31 @@ describe('sidebar arrangement', () => {
   })
 
   it('draws the rows it was given, then the rest in declaration order', () => {
-    const ids = groupIds(arrangedNavGroups({ order: ['analytics', 'endpoint'] }))
-    expect(ids.slice(0, 2)).toEqual(['analytics', 'endpoint'])
-    expect(ids).toContain('cli-tools')
+    const groups = arrangedNavGroups({ order: ['analytics', 'endpoint'] })
+    expect(groups[0].entries.map((entry) => entry.id)).toEqual(['analytics', 'dashboard'])
+    expect(groups.find((group) => group.id === 'access-routing')?.entries[0].id).toBe('endpoint')
+    expect(groupIds(groups)).toContain('cli-tools')
   })
 
   it('moves a row one place inside its own container', () => {
-    expect(moveNavEntry([], 'connections', -1).slice(0, 2)).toEqual(['connections', 'endpoint'])
+    const moved = arrangedNavGroups(moveNavEntry([], 'endpoint', -1))
+    expect(moved.find((group) => group.id === 'access-routing')?.entries.slice(0, 2).map((entry) => entry.id)).toEqual([
+      'endpoint',
+      'keys',
+    ])
     // Past an end: unchanged, which is what a disabled arrow relies on.
-    expect(moveNavEntry([], 'endpoint', -1).slice(0, 2)).toEqual(['endpoint', 'connections'])
+    const unchanged = arrangedNavGroups(moveNavEntry([], 'keys', -1))
+    expect(unchanged.find((group) => group.id === 'access-routing')?.entries[0].id).toBe('keys')
   })
 
   it('keeps an accordion whole and its children in their own container', () => {
-    const moved = moveNavEntry([], 'proxy-pools', -1)
-    const system = arrangedNavGroups(moved).find((group) => group.id === 'system')
-    expect(system?.entries[0].id).toBe('proxy-pools')
-    const accordion = system?.entries[1]
+    const arranged = arrangedNavGroups(moveNavEntry([], 'proxy-pools', -1))
+    const access = arranged.find((group) => group.id === 'access-routing')
+    expect(access?.entries.map((entry) => entry.id)).toEqual(['keys', 'endpoint', 'proxy-pools', 'combos'])
+    const providers = arranged.find((group) => group.id === 'providers')
+    const accordion = providers?.entries.find((entry) => entry.id === 'media-providers')
     expect(accordion?.kind).toBe('accordion')
-    expect(accordion?.kind === 'accordion' && accordion.children.map((c) => c.id)).toEqual(
-      MEDIA_CHILD_IDS
-    )
+    expect(accordion?.kind === 'accordion' && accordion.children.map((c) => c.id)).toEqual(MEDIA_CHILD_IDS)
     // A media child moves among its siblings, never out into the group.
     const afterMove = arrangedNavGroups(moveNavEntry([], 'media-tts', -1))
       .flatMap((group) => group.entries)
@@ -301,11 +327,10 @@ describe('sidebar presets', () => {
     expect(navPresetHidden('simple').length).toBeGreaterThan(navPresetHidden('default').length)
     expect(navPresetHidden('super-lite').length).toBeGreaterThan(navPresetHidden('simple').length)
     expect(renderedIds({ hidden: navPresetHidden('super-lite') })).toEqual([
-      'endpoint',
-      'connections',
-      'combos',
+      'dashboard',
       'analytics',
-      'security',
+      'connections',
+      'keys',
       'settings',
     ])
   })

@@ -6,7 +6,7 @@ section: Getting Started
 
 # Installation
 
-> **Not published yet.** No ZRouterX release has been published. The npm and
+> **Not published yet.** No ZeroRoute release has been published. The npm and
 > script-installer sections below are **future, post-publication** install
 > paths — they do not work until the release workflow publishes fork binaries
 > and their SHA-256 checksums. **Build from source** to install today.
@@ -16,8 +16,8 @@ section: Getting Started
 Prerequisites: Go 1.27 and Bun 1.x (the dashboard is embedded into the binary, so build web first).
 
 ```bash
-git clone https://github.com/zaiyin/zrouterx.git
-cd zrouterx
+git clone https://github.com/opixxme/zeroroute.git
+cd zeroroute
 make web-build   # bun install --frozen-lockfile && bun run build
 make build       # embeds VERSION into the Go binary
 ```
@@ -25,7 +25,7 @@ make build       # embeds VERSION into the Go binary
 ## npm (future, after first release)
 
 ```bash
-npm install -g zrouterx
+npm install -g @opixxme/zeroroute
 ```
 
 The launcher installs the right binary for your OS automatically (Windows, macOS Intel/Apple Silicon, Linux x64/ARM64). Requires Node.js **>= 18**; the gateway binary itself is a single Go executable with no runtime dependencies.
@@ -34,12 +34,12 @@ The launcher installs the right binary for your OS automatically (Windows, macOS
 
 ```bash
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/zaiyin/zrouterx/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/opixxme/zeroroute/main/install.sh | bash
 ```
 
 ```powershell
 # Windows (PowerShell) — writes to %LOCALAPPDATA% + user PATH, no admin needed
-irm https://raw.githubusercontent.com/zaiyin/zrouterx/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/opixxme/zeroroute/main/install.ps1 | iex
 ```
 
 ## Defaults
@@ -74,7 +74,7 @@ HOST=127.0.0.1 zrouterx
 ## Background mode
 
 ```bash
-zrouterx start          # same as: ZRouterX --background   (or -d)
+zrouterx start          # same as: zrouterx --background   (or -d)
 zrouterx status         # pid, dashboard, log
 zrouterx restart
 zrouterx logs -n 100
@@ -109,7 +109,7 @@ pick `--backend cron`), and on Windows install registers a scheduled task via
 
 ## Docker
 
-> **Not published yet.** The `ghcr.io/zaiyin/zrouterx:latest` and `:exp` tags
+> **Not published yet.** The `ghcr.io/opixxme/zeroroute:latest` and `:exp` tags
 > are **future, post-publication**. Build from source until the first container
 > release is published.
 
@@ -122,11 +122,11 @@ docker run -d --name zrouterx --restart unless-stopped \
   -p 20128:20128 -v "$HOME/.9router:/data" \
   -e PORT=20128 -e DATA_DIR=/data -e HOST=0.0.0.0 \
   -e INITIAL_PASSWORD=your-secure-password \
-  ghcr.io/zaiyin/zrouterx:latest
+  ghcr.io/opixxme/zeroroute:latest
 ```
 
 Experimental releases are marked **Pre-release** and are not selected by the
-stable updater. GHCR uses `ghcr.io/zaiyin/zrouterx:exp` for experimental
+stable updater. GHCR uses `ghcr.io/opixxme/zeroroute:exp` for experimental
 containers, separate from `latest`.
 
 ## First login

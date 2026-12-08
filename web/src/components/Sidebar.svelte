@@ -18,15 +18,16 @@
 
   export type { ActiveTab }
   let {
-    activeTab = $bindable('endpoint'),
+    activeTab = $bindable('dashboard'),
     navigate = (tab: ActiveTab) => {
       activeTab = tab
     },
-    activeConnections = 0,
-    totalConnections = 0,
-    comboCount = 0,
-    apiKeyCount = 0,
-    failingConnections = 0,
+    activeConnections,
+    totalConnections,
+    comboCount,
+    apiKeyCount,
+    failingConnections,
+    gatewayAvailable = false,
     onClose,
     showUpdateModal = $bindable(false),
     updateInfo = $bindable(null),
@@ -40,6 +41,7 @@
     comboCount?: number
     apiKeyCount?: number
     failingConnections?: number
+    gatewayAvailable?: boolean
     onClose?: () => void
     showUpdateModal?: boolean
     updateInfo?: SystemVersionInfo | null
@@ -47,10 +49,8 @@
     navOrder?: string[]
   } = $props()
   let version = $state<string>(__APP_VERSION__ || '')
-  // Branding is locked to ZRouterX: the former white-label customization card
-  // was removed, so the sidebar renders fixed brand values.
-  const displayBrandName = 'ZRouterX'
-  const displayBrandLogo = '/android-chrome-192x192.png'
+  const displayBrandName = 'ZeroRoute'
+  const displayBrandLogo = '/logo-zeroroute-192.png'
   const INSTALL_CMD = 'zrouterx update'
   let copied = $state(false)
 
@@ -189,13 +189,14 @@
   // null for most entries: a badge is a fact the operator would otherwise open
   // a page to learn, so a number that only restates the label is decoration.
   const badgeInput = $derived({
-    totalConnections,
-    activeConnections,
-    comboCount,
-    apiKeyCount,
-    failingConnections,
+    totalConnections: totalConnections ?? 0,
+    activeConnections: activeConnections ?? 0,
+    comboCount: comboCount ?? 0,
+    apiKeyCount: apiKeyCount ?? 0,
+    failingConnections: failingConnections ?? 0,
   })
   function badgeFor(id: string) {
+    if (!gatewayAvailable) return null
     return navBadgeFor(id, badgeInput)
   }
   const pinnedRows = $derived(
@@ -225,11 +226,11 @@
     </div>
   {/if}
 
-  <!-- Brand header: ZRouterX with the official logo asset -->
+  <!-- Brand header: ZeroRoute logo and wordmark -->
   <div class="{iconRail ? 'px-2 py-4' : 'px-6 py-4'} flex flex-col gap-2 shrink-0">
     <a
-      href={TAB_ROUTES.endpoint}
-      onclick={(e) => handleNav('endpoint', e)}
+      href={TAB_ROUTES.dashboard}
+      onclick={(e) => handleNav('dashboard', e)}
       class="flex items-center {iconRail ? 'justify-center' : 'gap-3'} glyph-rail-tip cursor-pointer group"
       data-tip={displayBrandName}
     >
@@ -473,11 +474,9 @@
         class="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-[var(--app-border)] bg-[var(--app-surface)] px-2.5 py-1 font-code text-[11px] tracking-[0.08em] text-[var(--app-text-main)]"
       >
         <span
-          class="size-1.5 shrink-0 rounded-full {$notifications.some((n) => n.type === 'error')
-            ? 'bg-[var(--app-danger)]'
-            : 'bg-[var(--app-success)]'}"
+          class="size-1.5 shrink-0 rounded-full {gatewayAvailable ? ($notifications.some((n) => n.type === 'error') ? 'bg-[var(--app-danger)]' : 'bg-[var(--app-success)]') : 'bg-[var(--app-text-subtle)]'}"
         ></span>
-        <span class="truncate">{t('gateway')} · {$notifications.some((n) => n.type === 'error') ? t('degraded') : t('healthy')}</span>
+        <span class="truncate">{t('ZeroRoute gateway')} · {gatewayAvailable ? ($notifications.some((n) => n.type === 'error') ? t('degraded') : t('healthy')) : t('status unavailable')}</span>
       </span>
     </div>
     <div
@@ -486,7 +485,7 @@
       <div class="min-w-0">
         <p class="text-[11px] text-text-muted uppercase tracking-wide">{t('Providers')}</p>
         <p class="text-xs font-semibold text-text-main mt-0.5 truncate">
-          {activeConnections} <span class="text-text-muted font-normal">/ {totalConnections} {t('active')}</span>
+          {gatewayAvailable ? activeConnections : '—'} <span class="text-text-muted font-normal">/ {gatewayAvailable ? totalConnections : '—'} {t('active')}</span>
         </p>
       </div>
       <span class="material-symbols-outlined text-primary text-[20px]">radio_button_checked</span>

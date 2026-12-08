@@ -29,7 +29,7 @@ make vet-svelte
 
 ## Before writing code
 
-Read [`AGENTS.md`](https://github.com/zaiyin/zrouterx/blob/main/AGENTS.md).
+Read [`AGENTS.md`](https://github.com/opixxme/zeroroute/blob/main/AGENTS.md).
 Provider isolation and the Go/Svelte conventions there are enforced by review.
 
 ## Branches and PRs
@@ -38,7 +38,7 @@ Every PR targets `main`. Branch from a clean `origin/main`:
 
 ```bash
 git fetch origin
-git worktree add ../zrouterx-<slug> -b fix/<slug> origin/main
+git worktree add ../zeroroute-<slug> -b fix/<slug> origin/main
 ```
 
 ## Changelog

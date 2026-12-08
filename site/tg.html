@@ -1,18 +1,12 @@
 ---
-# ZRouterX Telegram redirect
+# Inherited upstream AI Club Indonesia Telegram redirect
 #
-# This file is the single place the Telegram invite link lives. Everything that
-# points at the community does NOT hardcode the invite:
+# This destination belongs to the upstream community, not the ZeroRoute
+# maintainer. Keep the route for inherited links, but label it explicitly as
+# upstream wherever it is offered. ZeroRoute support belongs in the current
+# repository: https://github.com/opixxme/zeroroute/issues.
 #
-#   - the Telegram badge in README.md      -> https://zaiyin.github.io/zrouterx/tg
-#   - the "Telegram Group" card in the dashboard Support modal -> same URL
-#
-# So when the group invite is rotated or revoked, change the ONE href below and
-# every existing installation and README still lands in the right place.
-#
-# The three hops are deliberate: <meta> covers clients that never run the
-# script below, the script avoids leaving this URL in the user's history, and
-# the visible link is the fallback when both are blocked.
+# The three hops support clients without scripts and preserve older links.
 ---
 
 <!doctype html>
@@ -22,7 +16,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Join the ZRouterX Telegram channel</title>
+    <title>Upstream AI Club Indonesia community — ZeroRoute</title>
     <meta name="robots" content="noindex" />
     <link rel="canonical" href="https://t.me/aiclub_id" />
     <meta http-equiv="refresh" content="0; url=https://t.me/aiclub_id" />
@@ -89,10 +83,10 @@
     </style>
   </head>
   <body>
-    <h1>Taking you to Telegram</h1>
+    <h1>Taking you to the upstream AI Club community</h1>
     <p class="muted">
       If nothing happens,
-      <a href="https://t.me/aiclub_id">open the ZRouterX channel</a> directly.
+      <a href="https://t.me/aiclub_id">open the upstream AI Club Indonesia group</a> directly. This is not an official ZeroRoute channel.
     </p>
     <script>
       window.location.replace("https://t.me/aiclub_id");

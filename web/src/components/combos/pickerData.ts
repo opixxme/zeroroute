@@ -39,6 +39,10 @@ export interface PickerGroup {
   models: PickerModel[]
 }
 
+/** Provider membership and optional custom-node metadata, never synthetic accounts. */
+export type PickerProvider = Pick<ProviderConnection, 'provider'> &
+  Partial<Pick<ProviderConnection, 'name' | 'providerSpecificData'>>
+
 export interface PickerExtras {
   modelAliases?: Record<string, string>
   customModels?: Array<{ providerAlias?: string; id: string; name?: string; type?: string }>
@@ -50,7 +54,7 @@ export interface PickerExtras {
 }
 
 export function resolveModelPickerGroups(
-  connections: ProviderConnection[] = [],
+  connections: PickerProvider[] = [],
   providerNodes: ProviderNode[] = [],
   extras: PickerExtras = {}
 ): PickerGroup[] {

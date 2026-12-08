@@ -260,9 +260,10 @@ cross-one:
 cross-tray-one:
 	go build -ldflags="$(LDFLAGS)" -o $(OUT) ./cmd/zrouterx-tray/
 
-## icons — regenerate the Windows icon assets from the logo
+## icons — regenerate browser and Windows icon assets from the ZeroRoute logo
 #
-# web/public/logo-zrouterx.png is the single source. icongen writes the
+# web/public/logo-zeroroute.png is the single source. icongen writes the browser
+# PNG/ICO assets (including legacy routes), then the Windows
 # multi-frame .ico (16/24/32/48/64/128/256, 32-bit BGRA + AND mask) into
 # cmd/zrouterx-tray/tray.ico (the runtime tray icon, go:embed'd) and
 # cmd/zrouterx/icon.ico; go-winres then turns each .ico into an
@@ -276,8 +277,9 @@ cross-tray-one:
 GO_WINRES := go run github.com/tc-hib/go-winres@v0.3.3
 
 icons:
-	go run ./tools/icongen make web/public/logo-zrouterx.png cmd/zrouterx-tray/tray.ico
-	go run ./tools/icongen make web/public/logo-zrouterx.png cmd/zrouterx/icon.ico
+	go run ./tools/icongen public web/public/logo-zeroroute.png web/public
+	go run ./tools/icongen make web/public/logo-zeroroute.png cmd/zrouterx-tray/tray.ico
+	go run ./tools/icongen make web/public/logo-zeroroute.png cmd/zrouterx/icon.ico
 	cd cmd/zrouterx && $(GO_WINRES) make --in winres/winres.json --arch amd64 --out rsrc
 	cd cmd/zrouterx-tray && $(GO_WINRES) make --in winres/winres.json --arch amd64 --out rsrc
 

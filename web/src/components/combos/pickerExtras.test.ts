@@ -25,6 +25,21 @@ function source(overrides: Partial<PickerExtrasSource> = {}): PickerExtrasSource
 }
 
 describe('loadPickerExtras', () => {
+  it('passes cancellation to every metadata request', async () => {
+    const controller = new AbortController()
+    const signals: Array<AbortSignal | undefined> = []
+    const record = async (signal?: AbortSignal) => { signals.push(signal); return null }
+    await loadPickerExtras(source({
+      getModelAliases: record,
+      getCustomModels: record,
+      getDisabledModels: record,
+      getModelDeprecations: (_provider, signal) => record(signal),
+      getSyncedModels: (_provider, signal) => record(signal),
+    }), controller.signal)
+    assert.equal(signals.length, 5)
+    assert.ok(signals.every((signal) => signal === controller.signal))
+  })
+
   it('unwraps the alias, custom and disabled envelopes into one result', async () => {
     const extras = await loadPickerExtras(source())
 

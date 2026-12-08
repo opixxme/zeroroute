@@ -85,7 +85,7 @@ func ProvideRouter(repo *db.Repo, ts *handlers.TokenSaverConfig) (*chi.Mux, *cha
 	// including the NotFound probe surface and Recoverer's panic answers
 	// (audit B-04: the gateway shipped none of these headers at all).
 	r.Use(middleware.SecurityHeaders)
-	// ZRouterX rebrand (FASE 0.3): the API identity header on every response.
+	// Brand every response with the public ZeroRoute identity.
 	r.Use(middleware.ProductIdentity)
 	// Body limits are path-aware: JSON APIs keep the 10MB ceiling, the media
 	// endpoints that receive multipart video/audio bodies get their own larger

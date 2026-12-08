@@ -1,6 +1,6 @@
 # Telegram release notifications
 
-Every tagged release posts a short summary to the [AI Club Indonesia](https://t.me/aiclub_id) Telegram group/channel.
+Tagged releases can post a short summary to a maintainer-configured Telegram group/channel when the repository secrets below are set. [AI Club Indonesia](https://t.me/aiclub_id) is the inherited upstream community, not an official ZeroRoute channel; configure your own destination rather than assuming access to that group.
 
 ## Setup
 
@@ -75,7 +75,7 @@ TELEGRAM_BOT_TOKEN=... TELEGRAM_CHAT_ID=... \
 ## What the message looks like
 
 ```
-🚀 ZRouterX v1.9.11
+🚀 ZeroRoute v1.9.11
 ✅ Stable release
 
 What's new:
@@ -84,8 +84,8 @@ What's new:
 🐛 fix(chat): error model-gated tidak mengunci seluruh akun
 … up to 10 entries
 
-Release notes: https://github.com/zaiyin/zrouterx/releases/tag/v1.9.11
-    docker pull ghcr.io/zaiyin/zrouterx:1.9.11
+Release notes: https://github.com/opixxme/zeroroute/releases/tag/v1.9.11
+    docker pull ghcr.io/opixxme/zeroroute:1.9.11
 ```
 
 Only headings are listed, not their bullets: the full notes live on the
@@ -120,13 +120,13 @@ the job log.
 
 ## Sending to a specific topic
 
-The group has Topics enabled (`is_forum: true`). Without a thread id, Telegram
-files each notice under a fresh "Messages" topic that members may never open.
+If the target group has Topics enabled (`is_forum: true`), Telegram files a notice
+without a thread id under a fresh "Messages" topic that members may never open.
 To pin the notice to one topic, add its id — the number from the topic URL, or
 the last component of `t.me/c/<chat>/<topic>`:
 
 ```bash
-echo 1234 | gh secret set TELEGRAM_TOPIC_ID --repo zaiyin/zrouterx
+echo 1234 | gh secret set TELEGRAM_TOPIC_ID --repo opixxme/zeroroute
 ```
 
 The script omits the field entirely when the variable is unset, so leaving it

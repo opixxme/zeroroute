@@ -76,13 +76,13 @@ func startDetached(cCtx *cli.Context) error {
 func startDetachedOn(cCtx *cli.Context, url string) error {
 	res, err := daemon.Start(url, forwardArgs(cCtx))
 	if err == daemon.ErrAlreadyRunning {
-		fmt.Printf("zrouterx already running (pid %d) → %s\n", res.PID, res.URL)
+		fmt.Printf("ZeroRoute already running (pid %d) → %s\n", res.PID, res.URL)
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	fmt.Printf("zrouterx started in background (pid %d)\n", res.PID)
+	fmt.Printf("ZeroRoute started in background (pid %d)\n", res.PID)
 	fmt.Printf("  Dashboard: %s\n", res.URL)
 	fmt.Printf("  Log:       %s\n", daemon.LogPath())
 	fmt.Println("  Stop with: zrouterx stop")
@@ -96,10 +96,10 @@ func stopDetached(_ *cli.Context) error {
 		return err
 	}
 	if !res.Stopped {
-		fmt.Println("zrouterx is not running in background.")
+		fmt.Println("ZeroRoute is not running in background.")
 		return nil
 	}
-	fmt.Printf("zrouterx stopped (pid %d).\n", res.PID)
+	fmt.Printf("ZeroRoute stopped (pid %d).\n", res.PID)
 	return nil
 }
 
@@ -110,7 +110,7 @@ func restartDetached(cCtx *cli.Context) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("zrouterx restarted in background (pid %d)\n", res.PID)
+	fmt.Printf("ZeroRoute restarted in background (pid %d)\n", res.PID)
 	fmt.Printf("  Dashboard: %s\n", res.URL)
 	fmt.Printf("  Log:       %s\n", daemon.LogPath())
 	return nil
@@ -120,10 +120,10 @@ func restartDetached(cCtx *cli.Context) error {
 func statusDetached(_ *cli.Context) error {
 	pid := daemon.RunningPID()
 	if pid == 0 {
-		fmt.Println("zrouterx is not running in background.")
+		fmt.Println("ZeroRoute is not running in background.")
 		return nil
 	}
-	fmt.Printf("zrouterx is running in background (pid %d)\n", pid)
+	fmt.Printf("ZeroRoute is running in background (pid %d)\n", pid)
 	fmt.Printf("  Dashboard: %s\n", daemonURL())
 	fmt.Printf("  Log:       %s\n", daemon.LogPath())
 	return nil

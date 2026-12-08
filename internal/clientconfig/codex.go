@@ -87,7 +87,7 @@ func codexApplyEdits(opts Options) []Edit {
 	// A codex model id carries no routing prefix on this path: the gateway is
 	// selected by model_provider, not by the model string.
 	edits := []Edit{
-		{KeyPath: []string{"model_providers", codexProviderKey, "name"}, Value: "9Router", CreateIfMissing: true},
+		{KeyPath: []string{"model_providers", codexProviderKey, "name"}, Value: "ZeroRoute", CreateIfMissing: true},
 		{KeyPath: []string{"model_providers", codexProviderKey, "base_url"}, Value: withV1(opts.BaseURL), CreateIfMissing: true},
 		// The wire protocol is pinned rather than guessed: the gateway serves
 		// /v1/responses for codex and /v1/chat/completions for everything else,

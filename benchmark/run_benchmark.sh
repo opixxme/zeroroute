@@ -43,7 +43,7 @@ if ! command -v hey &> /dev/null; then
     fi
 fi
 
-echo -e "${BLUE}=== 9Router Benchmark: Go Proxy vs Legacy Next.js ===${NC}"
+echo -e "${BLUE}=== ZeroRoute Benchmark: Go Proxy vs Legacy Next.js ===${NC}"
 echo ""
 
 # Step 1: Start mock upstream

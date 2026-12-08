@@ -3,7 +3,7 @@
 <script lang="ts">
   import { t } from '../../lib/i18n.svelte'
   import { isLongRange, LONG_POLLS, SHORT_POLLS } from '../../lib/pollPacing'
-  import { api, getAuthHeaders, normalizeLastError, type ProviderConnection, type ProviderNode } from '../../api/client'
+  import { api, getAuthHeaders, normalizeLastError, type ConnectionSummary, type ProviderNode } from '../../api/client'
   import { PROVIDER_CATALOG } from '../../lib/providers'
   import {
     USAGE_SECTION_BY_TAB,
@@ -40,13 +40,13 @@
   import ProviderBreakdownCharts from '../../lib/components/dashboard/ProviderBreakdownCharts.svelte'
   import type { TrendBucket } from './trend'
   interface Props {
-    connections?: ProviderConnection[]
+    connectionSummary?: ConnectionSummary
     providerNodes?: ProviderNode[]
     tab?: ActiveTab
     onNavigate?: (tab: ActiveTab) => void
   }
 
-  let { connections = [], providerNodes = [], tab = 'analytics', onNavigate = () => {} }: Props = $props()
+  let { connectionSummary, providerNodes = [], tab = 'analytics', onNavigate = () => {} }: Props = $props()
 
   // Cache and Compression Analytics became sections of this page (issue #200),
   // each with a tab of its own, so a reload on /dashboard/usage/cache restores
@@ -116,19 +116,23 @@
   let trendLoading = $state(false)
   $effect(() => {
     if (section !== 'overview') return
-    let cancelled = false
+    const targetPeriod = period
+    let controller: AbortController | null = null
     const read = () => {
       if (typeof document !== 'undefined' && document.hidden) return
+      controller?.abort()
+      const current = new AbortController()
+      controller = current
       trendLoading = true
       api
-        .getUsageChart(period)
+        .getUsageChart(targetPeriod, current.signal)
         .then((data) => {
-          if (cancelled) return
+          if (current.signal.aborted) return
           trendBuckets = Array.isArray(data) ? data : []
           trendLoading = false
         })
         .catch(() => {
-          if (cancelled) return
+          if (current.signal.aborted) return
           trendBuckets = []
           trendLoading = false
         })
@@ -139,7 +143,7 @@
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
-      cancelled = true
+      controller?.abort()
       document.removeEventListener('visibilitychange', onVisibility)
     }
   })
@@ -199,10 +203,16 @@
    * replace: replacing would blank the table for four seconds out of every
    * five.
    */
+  const statsControllers = new Map<string, AbortController>()
   async function loadStats(targetPeriod: Period, views?: string) {
+    const key = views ?? 'all'
+    statsControllers.get(key)?.abort()
+    const controller = new AbortController()
+    statsControllers.set(key, controller)
     isFetching = true
     try {
-      const res = await api.getUsageStats(targetPeriod, views)
+      const res = await api.getUsageStats(targetPeriod, views, controller.signal)
+      if (controller.signal.aborted) return
       if (res) {
         statsError = ''
         // A totals-only poll carries empty breakdown maps, so only the fields
@@ -245,6 +255,7 @@
         }
       }
     } catch (err) {
+      if (controller.signal.aborted) return
       // A broken read used to arrive as a zeroed 200 and land on screen as
       // "no traffic this period". The server now answers 500, so the failure
       // has to be named here or it vanishes into the console while the
@@ -252,19 +263,27 @@
       statsError = normalizeLastError(err) || 'Usage could not be loaded.'
       console.error('Failed to load usage stats:', err)
     } finally {
-      isFetching = false
+      if (!controller.signal.aborted) {
+        statsControllers.delete(key)
+        isFetching = statsControllers.size > 0
+      }
     }
   }
 
   const DETAILS_PAGE_SIZE = 20
+  let detailsController: AbortController | null = null
 
   async function loadDetails(page = 1, window: Period = period) {
+    detailsController?.abort()
+    const controller = new AbortController()
+    detailsController = controller
     detailsLoading = true
     detailsError = ''
     try {
       const limit = DETAILS_PAGE_SIZE
       const offset = (page - 1) * limit
-      const res = await api.getRequestDetails(limit, offset, window)
+      const res = await api.getRequestDetails(limit, offset, window, controller.signal)
+      if (controller.signal.aborted) return
       if (res && Array.isArray(res.details)) {
         details = res.details
         detailsTotal = res.total || 0
@@ -277,10 +296,11 @@
         }
       }
     } catch (err) {
+      if (controller.signal.aborted) return
       detailsError = normalizeLastError(err) || 'Request details could not be loaded.'
       console.error('Failed to load request details:', err)
     } finally {
-      detailsLoading = false
+      if (!controller.signal.aborted) detailsLoading = false
     }
   }
 
@@ -289,6 +309,10 @@
   // Overview's read must not run behind them.
   $effect(() => {
     if (section === 'overview' && overviewLive) loadStats(period)
+    return () => {
+      for (const controller of statsControllers.values()) controller.abort()
+      statsControllers.clear()
+    }
   })
 
   $effect(() => {
@@ -298,6 +322,7 @@
     if (section === 'details' && isPanelVisible('details.requests')) {
       loadDetails(detailsPage, period)
     }
+    return () => detailsController?.abort()
   })
 
   // Loaded once: editing a combo is rare, and a reload picks up the change. The
@@ -554,16 +579,11 @@
       if (r.provider) addProvider(r.provider, 'recent')
     }
 
-    // 3. Add user-configured connections, but only the ones that actually
-    //    carried traffic in the selected window. Every non-inactive row used
-    //    to be drawn here, and since that list is not usage-windowed the node
-    //    outlived both the period and the connection itself: a provider the
-    //    operator had merely configured sat on the map indefinitely as if it
-    //    were serving (#280). Gating it on the same window as every other
-    //    source is what makes the map mean what it claims to mean.
-    for (const c of connections) {
-      if (c.isActive !== 0 && c.provider && usedInPeriod(c.provider)) {
-        addProvider(c.provider, 'connection', c.name || undefined)
+    // Configured providers need only summary membership; node/catalog metadata
+    // supplies names, and the selected usage window still gates the topology.
+    for (const group of connectionSummary?.groups ?? []) {
+      if (!group.allDisabled && group.total > 0 && usedInPeriod(group.provider)) {
+        addProvider(group.provider, 'connection')
       }
     }
 
@@ -824,7 +844,6 @@
       onPageChange={loadDetails}
       onRefresh={() => loadDetails(detailsPage)}
       {providerNodes}
-      {connections}
     />
   {/if}
 </div>

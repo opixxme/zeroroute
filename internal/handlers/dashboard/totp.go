@@ -64,7 +64,7 @@ func (h *DashboardHandler) HandleTOTPStatus(w http.ResponseWriter, r *http.Reque
 // secret + otpauth URI and stages it (not enabled yet) until the first code
 // verifies.
 func (h *DashboardHandler) HandleTOTPEnrollStart(w http.ResponseWriter, r *http.Request) {
-	secret, uri, err := auth.GenerateTOTPSecret("dashboard-owner", "ZRouterX")
+	secret, uri, err := auth.GenerateTOTPSecret("dashboard-owner", "ZeroRoute")
 	if err != nil {
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 		return

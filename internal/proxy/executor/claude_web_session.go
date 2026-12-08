@@ -96,7 +96,7 @@ func claudeWebCreateConversation(ctx context.Context, cookie, orgID string) (str
 		"Cookie":       cookie,
 		"Origin":       "https://claude.ai",
 		"Referer":      "https://claude.ai/chat",
-	}, []byte(`{"name":"ZRouterX"}`))
+	}, []byte(`{"name":"ZeroRoute"}`))
 	if err != nil {
 		return "", err
 	}

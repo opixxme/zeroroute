@@ -55,7 +55,7 @@ const (
 	netlifyFunctionName = "relay"
 	netlifyFunctionPath = "/.netlify/functions/relay"
 
-	netlifyRelayUserAgent = "9Router"
+	netlifyRelayUserAgent = "ZeroRoute"
 )
 
 // Digest-deployed functions run no build step, so the bundle is served by the
@@ -132,8 +132,8 @@ const netlifyRelayCode = `exports.handler = async (event) => {
 `
 
 const netlifyIndexHTML = `<!doctype html>
-<html><head><meta charset="utf-8"><title>9Router Relay</title></head>
-<body><p>9Router relay function lives at <code>/.netlify/functions/relay</code>.</p></body></html>
+<html><head><meta charset="utf-8"><title>ZeroRoute Relay</title></head>
+<body><p>ZeroRoute relay function lives at <code>/.netlify/functions/relay</code>.</p></body></html>
 `
 
 // ─── Minimal stored (uncompressed) ZIP writer ───────────────────────────

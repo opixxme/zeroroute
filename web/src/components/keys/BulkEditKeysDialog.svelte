@@ -25,18 +25,18 @@
   // "Budget counted in" select, whose "All set limits" choice sends an
   // explicit empty string to clear the choice back to "not chosen".
   let limitKind = $state<BulkLimitKindChoice>('unchanged')
-  let dailyCostLimit = $state('')
-  let requestLimit = $state('')
-  let requestResetInterval = $state('')
-  let tokenQuota = $state('')
-  let rateLimitRpm = $state('')
-  let rateLimitTpm = $state('')
-  let rateLimitConcurrency = $state('')
-  let queueTimeoutMs = $state('')
-  let limitMicros = $state('')
-  let limitTokens = $state('')
+  let dailyCostLimit = $state<number | '' | undefined>('')
+  let requestLimit = $state<number | '' | undefined>('')
+  let requestResetInterval = $state<number | '' | undefined>('')
+  let tokenQuota = $state<number | '' | undefined>('')
+  let rateLimitRpm = $state<number | '' | undefined>('')
+  let rateLimitTpm = $state<number | '' | undefined>('')
+  let rateLimitConcurrency = $state<number | '' | undefined>('')
+  let queueTimeoutMs = $state<number | '' | undefined>('')
+  let limitMicros = $state<number | '' | undefined>('')
+  let limitTokens = $state<number | '' | undefined>('')
   let budgetPeriod = $state('')
-  let alertPct = $state('')
+  let alertPct = $state<number | '' | undefined>('')
   let hardCutoff = $state<BulkTriState>('unchanged')
   let expiresAt = $state('')
   let planId = $state('')
@@ -79,18 +79,18 @@
   function form(): BulkKeysForm {
     return {
       limitKind,
-      dailyCostLimit,
-      requestLimit,
-      requestResetInterval,
-      tokenQuota,
-      rateLimitRpm,
-      rateLimitTpm,
-      rateLimitConcurrency,
-      queueTimeoutMs,
-      limitMicros,
-      limitTokens,
+      dailyCostLimit: String(dailyCostLimit ?? ''),
+      requestLimit: String(requestLimit ?? ''),
+      requestResetInterval: String(requestResetInterval ?? ''),
+      tokenQuota: String(tokenQuota ?? ''),
+      rateLimitRpm: String(rateLimitRpm ?? ''),
+      rateLimitTpm: String(rateLimitTpm ?? ''),
+      rateLimitConcurrency: String(rateLimitConcurrency ?? ''),
+      queueTimeoutMs: String(queueTimeoutMs ?? ''),
+      limitMicros: String(limitMicros ?? ''),
+      limitTokens: String(limitTokens ?? ''),
       budgetPeriod,
-      alertPct,
+      alertPct: String(alertPct ?? ''),
       hardCutoff,
       expiresAt,
       planId,

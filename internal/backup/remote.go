@@ -174,7 +174,7 @@ func pushGithub(ctx context.Context, r db.AutoBackupRemote, payload []byte) erro
 	}
 
 	payloadBody := map[string]any{
-		"message": "zrouterx auto-backup " + time.Now().UTC().Format("2006-01-02T15:04:05Z"),
+		"message": "ZeroRoute auto-backup " + time.Now().UTC().Format("2006-01-02T15:04:05Z"),
 		"content": base64.StdEncoding.EncodeToString(payload),
 		"branch":  branch,
 	}

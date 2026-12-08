@@ -178,7 +178,7 @@ func menuText() string {
 		state = fmt.Sprintf("\x1b[32mrunning (pid %d)\x1b[0m", pid)
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "\n  %s v%s (%s/%s)\n", binaryName(), updater.CurrentVersion, runtime.GOOS, runtime.GOARCH)
+	fmt.Fprintf(&b, "\n  ZeroRoute v%s (%s/%s)\n", updater.CurrentVersion, runtime.GOOS, runtime.GOARCH)
 	fmt.Fprintf(&b, "  Server: %s  [%s]\n\n", daemonURL(), state)
 	b.WriteString("  1) Open dashboard (Web UI)\n")
 	b.WriteString("  2) Start in background\n")
@@ -342,7 +342,7 @@ func (m menuModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m menuModel) View() string {
 	var b strings.Builder
 	b.WriteString("\n")
-	fmt.Fprintf(&b, "  %s v%s (%s/%s)\n", binaryName(), updater.CurrentVersion, runtime.GOOS, runtime.GOARCH)
+	fmt.Fprintf(&b, "  ZeroRoute v%s (%s/%s)\n", updater.CurrentVersion, runtime.GOOS, runtime.GOARCH)
 
 	state := menuDown.Render("stopped")
 	if pid := daemon.RunningPID(); pid != 0 {

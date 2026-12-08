@@ -2,17 +2,17 @@
 <!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import { t } from './lib/i18n.svelte'
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { Loader2 } from 'lucide-svelte'
   import {
     api,
-    getStoredAPIKey,
     onUnauthorized,
     type APIKey,
     type Combo,
-    type ProviderConnection,
+    type GatewayOverview,
+    type ConnectionSummary,
     type ProviderNode,
-    type Settings
+    type Settings,
   } from './api/client'
   import { parseProviderShareHash, type ProviderShareLink } from './lib/providerShare'
   import LoginView from './components/LoginView.svelte'
@@ -37,6 +37,7 @@
   import { parseMediaProvider, parseProviderId, pathToTab, providerPath, mediaProviderPath, TAB_ROUTES, type ActiveTab, type MediaProviderRoute } from './lib/router'
   import { PROVIDER_CATALOG, loadProviderCatalog } from './lib/providers'
   import { getIconPath, type ProviderStatusFilter } from './components/connections/types'
+  import { createConnectionRefresh } from './components/connections/connectionRefresh'
   import { isNavHidden, NAV_ORDER, normalizeHiddenNav, normalizeNavOrder } from './lib/nav'
   import { setHiddenNavEntries } from './lib/navVisibility.svelte'
   import { loadPinnedNavEntries } from './lib/navFavorites.svelte'
@@ -45,9 +46,11 @@
   import { applyAnimationLevel } from './lib/displayPrefs'
 
   let activeTab = $state<ActiveTab>(
-    typeof window !== 'undefined' ? pathToTab(window.location.pathname) : 'endpoint'
+    typeof window !== 'undefined' ? pathToTab(window.location.pathname) : 'dashboard'
   )
-  let connections = $state<ProviderConnection[]>([])
+  // Navigation needs provider counts, never the complete credential inventory.
+  let connectionSummary = $state.raw<ConnectionSummary>({ groups: [], health: { total: 0, alive: 0, dead: 0, noKey: 0 } })
+  let refreshRevision = $state(0)
   let providerNodes = $state<ProviderNode[]>([])
   // Provider-list status filter, lifted here so the health cards on the
   // landing page can open the providers tab pre-filtered.
@@ -55,6 +58,7 @@
   let combos = $state<Combo[]>([])
   let apiKeys = $state<APIKey[]>([])
   let settings = $state<Settings>({})
+  let gatewayOverview = $state<GatewayOverview | null>(null)
   // True once the boot fetch has resolved, so the visibility guard can tell
   // "this deployment stores no hide list" from "the list has not arrived yet".
   let settingsLoaded = $state(false)
@@ -73,9 +77,7 @@
   // that renders nothing.
   $effect(() => loadPinnedNavEntries(NAV_ORDER))
 
-  // A hidden tab must not stay reachable by its own URL: the panel promises the
-  // entry is gone, and a bookmark or a back navigation would otherwise reopen
-  // it. Endpoint & Key is never hideable, so the redirect always terminates.
+  // Hidden destinations return to the always-visible Dashboard.
   //
   // The guard waits for the boot fetch: until it resolves `settings` is empty,
   // so the fallback list would bounce a deep link to an entry the operator has
@@ -83,7 +85,7 @@
   $effect(() => {
     if (!settingsLoaded) return
     if (isNavHidden(activeTab, hiddenNav)) {
-      navigate('endpoint', true)
+      navigate('dashboard', true)
     }
   })
 
@@ -169,41 +171,94 @@
     }
   }
 
-  async function loadData() {
-    // The provider catalog is the one input no provider view can render without:
-    // every card reads its icon, colour and category from it. It is fetched
-    // here, inside the authenticated branch, rather than at module scope,
-    // because an unauthenticated fetch answers 401 and leaves the catalog empty
-    // for the whole session — the login page does not need it, and a fresh
-    // install would render an error where the login form belongs.
-    try {
-      await loadProviderCatalog()
-    } catch (err) {
-      console.error('provider catalog failed to load', err)
-    }
-    catalogReady = true
-    try {
-      const [connsRes, nodesRes, combosRes, keysRes, settingsRes] = await Promise.all([
-        api.getConnections().catch(() => []),
-        api.getProviderNodes().catch(() => []),
-        api.getCombos().catch(() => []),
-        api.getApiKeys().catch(() => []),
-        api.getSettings().catch(() => ({})),
-      ])
-      connections = connsRes
-      providerNodes = nodesRes
-      combos = combosRes
-      apiKeys = keysRes
-      settings = settingsRes
-      // Every cost surface reads the display currency from the store, so it is
-      // pushed in wherever the settings land.
-      setDisplayCurrency(settingsRes.displayCurrency)
-      setBackgroundAnimation(settingsRes.backgroundAnimation)
-    } finally {
+  let dataLoadGeneration = 0
+  const connectionRefresh = createConnectionRefresh(
+    async () => {
+      const [summary, providerNodes] = await Promise.all([api.getConnectionSummary(), api.getProviderNodes()])
+      return { summary, providerNodes }
+    },
+    (snapshot) => {
+      connectionSummary = snapshot.summary
+      providerNodes = snapshot.providerNodes
+    },
+  )
+
+  function clearSessionData() {
+    dataLoadGeneration++
+    connectionRefresh.clear()
+    connectionSummary = { groups: [], health: { total: 0, alive: 0, dead: 0, noKey: 0 } }
+    providerNodes = []
+    apiKeys = []
+    combos = []
+    gatewayOverview = null
+    settings = {}
+    settingsLoaded = false
+    isLoading = true
+  }
+  const CONNECTION_TABS: ActiveTab[] = [
+    'endpoint', 'connections', 'combos', 'analytics', 'usage-cache', 'usage-compression',
+    'media-embedding', 'media-image', 'media-tts', 'media-stt',
+    'media-video', 'media-systemone', 'media-web',
+  ]
+  const KEY_TABS: ActiveTab[] = [
+    'cli-tools', 'media-embedding', 'media-image', 'media-tts',
+    'media-stt', 'media-video', 'media-systemone', 'media-web',
+  ]
+  const COMBO_TABS: ActiveTab[] = [
+    'combos', 'media-embedding', 'media-image', 'media-tts', 'media-stt',
+    'media-video', 'media-systemone', 'media-web',
+  ]
+
+  async function loadData(tab: ActiveTab = activeTab, forceConnections = true) {
+    const generation = ++dataLoadGeneration
+    const readsConnections = CONNECTION_TABS.includes(tab)
+    if (forceConnections) refreshRevision++
+    const readsKeys = KEY_TABS.includes(tab)
+    if (!readsKeys) apiKeys = []
+    // Apply shell preferences as soon as they arrive, not after the potentially
+    // large credential snapshot. Navigation can leave that read running safely.
+    const settingsRead = api.getSettings().then((value) => {
+      if (generation !== dataLoadGeneration) return
+      settings = value
       settingsLoaded = true
-      isLoading = false
+      setDisplayCurrency(value.displayCurrency)
+      setBackgroundAnimation(value.backgroundAnimation)
+    })
+    const overviewRead = api.getGatewayOverview().then((overview) => {
+      if (generation === dataLoadGeneration) gatewayOverview = overview
+    }).catch(() => {})
+    try {
+      const [, , , combosRes, keysRes] = await Promise.all([
+        settingsRead,
+        overviewRead,
+        readsConnections ? connectionRefresh.refresh(forceConnections) : Promise.resolve(),
+        COMBO_TABS.includes(tab) ? api.getCombos() : Promise.resolve(null),
+        readsKeys ? api.getApiKeys() : Promise.resolve(null),
+        readsConnections || tab === 'keys' ? loadProviderCatalog() : Promise.resolve(),
+      ])
+      if (generation !== dataLoadGeneration) return
+      if (combosRes) combos = combosRes
+      if (keysRes) apiKeys = keysRes
+      if (readsConnections || tab === 'keys') catalogReady = true
+    } catch (err) {
+      if (generation === dataLoadGeneration) {
+        notifications.error(err instanceof Error ? err.message : 'Page data could not be loaded.')
+      }
+    } finally {
+      if (generation === dataLoadGeneration) {
+        settingsLoaded = true
+        isLoading = false
+      }
     }
   }
+
+  $effect(() => {
+    const tab = activeTab
+    if (isAuthChecking || (requireLogin && !isAuthenticatedState) || tab === 'login' || isOAuthCallback) return
+    // Only the destination/auth state should retrigger navigation loads. Snapshot
+    // updates and freshness checks inside the loader are not effect dependencies.
+    void untrack(() => loadData(tab, false))
+  })
 
   async function checkAuth() {
     try {
@@ -259,6 +314,7 @@
     }
     window.addEventListener('keydown', handlePaletteShortcut)
     const unsubscribeUnauthorized = onUnauthorized(() => {
+      clearSessionData()
       isAuthenticatedState = false
       requireLogin = true
       if (activeTab !== 'login') {
@@ -273,9 +329,8 @@
         }
       } else {
         if (activeTab === 'login') {
-          navigate('endpoint', true)
+          navigate('dashboard', true)
         }
-        loadData()
       }
     })
 
@@ -291,57 +346,28 @@
     }
     window.addEventListener('popstate', handlePopState)
 
-    // Tabs whose own content is drawn from `connections` / `providerNodes`.
-    // Every other tab (Usage, Quota, Token Saver, Settings, …) renders
-    // nothing from these lists, so the poll below would be re-fetching 28 KB
-    // every ten seconds for a page that cannot change.
-    const READS_CONNECTIONS: ActiveTab[] = [
-      'endpoint',
-      'connections',
-      'combos',
-      'proxy-pools',
-      'media-embedding',
-      'media-image',
-      'media-tts',
-      'media-stt',
-      'media-video',
-      'media-systemone',
-      'media-web',
-    ]
-    const interval = setInterval(async () => {
+    // Visible list consumers share the navigation cache and in-flight request.
+    // Large inventories remain capped at one background attempt per 30 seconds.
+    const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return
       if (requireLogin && !isAuthenticatedState) return
-      // A tab that does not draw these lists gets them from the navigation
-      // that leaves it: `loadData()` runs on the way in, so the poll only has
-      // to keep an already-visible list fresh.
-      if (!READS_CONNECTIONS.includes(activeTab)) return
-      try {
-        const [connsRes, nodesRes] = await Promise.all([
-          api.getConnections().catch(() => null),
-          api.getProviderNodes().catch(() => null)
-        ])
-        if (connsRes) connections = connsRes
-        if (nodesRes) providerNodes = nodesRes
-      } catch {
-        // silent refresh error
-      }
+      if (!CONNECTION_TABS.includes(activeTab)) return
+      void connectionRefresh.poll().catch(() => {
+        // Keep the last successful snapshot on a silent background refresh error.
+      })
     }, 10000)
 
     return () => {
       clearInterval(interval)
+      connectionRefresh.clear()
       window.removeEventListener('popstate', handlePopState)
       window.removeEventListener('keydown', handlePaletteShortcut)
       unsubscribeUnauthorized()
     }
   })
 
-  let activeConnectionsCount = $derived(connections.filter((c) => c.isActive === 1).length)
-  // Connections whose last probe or request failed. `lastError` is what the
-  // detail page reads, so the badge counts the same thing the operator would
-  // see there rather than a second opinion about health.
-  let failingConnections = $derived(
-    connections.filter((c) => c.isActive === 1 && !!c.lastError).length
-  )
+  let activeConnectionsCount = $derived(gatewayOverview?.activeConnections)
+  let failingConnections = $derived(gatewayOverview?.failingConnections)
   let selectedMediaCatalogItem = $derived.by(() => {
     if (!selectedMedia || !catalogReady) return null
     return PROVIDER_CATALOG.find((p) => p.id === selectedMedia!.providerId) || null
@@ -364,8 +390,10 @@
     }
   })
   const pageMeta: Record<ActiveTab, { title: string; description: string }> = {
-    login: { title: 'Login', description: 'Authenticate to access ZRouterX' },
-    endpoint: { title: 'Endpoint & Key', description: 'API endpoint and key configuration' },
+    login: { title: 'Login', description: 'Authenticate to access ZeroRoute' },
+    dashboard: { title: 'Dashboard', description: 'Gateway overview — without credentials' },
+    keys: { title: 'Key Management', description: 'Manage client access to ZeroRoute, not provider credentials' },
+    endpoint: { title: 'Endpoints & Tunnels', description: 'API endpoints, tunnels and access settings' },
     connections: { title: 'Providers & Endpoints', description: 'Manage your AI provider connections' },
     combos: { title: 'Combo & Routing', description: 'Model combos and failover strategies' },
     // The two moved tabs are sections of the Usage page, so the TopBar keeps
@@ -383,7 +411,7 @@
     'media-systemone': { title: 'System One', description: 'Structured state evaluation models' },
     'media-web': { title: 'Web Fetch & Search', description: 'Configure web search and scrape tools' },
     'proxy-pools': { title: 'Proxy Pools', description: 'Manage your proxy pool configurations' },
-    skills: { title: 'Agent Skills', description: 'Copy a link and paste to your AI to use ZRouterX — no install needed' },
+    skills: { title: 'Agent Skills', description: 'Connect your AI agent to ZeroRoute' },
     'console-log': { title: 'Console Log', description: 'Live server console output' },
     terminal: { title: 'Console Log', description: 'Live server console output' },
     settings: { title: 'Settings', description: 'Manage your preferences and configuration' },
@@ -454,9 +482,8 @@
     onSuccess={() => {
       isAuthenticatedState = true
       justLoggedOut = false
-      loadData()
       if (activeTab === 'login') {
-        navigate('endpoint')
+        navigate('dashboard')
       }
     }}
   />
@@ -495,8 +522,8 @@
         onClose={() => (pendingAddLinks = [])}
         onDone={(prov, added, skipped) => {
           pendingAddLinks = []
-          loadData()
           navigate('connections', false, prov)
+          void loadData('connections')
           if (added > 0 || skipped > 0) {
             notifications.success(`${added} model(s) added to ${prov}${skipped ? `, ${skipped} skipped` : ''}`)
           } else {
@@ -543,11 +570,12 @@
           navigate(tab, replace, null)
         }}
         activeConnections={activeConnectionsCount}
-        totalConnections={connections.length}
-        comboCount={combos.length}
-        apiKeyCount={apiKeys.length}
+        totalConnections={gatewayOverview?.totalConnections}
+        comboCount={gatewayOverview?.comboCount}
+        apiKeyCount={gatewayOverview?.apiKeyCount}
         failingConnections={failingConnections}
         onClose={() => (isMobileMenuOpen = false)}
+        gatewayAvailable={gatewayOverview !== null}
         bind:showUpdateModal={isUpdateModalOpen}
         bind:updateInfo={systemUpdateInfo}
         hiddenNav={hiddenNav}
@@ -597,6 +625,7 @@
         onBackToProviders={() => navigate('connections', false, null)}
         onMenuClick={() => (isMobileMenuOpen = !isMobileMenuOpen)}
         onLogout={() => {
+          clearSessionData()
           isAuthenticatedState = false
           justLoggedOut = true
           navigate('login')
@@ -629,18 +658,22 @@
           {#if isLoading}
             <div class="flex flex-col items-center justify-center h-[70vh] gap-3 text-text-muted">
               <Loader2 class="w-7 h-7 animate-spin text-brand-500" />
-              <span class="font-code text-xs">{t('Connecting to ZRouterX Localhost Gateway (:20128)...')}</span>
+              <span class="font-code text-xs">{t('Loading ZeroRoute…')}</span>
             </div>
           {:else}
-            {#if showOnboarding && activeTab === 'endpoint'}
+            {#if showOnboarding && activeTab === 'dashboard'}
               {#await import('./components/OnboardingWizard.svelte')}
                 <div class="rounded-xl border border-border p-4 mb-6 animate-pulse h-24" aria-hidden="true"></div>
               {:then mod}
                 <mod.default />
               {/await}
             {/if}
-            {#if activeTab === 'endpoint'}
-              <LazyView load={() => import('./components/EndpointView.svelte')} {apiKeys} {settings} {connections} onRefresh={loadData} navigate={(tab: ActiveTab) => navigate(tab)} onSelectProviderStatus={(filter: ProviderStatusFilter) => { providerStatusFilter = filter; navigate('connections') }} />
+            {#if activeTab === 'dashboard'}
+              <LazyView load={() => import('./components/DashboardView.svelte')} overview={gatewayOverview} onOverview={(value: GatewayOverview) => (gatewayOverview = value)} navigate={(tab: ActiveTab) => navigate(tab)} />
+            {:else if activeTab === 'keys'}
+              <LazyView load={() => import('./components/KeyManagementView.svelte')} {apiKeys} {refreshRevision} onRefresh={loadData} />
+            {:else if activeTab === 'endpoint'}
+              <LazyView load={() => import('./components/EndpointView.svelte')} {settings} health={connectionSummary.health} onRefresh={loadData} navigate={(tab: ActiveTab) => navigate(tab)} onSelectProviderStatus={(filter: ProviderStatusFilter) => { providerStatusFilter = filter; navigate('connections') }} />
             {:else if activeTab === 'connections'}
               {#await import('./components/connections/ConnectionsView.svelte')}
                 <div class="flex min-h-[60vh] items-center justify-center text-text-muted">
@@ -649,7 +682,8 @@
               {:then mod}
                 {@const View = mod.default}
                 <View
-                  {connections}
+                  {connectionSummary}
+                  {refreshRevision}
                   {providerNodes}
                   onRefresh={loadData}
                   bind:selectedProviderId
@@ -666,80 +700,80 @@
                 </div>
               {:then mod}
                 {@const View = mod.default}
-                <View {combos} {connections} {providerNodes} onRefresh={loadData} bind:isCreatingOpen={isCreateComboOpen} />
+                <View {combos} {connectionSummary} {providerNodes} onRefresh={loadData} bind:isCreatingOpen={isCreateComboOpen} />
               {/await}
             {:else if activeTab === 'analytics' || activeTab === 'usage-cache' || activeTab === 'usage-compression'}
               <!-- Cache and Compression Analytics are Usage sections (#200);
                    AnalyticsView renders all four sections under one header. -->
-              <LazyView load={() => import('./components/analytics/AnalyticsView.svelte')} {connections} {providerNodes} tab={activeTab} onNavigate={(next: ActiveTab) => navigate(next)} />
+              <LazyView load={() => import('./components/analytics/AnalyticsView.svelte')} {connectionSummary} {providerNodes} tab={activeTab} onNavigate={(next: ActiveTab) => navigate(next)} />
             {:else if activeTab === 'quota'}
-              <LazyView load={() => import('./components/QuotaTrackerView.svelte')} {connections} />
+              <LazyView load={() => import('./components/QuotaTrackerView.svelte')} />
             {:else if activeTab === 'token-saver'}
               <LazyView load={() => import('./components/TokenSaverView.svelte')} {settings} onRefresh={loadData} />
             {:else if activeTab === 'cli-tools'}
               <LazyView load={() => import('./components/CliToolsView.svelte')} {apiKeys} onRefresh={loadData} />
             {:else if activeTab === 'media-embedding'}
               {#if selectedMedia && selectedMediaCatalogItem}
-                <LazyView load={() => import('./components/media/MediaProviderDetail.svelte')} provider={selectedMediaCatalogItem} kind="embedding" {connections} {apiKeys} {settings} onBack={() => {
+                <LazyView load={() => import('./components/media/MediaProviderDetail.svelte')} provider={selectedMediaCatalogItem} kind="embedding" {connectionSummary} {refreshRevision} {apiKeys} {settings} onBack={() => {
                   selectedMedia = null
                   navigate('media-embedding')
                 }} onRefresh={loadData} />
               {:else}
-                <LazyView load={() => import('./components/media/MediaKindView.svelte')} kind="embedding" {connections} {apiKeys} {settings} {combos} onRefresh={loadData} onSelectProvider={(k: string, id: string) => navigateMediaProvider(k, id)} />
+                <LazyView load={() => import('./components/media/MediaKindView.svelte')} kind="embedding" {connectionSummary} {refreshRevision} {apiKeys} {settings} {combos} onRefresh={loadData} onSelectProvider={(k: string, id: string) => navigateMediaProvider(k, id)} />
               {/if}
             {:else if activeTab === 'media-image'}
               {#if selectedMedia && selectedMediaCatalogItem}
-                <LazyView load={() => import('./components/media/MediaProviderDetail.svelte')} provider={selectedMediaCatalogItem} kind="image" {connections} {apiKeys} {settings} onBack={() => {
+                <LazyView load={() => import('./components/media/MediaProviderDetail.svelte')} provider={selectedMediaCatalogItem} kind="image" {connectionSummary} {refreshRevision} {apiKeys} {settings} onBack={() => {
                   selectedMedia = null
                   navigate('media-image')
                 }} onRefresh={loadData} />
               {:else}
-                <LazyView load={() => import('./components/media/MediaKindView.svelte')} kind="image" {connections} {apiKeys} {settings} {combos} onRefresh={loadData} onSelectProvider={(k: string, id: string) => navigateMediaProvider(k, id)} />
+                <LazyView load={() => import('./components/media/MediaKindView.svelte')} kind="image" {connectionSummary} {refreshRevision} {apiKeys} {settings} {combos} onRefresh={loadData} onSelectProvider={(k: string, id: string) => navigateMediaProvider(k, id)} />
               {/if}
             {:else if activeTab === 'media-tts'}
               {#if selectedMedia && selectedMediaCatalogItem}
-                <LazyView load={() => import('./components/media/MediaProviderDetail.svelte')} provider={selectedMediaCatalogItem} kind="tts" {connections} {apiKeys} {settings} onBack={() => {
+                <LazyView load={() => import('./components/media/MediaProviderDetail.svelte')} provider={selectedMediaCatalogItem} kind="tts" {connectionSummary} {refreshRevision} {apiKeys} {settings} onBack={() => {
                   selectedMedia = null
                   navigate('media-tts')
                 }} onRefresh={loadData} />
               {:else}
-                <LazyView load={() => import('./components/media/MediaKindView.svelte')} kind="tts" {connections} {apiKeys} {settings} {combos} onRefresh={loadData} onSelectProvider={(k: string, id: string) => navigateMediaProvider(k, id)} />
+                <LazyView load={() => import('./components/media/MediaKindView.svelte')} kind="tts" {connectionSummary} {refreshRevision} {apiKeys} {settings} {combos} onRefresh={loadData} onSelectProvider={(k: string, id: string) => navigateMediaProvider(k, id)} />
               {/if}
             {:else if activeTab === 'media-stt'}
               {#if selectedMedia && selectedMediaCatalogItem}
-                <LazyView load={() => import('./components/media/MediaProviderDetail.svelte')} provider={selectedMediaCatalogItem} kind="stt" {connections} {apiKeys} {settings} onBack={() => {
+                <LazyView load={() => import('./components/media/MediaProviderDetail.svelte')} provider={selectedMediaCatalogItem} kind="stt" {connectionSummary} {refreshRevision} {apiKeys} {settings} onBack={() => {
                   selectedMedia = null
                   navigate('media-stt')
                 }} onRefresh={loadData} />
               {:else}
-                <LazyView load={() => import('./components/media/MediaKindView.svelte')} kind="stt" {connections} {apiKeys} {settings} {combos} onRefresh={loadData} onSelectProvider={(k: string, id: string) => navigateMediaProvider(k, id)} />
+                <LazyView load={() => import('./components/media/MediaKindView.svelte')} kind="stt" {connectionSummary} {refreshRevision} {apiKeys} {settings} {combos} onRefresh={loadData} onSelectProvider={(k: string, id: string) => navigateMediaProvider(k, id)} />
               {/if}
             {:else if activeTab === 'media-video'}
               {#if selectedMedia && selectedMediaCatalogItem}
-                <LazyView load={() => import('./components/media/MediaProviderDetail.svelte')} provider={selectedMediaCatalogItem} kind="video" {connections} {apiKeys} {settings} onBack={() => {
+                <LazyView load={() => import('./components/media/MediaProviderDetail.svelte')} provider={selectedMediaCatalogItem} kind="video" {connectionSummary} {refreshRevision} {apiKeys} {settings} onBack={() => {
                   selectedMedia = null
                   navigate('media-video')
                 }} onRefresh={loadData} />
               {:else}
-                <LazyView load={() => import('./components/media/MediaKindView.svelte')} kind="video" {connections} {apiKeys} {settings} {combos} onRefresh={loadData} onSelectProvider={(k: string, id: string) => navigateMediaProvider(k, id)} />
+                <LazyView load={() => import('./components/media/MediaKindView.svelte')} kind="video" {connectionSummary} {refreshRevision} {apiKeys} {settings} {combos} onRefresh={loadData} onSelectProvider={(k: string, id: string) => navigateMediaProvider(k, id)} />
               {/if}
             {:else if activeTab === 'media-systemone'}
               {#if selectedMedia && selectedMediaCatalogItem}
-                <LazyView load={() => import('./components/media/MediaProviderDetail.svelte')} provider={selectedMediaCatalogItem} kind={selectedMedia.kind as any} {connections} {apiKeys} {settings} onBack={() => {
+                <LazyView load={() => import('./components/media/MediaProviderDetail.svelte')} provider={selectedMediaCatalogItem} kind={selectedMedia.kind as any} {connectionSummary} {refreshRevision} {apiKeys} {settings} onBack={() => {
                   selectedMedia = null
                   navigate('media-systemone')
                 }} onRefresh={loadData} />
               {:else}
-                <LazyView load={() => import('./components/media/MediaKindView.svelte')} kind="systemone" {connections} {apiKeys} {settings} {combos} onRefresh={loadData} onSelectProvider={(k: string, id: string) => navigateMediaProvider(k, id)} />
+                <LazyView load={() => import('./components/media/MediaKindView.svelte')} kind="systemone" {connectionSummary} {refreshRevision} {apiKeys} {settings} {combos} onRefresh={loadData} onSelectProvider={(k: string, id: string) => navigateMediaProvider(k, id)} />
               {/if}
             {:else if activeTab === 'media-web'}
               {#if selectedMedia && selectedMediaCatalogItem}
-                <LazyView load={() => import('./components/media/MediaProviderDetail.svelte')} provider={selectedMediaCatalogItem} kind={selectedMedia.kind as any} {connections} {apiKeys} {settings} onBack={() => {
+                <LazyView load={() => import('./components/media/MediaProviderDetail.svelte')} provider={selectedMediaCatalogItem} kind={selectedMedia.kind as any} {connectionSummary} {refreshRevision} {apiKeys} {settings} onBack={() => {
                   selectedMedia = null
                   navigate('media-web')
                 }} onRefresh={loadData} />
               {:else}
-                <LazyView load={() => import('./components/media/MediaWebView.svelte')} {connections} {combos} onRefresh={loadData} onSelectProvider={(kind: string, id: string) => navigateMediaProvider(kind, id)} />
+                <LazyView load={() => import('./components/media/MediaWebView.svelte')} {connectionSummary} {combos} onRefresh={loadData} onSelectProvider={(kind: string, id: string) => navigateMediaProvider(kind, id)} />
               {/if}
             {:else if activeTab === 'proxy-pools'}
               <LazyView load={() => import('./components/ProxyPoolsView.svelte')} />
@@ -769,7 +803,7 @@
             <!-- FASE UI-GLEPH: the tagline the rebrand had to keep, one mono
                  line at the foot of every dashboard page (spec §4). -->
             <footer class="mt-10 border-t border-[var(--app-border)] pt-4 pb-2 text-center">
-              <span class="font-code text-[10px] tracking-[0.18em] text-[var(--app-text-subtle)]">{t('ZRouterX — Native Go Gateway')}</span>
+              <span class="font-code text-[10px] tracking-[0.18em] text-[var(--app-text-subtle)]">{t('ZeroRoute — Native Go Gateway')}</span>
             </footer>
           {/if}
         </div>

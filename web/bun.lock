@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "web",
+      "name": "zeroroute-web",
       "dependencies": {
         "marked": "^18.0.14",
       },

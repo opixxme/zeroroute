@@ -5,24 +5,39 @@ section: Contributing
 ---
 # Owner & Contributors
 
-zrouterx is built in the open. This page lists everyone whose commit landed
-in the repository, with the profile photo and username each person uses on
-GitHub. The list is generated from the GitHub API, so it is the same one
-GitHub shows on the repository's contributors page.
+ZeroRoute is maintained by **opixxme** at **opixxme/zeroroute**. It is a fork of
+**zaiyin/zrouterx**, continuing Muhammad Dian's (**yanstd888**) 9RouterX Go port.
+Current maintenance does not replace the original authorship or copyright notices;
+see [ATTRIBUTION.md](https://github.com/opixxme/zeroroute/blob/main/ATTRIBUTION.md).
 
-Contribution counts are what the API reports for the default branch. They are
-shown because they are the reason the order below is what it is — not as a
-score.
+The contributor cards below preserve an inherited GitHub API snapshot, including
+the original port authors and their reported commit counts. They are acknowledgments,
+not a live contributor ranking for this fork.
 
 <div class="contrib-grid">
 
   <div class="contrib-card owner">
-    <img src="https://github.com/yanstd888.png?size=400" alt="Muhammad Dian" loading="lazy" decoding="async" width="88" height="88" />
+    <img src="https://github.com/opixxme.png?size=400" alt="opixxme" loading="lazy" decoding="async" width="88" height="88" />
+    <div>
+      <p class="contrib-name"><a href="https://github.com/opixxme">opixxme</a></p>
+      <p class="contrib-login">@opixxme</p>
+      <p class="contrib-count">Current ZeroRoute maintainer and repository owner</p>
+    </div>
+  </div>
+
+  <div class="contrib-card">
+    <img src="https://github.com/zaiyin.png?size=200" alt="zaiyin" loading="lazy" decoding="async" width="64" height="64" />
+    <p class="contrib-name"><a href="https://github.com/zaiyin">zaiyin</a></p>
+    <p class="contrib-login">@zaiyin</p>
+    <p class="contrib-count">Maintainer of the predecessor ZRouterX fork</p>
+  </div>
+
+  <div class="contrib-card">
+    <img src="https://github.com/yanstd888.png?size=200" alt="Muhammad Dian" loading="lazy" decoding="async" width="64" height="64" />
     <div>
       <p class="contrib-name"><a href="https://github.com/yanstd888">Muhammad Dian</a></p>
       <p class="contrib-login">@yanstd888</p>
-      <p class="contrib-count">Maintainer of the 9RouterX fork</p>
-      <p class="contrib-count">repository owner</p>
+      <p class="contrib-count">Original 9RouterX Go port and modifications</p>
     </div>
   </div>
 

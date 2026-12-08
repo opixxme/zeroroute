@@ -497,6 +497,8 @@ type detailListItem struct {
 	Latency      map[string]int64 `json:"latency"`
 	Tokens       map[string]any   `json:"tokens"`
 	Account      string           `json:"account,omitempty"`
+	ConnName     string           `json:"connName,omitempty"`
+	ConnEmail    string           `json:"connEmail,omitempty"`
 	Cost         float64          `json:"cost,omitempty"`
 	Combo        string           `json:"combo,omitempty"`
 	Protocol     string           `json:"protocol,omitempty"`
@@ -529,8 +531,22 @@ func HandleRequestDetails(repo *db.Repo) http.HandlerFunc {
 			return
 		}
 
+		ids := make([]string, 0, len(rows))
+		for _, row := range rows {
+			if row.ConnectionID != "" && row.ConnName == "" && row.ConnEmail == "" && (row.Account == "" || row.Account == row.ConnectionID) {
+				ids = append(ids, row.ConnectionID)
+			}
+		}
+		labels, err := repo.GetConnectionLabels(r.Context(), ids)
+		if err != nil {
+			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
 		details := make([]detailListItem, 0, len(rows))
 		for _, row := range rows {
+			if label, ok := labels[row.ConnectionID]; ok && row.ConnName == "" && row.ConnEmail == "" && (row.Account == "" || row.Account == row.ConnectionID) {
+				row.ConnName, row.ConnEmail = label.Name, label.Email
+			}
 			details = append(details, newDetailListItem(row))
 		}
 
@@ -576,6 +592,15 @@ func newDetailListItem(row db.RequestDetailListRow) detailListItem {
 		tokens["cached_tokens"] = float64(translator.CachedTokensFromJSON(rawTokens))
 	}
 	account := row.Account
+	if account == "" || account == row.ConnectionID {
+		if row.ConnName != "" {
+			account = row.ConnName
+		} else if row.ConnEmail != "" {
+			account = row.ConnEmail
+		} else {
+			account = ""
+		}
+	}
 	if account == "" {
 		if row.ConnectionID != "" {
 			account = row.ConnectionID
@@ -597,6 +622,8 @@ func newDetailListItem(row db.RequestDetailListRow) detailListItem {
 		Latency:      map[string]int64{"ttft": row.LatencyTTFT, "total": row.LatencyTotal},
 		Tokens:       tokens,
 		Account:      account,
+		ConnName:     row.ConnName,
+		ConnEmail:    row.ConnEmail,
 		Cost:         row.Cost,
 		Combo:        row.Combo,
 		Protocol:     protocol,
@@ -639,6 +666,32 @@ func HandleRequestDetail(repo *db.Repo) http.HandlerFunc {
 		if tokens, ok := item["tokens"].(map[string]any); ok {
 			if rawTokens, marshalErr := json.Marshal(tokens); marshalErr == nil {
 				tokens["cached_tokens"] = float64(translator.CachedTokensFromJSON(rawTokens))
+			}
+		}
+		connectionID, _ := item["connectionId"].(string)
+		account, _ := item["account"].(string)
+		name, _ := item["connName"].(string)
+		email, _ := item["connEmail"].(string)
+		if account == "" || account == connectionID {
+			if name != "" {
+				item["account"] = name
+			} else if email != "" {
+				item["account"] = email
+			}
+		}
+		if connectionID != "" && name == "" && email == "" && (account == "" || account == connectionID) {
+			labels, err := repo.GetConnectionLabels(r.Context(), []string{connectionID})
+			if err != nil {
+				handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			if label, ok := labels[connectionID]; ok {
+				item["connName"], item["connEmail"] = label.Name, label.Email
+				if label.Name != "" {
+					item["account"] = label.Name
+				} else if label.Email != "" {
+					item["account"] = label.Email
+				}
 			}
 		}
 

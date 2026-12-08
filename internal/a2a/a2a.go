@@ -65,8 +65,8 @@ const (
 
 // Agent identity advertised on the Agent Card and the health skill.
 const (
-	agentName        = "ZRouterX"
-	agentDescription = "ZRouterX read-only gateway agent: API keys, combos, models, usage and resilience state."
+	agentName        = "ZeroRoute"
+	agentDescription = "ZeroRoute read-only gateway agent: API keys, combos, models, usage and resilience state."
 	// protocolVersion is the A2A protocol revision this surface speaks.
 	protocolVersion = "0.3"
 )

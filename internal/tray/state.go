@@ -113,12 +113,12 @@ func (s Snapshot) CanStop() bool {
 func (s Snapshot) Title() string {
 	switch s.State {
 	case StateRunning:
-		return fmt.Sprintf("ZRouterX (Port %d)", s.Port)
+		return fmt.Sprintf("ZeroRoute (Port %d)", s.Port)
 	case StateStopped:
-		return "ZRouterX (Stopped)"
+		return "ZeroRoute (Stopped)"
 	case StatePortConflict:
-		return fmt.Sprintf("ZRouterX (Port %d in use by foreign process (PID %d))", s.Port, s.PID)
+		return fmt.Sprintf("ZeroRoute (Port %d in use by foreign process (PID %d))", s.Port, s.PID)
 	default:
-		return "ZRouterX (Unknown)"
+		return "ZeroRoute (Unknown)"
 	}
 }

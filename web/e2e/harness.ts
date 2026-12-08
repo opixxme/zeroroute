@@ -32,7 +32,9 @@ const REPO_ROOT = resolve(import.meta.dirname, '..', '..')
 // Checked before the spawn, in startDashboard: bun reports a rejected beforeAll
 // as a 5s hook timeout followed by an afterAll crash on the undefined handle,
 // so one missing file used to read as six failures.
-const BINARY = join(REPO_ROOT, process.platform === 'win32' ? 'zrouterx.exe' : 'zrouterx')
+const BINARY = process.env.ZROUTERX_E2E_BINARY
+  ? resolve(process.env.ZROUTERX_E2E_BINARY)
+  : join(REPO_ROOT, process.platform === 'win32' ? 'zrouterx.exe' : 'zrouterx')
 
 export interface Dashboard {
   page: Page
@@ -89,7 +91,7 @@ export async function startDashboard(port: number): Promise<Dashboard> {
   // briefly rewrites itself to "routing..." while the POST is in flight, and
   // to "wait Ns" while the rate limiter holds the key.
   await page.getByRole('button', { name: 'sign in', exact: true }).click()
-  await page.waitForURL('**/dashboard/**')
+  await page.waitForURL((url) => url.pathname === '/dashboard' || url.pathname.startsWith('/dashboard/'))
 
   return {
     page,

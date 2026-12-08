@@ -29,7 +29,6 @@
     pulseProvider = '',
     lastProvider = '',
     errorProvider = '',
-    onRefresh
   }: Props = $props()
 
   // Upstream parity (#4615): an empty list renders an empty state, it does not
@@ -65,8 +64,6 @@
   let isDragging = $state(false)
   let dragStart = { x: 0, y: 0 }
 
-  // Track image load errors to fallback to stylish initials
-  let imageErrors = $state<Record<string, boolean>>({})
 
   // Upstream exact node radius formula:
   // s = providers.length
@@ -111,29 +108,29 @@
       ) {
         // Top quadrant
         sourceX = 0
-        sourceY = -22
+        sourceY = -32
         targetX = x
-        targetY = y + 26
+        targetY = y + 32
         isVertical = true
       } else if (Math.abs(angle - Math.PI / 2) < Math.PI / 4) {
         // Bottom quadrant
         sourceX = 0
-        sourceY = 22
+        sourceY = 32
         targetX = x
-        targetY = y - 26
+        targetY = y - 32
         isVertical = true
       } else if (angle > -Math.PI / 2 && angle < Math.PI / 2) {
         // Right quadrant
-        sourceX = 65
+        sourceX = 32
         sourceY = 0
-        targetX = x - 75
+        targetX = x - 32
         targetY = y
         isVertical = false
       } else {
         // Left quadrant
-        sourceX = -65
+        sourceX = -32
         sourceY = 0
-        targetX = x + 75
+        targetX = x + 32
         targetY = y
         isVertical = false
       }
@@ -146,8 +143,6 @@
         ? `M ${targetX} ${targetY} C ${targetX} ${(sourceY + targetY) / 2}, ${sourceX} ${(sourceY + targetY) / 2}, ${sourceX} ${sourceY}`
         : `M ${targetX} ${targetY} C ${(sourceX + targetX) / 2} ${targetY}, ${(sourceX + targetX) / 2} ${sourceY}, ${sourceX} ${sourceY}`
 
-      const textIcon = (p.name || p.id || '?').slice(0, 2).toUpperCase()
-
       return {
         ...p,
         x,
@@ -157,7 +152,6 @@
         isError,
         path,
         returnPath,
-        textIcon,
         color: p.color || '#6b7280'
       }
     })
@@ -385,76 +379,44 @@
       {/if}
     </svg>
 
-    <!-- HTML Router Node (Center 0, 0) -->
+    <!-- Icon-only gateway, with the same edge boundary in every direction. -->
     <div
-      class="absolute z-10 flex items-center justify-center px-5 py-3 rounded-xl border-2 min-w-[130px] {activeCount > 0 ? 'topology-router-core border-yellow-300 bg-gradient-to-br from-primary/30 via-yellow-400/20 to-cyan-400/25' : 'border-primary bg-primary/5 shadow-md'} pointer-events-auto"
+      class="absolute z-10 flex size-16 items-center justify-center pointer-events-auto"
+      title={t('ZeroRoute')}
       style="left: 0px; top: 0px; transform: translate(-50%, -50%);"
     >
       <img
-        src="/android-chrome-192x192.png"
-        alt="ZRouterX"
-        class="w-6 h-6 mr-2 object-contain {activeCount > 0 ? 'topology-router-icon' : ''}"
+        src="/logo-zeroroute-192.png"
+        alt="ZeroRoute"
+        class="size-16 object-contain {activeCount > 0 ? 'topology-router-icon' : ''}"
         loading="lazy"
         decoding="async"
       />
-      <span class="text-sm font-bold {activeCount > 0 ? 'topology-router-label topology-router-ink' : 'text-primary'}">{t('ZRouterX')}</span>
       {#if activeCount > 0}
-        <span class="ml-2 px-1.5 py-0.5 rounded-full bg-yellow-400 text-black text-xs font-bold topology-router-badge">
+        <span class="absolute -right-2 -top-2 min-w-5 rounded-full bg-primary px-1.5 py-0.5 text-center text-xs font-bold text-white">
           {activeCount}
         </span>
+      {/if}
+      {#if displayProviders.length === 0}
+        <span class="absolute top-full mt-4 whitespace-nowrap text-sm text-text-muted">{t('No providers connected')}</span>
       {/if}
     </div>
     <!-- HTML Provider Nodes -->
     {#each geometry.nodes as node (node.id)}
       <div
-        class="absolute flex items-center gap-2.5 px-4 py-2.5 rounded-lg border-2 transition-all duration-300 bg-bg shadow-sm pointer-events-auto {node.isActive ? 'topology-node-active-bounce' : ''}"
-        style="left: {node.x}px; top: {node.y}px; transform: translate(-50%, -50%); border-color: {node.isActive ? node.color : node.isLast ? 'var(--color-warning)' : 'var(--color-border)'}; box-shadow: {node.isActive ? `0 0 0 2px ${node.color}33` : node.isLast ? '0 0 8px rgba(245, 158, 11, 0.25)' : 'none'}; min-width: 150px;"
+        class="absolute flex size-14 items-center justify-center pointer-events-auto"
+        style="left: {node.x}px; top: {node.y}px; transform: translate(-50%, -50%); color: {node.color};"
+        title="{node.name} — {node.isActive ? t('Live') : node.isError ? t('Error') : node.isLast ? t('Last used') : t('Idle')}"
       >
-        <div
-          class="w-8 h-8 rounded-md flex items-center justify-center shrink-0"
-          style="background-color: {node.color}15;"
-        >
-          {#if !imageErrors[node.id]}
-            <ProviderArtwork id={node.id} class="w-6 h-6 rounded-sm object-contain" />
-          {:else}
-            <span class="text-sm font-bold" style="color: {node.color};">
-              {node.textIcon}
-            </span>
-          {/if}
-        </div>
-        <span
-          class="text-base font-medium truncate max-w-[200px]"
-          style="color: {node.isActive ? node.color : 'var(--color-text)'}"
-          title={node.name}
-        >
-          {node.name}
-        </span>
-
-        <!-- Active indicator -->
-        {#if node.isActive}
-          <div class="flex items-center gap-1.5 ml-auto shrink-0">
-            <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">{t('Live')}</span>
-            <span class="relative flex h-2 w-2">
-              <span
-                class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
-                style="background-color: {node.color};"
-              ></span>
-              <span
-                class="relative inline-flex rounded-full h-2 w-2"
-                style="background-color: {node.color};"
-              ></span>
-            </span>
-          </div>
-        {/if}
+        <ProviderArtwork
+          id={node.id}
+          alt="{node.name} — {node.isActive ? t('Live') : node.isError ? t('Error') : node.isLast ? t('Last used') : t('Idle')}"
+          class="size-12 rounded-full object-contain text-lg font-semibold leading-none text-center"
+          style={node.isActive ? `filter: drop-shadow(0 0 6px ${node.color});` : undefined}
+        />
       </div>
     {/each}
   </div>
-  <!-- Upstream empty state: nothing has been used in the period, so there is
-       nothing honest to draw. The router core and the zoom controls stay put so
-       the card keeps its shape instead of collapsing. -->
-  {#if displayProviders.length === 0}
-    <div class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-4 text-center text-sm text-text-muted">{t('No providers connected')}</div>
-  {/if}
 
   <!-- Bottom-left React Flow style controls -->
   <div class="absolute bottom-4 left-4 z-20 flex flex-col rounded-md border border-border bg-surface/90 shadow-md overflow-hidden backdrop-blur">

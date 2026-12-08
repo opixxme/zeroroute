@@ -106,8 +106,13 @@ func getURLParam(r *http.Request, key string) string {
 // RegisterRoutes registers all dashboard REST endpoints under /api on the router.
 func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 	r.Route("/api", func(r chi.Router) {
+		r.Get("/gateway/overview", h.HandleGetGatewayOverview)
+		r.Get("/gateway/activity", h.HandleGetGatewayActivity)
+
 		// Connections
 		r.Get("/connections", h.HandleGetConnections)
+		r.Get("/connections/summary", h.HandleGetConnectionSummary)
+		r.Get("/connections/page", h.HandleGetConnectionPage)
 		r.Post("/connections", h.HandleCreateConnection)
 		r.Put("/connections/{id}", h.HandleUpdateConnection)
 		r.Put("/providers/{id}", h.HandleUpdateConnection)

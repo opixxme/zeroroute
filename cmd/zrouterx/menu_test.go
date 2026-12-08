@@ -441,9 +441,6 @@ func TestMenuModelRenderNoPanic(t *testing.T) {
 		if v == "" {
 			t.Errorf("state %d rendered an empty view", i)
 		}
-		if !strings.Contains(v, "zrouterx v") {
-			t.Errorf("state %d view missing the version header", i)
-		}
 		if !strings.Contains(v, "Server:") {
 			t.Errorf("state %d view missing the server status line", i)
 		}

@@ -23,7 +23,7 @@ DRY_RUN=0
 ENTRIES=10
 
 usage() {
-  sed -n '3,16p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '5,16p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 while [ $# -gt 0 ]; do
@@ -96,8 +96,8 @@ if [ -z "$entries" ]; then
   entries="$(grep -E '^[-*] ' "$NOTES_FILE" | head -"$ENTRIES" || true)"
 fi
 
-release_url="https://github.com/zaiyin/zrouterx/releases/tag/${TAG}"
-docker_image="${DOCKER_IMAGE:-ghcr.io/zaiyin/zrouterx}"
+release_url="https://github.com/opixxme/zeroroute/releases/tag/${TAG}"
+docker_image="${DOCKER_IMAGE:-ghcr.io/opixxme/zeroroute}"
 
 # A prerelease must not read like a stable install: it is absent from `latest`,
 # so anyone pulling `latest` still gets the previous version.
@@ -110,7 +110,7 @@ fi
 # No Markdown markers here on purpose: this goes out as plain text (see the
 # curl call below), so a `*` or a backtick would reach the group as a literal
 # asterisk rather than as emphasis.
-message="🚀 zrouterx ${TAG}
+message="🚀 ZeroRoute ${TAG}
 ${headline}
 "
 if [ -n "$entries" ]; then

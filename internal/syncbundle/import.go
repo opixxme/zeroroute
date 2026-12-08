@@ -82,8 +82,8 @@ func Import(repo *db.Repo, blob []byte) (ImportReport, error) {
 	if bundle.Version != BundleVersion {
 		return ImportReport{}, fmt.Errorf("syncbundle.Import: unsupported bundle version %d (want %d)", bundle.Version, BundleVersion)
 	}
-	if bundle.Gateway != "" && bundle.Gateway != Gateway && bundle.Gateway != displayGateway {
-		return ImportReport{}, fmt.Errorf("syncbundle.Import: bundle is from %q, not %q", bundle.Gateway, displayGateway)
+	if bundle.Gateway != "" && bundle.Gateway != Gateway && bundle.Gateway != historicalGateway {
+		return ImportReport{}, fmt.Errorf("syncbundle.Import: bundle is from an incompatible gateway %q", bundle.Gateway)
 	}
 
 	report := ImportReport{}

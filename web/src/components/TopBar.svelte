@@ -1,5 +1,5 @@
 <!-- 9RouterX — derived from the work of https://github.com/yanstd888/ — port and modifications by the maintainers — https://t.me/aiclub_id -->
-<!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
+<!-- ZeroRoute — fork of ZRouterX (`zaiyin/zrouterx`), maintained at https://github.com/opixxme/zeroroute -->
 <script lang="ts">
   import { t } from '../lib/i18n.svelte'
   import { api } from '../api/client'
@@ -87,9 +87,9 @@
       icon: 'api',
     },
     keys: {
-      title: 'CLI Tools',
-      description: 'Configure CLI tools',
-      icon: 'terminal',
+      title: 'Key Management',
+      description: 'Manage ZeroRoute client access keys',
+      icon: 'key',
     },
     connections: {
       title: 'Providers',
@@ -158,7 +158,7 @@
     },
     skills: {
       title: 'Agent Skills',
-      description: 'Copy a link and paste to your AI to use ZRouterX — no install needed',
+      description: 'Copy a link and paste to your AI to use ZeroRoute — no install needed',
       icon: 'extension',
     },
     'console-log': {
@@ -365,7 +365,7 @@
     >
       <div class="flex items-center justify-between pb-3 border-b border-border-subtle">
         <h2 class="text-lg font-semibold text-text-main flex items-center gap-2">
-          <span class="material-symbols-outlined text-pink-500">volunteer_activism</span>{t('Support ZRouterX')}</h2>
+          <span class="material-symbols-outlined text-pink-500">volunteer_activism</span>{t('Support upstream ZRouterX')}</h2>
         <button
           type="button"
           onclick={() => (isDonateOpen = false)}
@@ -376,7 +376,7 @@
         </button>
       </div>
 
-      <p class="text-sm text-text-muted leading-relaxed">{t('ZRouterX is a fast, lightweight and open-source high-throughput AI gateway in Go. If ZRouterX saves you time and tokens, consider supporting the project!')}</p>
+      <p class="text-sm text-text-muted leading-relaxed">{t('ZeroRoute is a local fork of ZRouterX. These support links and the QR code belong to the upstream project, not to ZeroRoute.')}</p>
 
       <div class="flex justify-center">
         <img src={donateDanaQr} alt="" class="size-56 rounded-xl" />
@@ -387,7 +387,7 @@
            reads as a list, which is what these are. -->
       <div class="flex flex-col gap-2.5">
         <a
-          href="https://github.com/zaiyin/zrouterx"
+          href="https://github.com/opixxme/zeroroute"
           target="_blank"
           rel="noopener noreferrer"
           class="flex items-center gap-3 p-3.5 rounded-xl border border-border-subtle bg-surface-2 hover:border-brand-500/40 transition-colors group"
@@ -402,7 +402,7 @@
         </a>
 
         <a
-          href="https://github.com/zaiyin/zrouterx/releases"
+          href="https://github.com/opixxme/zeroroute/releases"
           target="_blank"
           rel="noopener noreferrer"
           class="flex items-center gap-3 p-3.5 rounded-xl border border-border-subtle bg-surface-2 hover:border-pink-500/40 transition-colors group"

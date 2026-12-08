@@ -316,6 +316,25 @@ func TestSetupServerRouter_SPARoutes(t *testing.T) {
 	if !bytes.Equal(wLogo.Body.Bytes(), logoSVG) || !bytes.Contains(logoSVG, []byte("<svg")) {
 		t.Errorf("expected login logo body to match the embedded SVG")
 	}
+	// Every icon linked by the ZeroRoute PWA manifest must be served from the embedded bundle.
+	for _, name := range []string{"logo-zeroroute-16.png", "logo-zeroroute-32.png", "logo-zeroroute-180.png", "logo-zeroroute-192.png", "logo-zeroroute-512.png"} {
+		logo, err := web.DistFS.ReadFile("dist/" + name)
+		if err != nil {
+			t.Fatalf("read embedded %s: %v", name, err)
+		}
+		req := httptest.NewRequest("GET", "/"+name, nil)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusOK {
+			t.Errorf("expected anonymous GET /%s to return 200, got %d", name, w.Code)
+		}
+		if contentType := w.Header().Get("Content-Type"); contentType != "image/png" {
+			t.Errorf("expected /%s Content-Type image/png, got %q", name, contentType)
+		}
+		if !bytes.Equal(w.Body.Bytes(), logo) {
+			t.Errorf("expected /%s body to match the embedded image", name)
+		}
+	}
 
 	// Ensure non-existent static assets return 404
 	reqMissing := httptest.NewRequest("GET", "/assets/missing.js", nil)

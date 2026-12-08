@@ -21,6 +21,12 @@ func opencodeServerStatus(t *testing.T, err error) int {
 	return upstream.StatusCode
 }
 
+func TestOpenCodeServerTitleDefaultsToZeroRoute(t *testing.T) {
+	if got := opencodeServerTitle(nil); got != "ZeroRoute" {
+		t.Fatalf("title = %q, want ZeroRoute", got)
+	}
+}
+
 func TestOpenCodeServerHealthGate(t *testing.T) {
 	t.Run("v1 health is accepted and no credential is sent", func(t *testing.T) {
 		f := newOpenCodeServerFixture(t)

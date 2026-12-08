@@ -2,10 +2,11 @@
 <!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
   import ConnectionsView from './connections/ConnectionsView.svelte'
-  import type { ProviderConnection, ProviderNode } from '../api/client'
+  import type { ConnectionSummary, ProviderNode } from '../api/client'
 
   interface Props {
-    connections?: ProviderConnection[]
+    connectionSummary: ConnectionSummary
+    refreshRevision?: number
     providerNodes?: ProviderNode[]
     onRefresh: () => void
   }

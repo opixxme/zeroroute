@@ -1,6 +1,6 @@
-# ZRouterX — Agent & Developer Guide
+# ZeroRoute — Agent & Developer Guide
 
-> **Upstream Source of Truth**: This repository (`ZRouterX`) is the high-performance Go implementation of [**decolua/9router**](https://github.com/decolua/9router).
+> **Upstream Source of Truth**: ZeroRoute is a fork of [**zaiyin/zrouterx**](https://github.com/zaiyin/zrouterx), continuing the high-performance Go implementation of [**decolua/9router**](https://github.com/decolua/9router). The current maintainer is [**opixxme**](https://github.com/opixxme/zeroroute); keep the `zrouterx` executable, `zrouterx/proxy` Go module and `ZROUTERX_*` environment variables stable for compatibility.
 > The upstream reference implementation is cloned locally at `../9router`.
 > For complete codebase mapping, Golang optimization standards, Svelte 5 frontend standards, standard Go unit testing conventions, and upstream sync protocols, **ALWAYS READ `AGENTS.md`**.
 

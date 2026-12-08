@@ -8,7 +8,7 @@
 
 <script lang="ts">
   import { Info, Search, X } from 'lucide-svelte'
-  import { api, type Combo, type ProviderConnection, type ProviderNode } from '../../api/client'
+  import { api, type Combo, type ConnectionSummary, type ProviderConnection, type ProviderNode } from '../../api/client'
   import ModelPill from './ModelPill.svelte'
   import ProviderArtwork from '../providers/ProviderArtwork.svelte'
   import {
@@ -19,7 +19,7 @@
     resolveTestSummary,
     resolveVisiblePickerValues,
   } from './pickerData'
-  import { EMPTY_PICKER_EXTRAS, loadPickerExtras, type ResolvedPickerExtras } from './pickerExtras'
+  import { EMPTY_PICKER_EXTRAS, loadPickerExtras } from './pickerExtras'
   import { emailPrivacy, formatEmailLabel } from '../../lib/privacy'
   import { parseSearchQuery } from '../../lib/modelSearchFilter'
   import { pushEscapeHandler } from '../../lib/ui/escapeStack'
@@ -28,7 +28,7 @@
   interface Props {
     isOpen: boolean
     target: 'combo' | 'vision' | 'audio' | 'judge' | 'router'
-    connections?: ProviderConnection[]
+    connectionSummary?: ConnectionSummary
     combos?: Combo[]
     providerNodes?: ProviderNode[]
     modelAliases?: Record<string, string>
@@ -66,7 +66,7 @@
   let {
     isOpen,
     target,
-    connections = [],
+    connectionSummary,
     combos = [],
     providerNodes = [],
     modelAliases,
@@ -94,17 +94,42 @@
   let fetchedExtras = $state<ResolvedPickerExtras>(cachedPickerExtras ?? EMPTY_PICKER_EXTRAS)
 
   $effect(() => {
-    if (isOpen) {
-      searchQuery = ''
-      // Upstream parity (ComboFormModal fetchModalData): aliases drive
-      // passthrough + custom-node rows; customs/disabled complete the merge.
-      // One batch, one write: three chained fetches each published their own
-      // $state and rebuilt the whole pill list on every settle (#61).
-      void loadPickerExtras(api).then((extras) => {
-        cachedPickerExtras = extras
-        fetchedExtras = extras
-      })
-    }
+    if (!isOpen) return
+    const controller = new AbortController()
+    searchQuery = ''
+    void loadPickerExtras(api, controller.signal).then((extras) => {
+      if (controller.signal.aborted) return
+      cachedPickerExtras = extras
+      fetchedExtras = extras
+    })
+    return () => controller.abort()
+  })
+
+  let nodeConnections = $state<Record<string, ProviderConnection>>({})
+  let nodeConnectionsError = $state('')
+  $effect(() => {
+    if (!isOpen) return
+    const ids = new Set((connectionSummary?.groups ?? []).filter((g) => g.total > 0).map((g) => g.provider))
+    const nodes = providerNodes.filter((node) => ids.has(node.id))
+    const controller = new AbortController()
+    nodeConnections = {}
+    nodeConnectionsError = ''
+    void (async () => {
+      const rows: Record<string, ProviderConnection> = {}
+      for (const node of nodes) {
+        const query = new URLSearchParams({ provider: node.id, page: '1', pageSize: '1', sort: 'priority' })
+        try {
+          const result = await api.getConnectionPage(query.toString(), controller.signal)
+          if (controller.signal.aborted) return
+          if (result.connections[0]) rows[node.id] = result.connections[0]
+        } catch (err) {
+          if (controller.signal.aborted) return
+          nodeConnectionsError = `Could not load custom provider metadata: ${err instanceof Error ? err.message : String(err)}`
+        }
+      }
+      if (!controller.signal.aborted) nodeConnections = rows
+    })()
+    return () => controller.abort()
   })
 
   // The picker opens over Create/Edit Combo. Registering on the shared stack
@@ -116,7 +141,7 @@
   })
 
   let groups = $derived(
-    resolveModelPickerGroups(connections, providerNodes, {
+    resolveModelPickerGroups((connectionSummary?.groups ?? []).filter((g) => g.total > 0).map((g) => nodeConnections[g.provider] ?? g), providerNodes, {
       modelAliases: modelAliases ?? fetchedExtras.modelAliases,
       customModels: customModels ?? fetchedExtras.customModels,
       disabledModels: disabledModels ?? fetchedExtras.disabledModels,
@@ -241,6 +266,9 @@
           <X class="w-4 h-4" />
         </button>
       </div>
+      {#if nodeConnectionsError}
+        <p role="alert" class="mb-3 text-xs text-red-500">{nodeConnectionsError}</p>
+      {/if}
 
       <!-- Info bar -->
       <div class="flex items-center gap-2 mb-3 px-2.5 py-2 bg-brand-500/10 border border-brand-500/20 rounded-lg text-xs text-text-muted">

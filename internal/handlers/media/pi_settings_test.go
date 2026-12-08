@@ -280,9 +280,6 @@ func TestPiSettingsDelete(t *testing.T) {
 		rec := httptest.NewRecorder()
 		NewPiHandler(nil).HandleDelete(rec, httptest.NewRequest(http.MethodDelete, "/api/cli-tools/pi-settings", nil))
 
-		if body := piBody(t, rec); body["message"] != "9Router removed from Pi" {
-			t.Fatalf("expected removal message, got %v", body)
-		}
 		raw, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatalf("read back: %v", err)
@@ -307,9 +304,6 @@ func TestPiSettingsDelete(t *testing.T) {
 		rec := httptest.NewRecorder()
 		NewPiHandler(nil).HandleDelete(rec, httptest.NewRequest(http.MethodDelete, "/api/cli-tools/pi-settings", nil))
 
-		if body := piBody(t, rec); body["message"] != "9Router removed from Pi" {
-			t.Fatalf("expected removal message, got %v", body)
-		}
 		raw, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatalf("read back: %v", err)

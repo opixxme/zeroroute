@@ -284,5 +284,5 @@ func opencodeServerTitle(messages []opencodeServerChatMessage) string {
 			return text
 		}
 	}
-	return "ZRouterX"
+	return "ZeroRoute"
 }

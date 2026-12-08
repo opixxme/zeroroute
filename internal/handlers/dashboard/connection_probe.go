@@ -195,7 +195,7 @@ var oauthProbeConfigs = map[string]oauthProbeConfig{
 	"github": {
 		url: "https://api.github.com/user", method: http.MethodGet,
 		authHeader: "Authorization", authPrefix: "Bearer ",
-		extraHeaders: map[string]string{"User-Agent": "9Router", "Accept": "application/vnd.github+json"},
+		extraHeaders: map[string]string{"User-Agent": "ZeroRoute", "Accept": "application/vnd.github+json"},
 	},
 	"iflow": {
 		buildURL: func(token string) string {

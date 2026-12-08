@@ -19,7 +19,7 @@ describe('TopBar presentation contract', () => {
   })
 
   it('keeps the GitHub and Releases cards', () => {
-    expect(source).toContain('github.com/zaiyin/zrouterx/releases')
+    expect(source).toContain('github.com/opixxme/zeroroute/releases')
     expect(source).toContain("t('GitHub Repository')")
   })
 })

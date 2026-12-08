@@ -42,7 +42,7 @@ describe('credential encryption banner contract', () => {
   })
 
   it('links "How to set it" to the README credential-encryption anchor', () => {
-    const anchor = 'https://zaiyin.github.io/zrouterx/readme.html#credential-encryption'
+    const anchor = 'https://opixxme.github.io/zeroroute/readme.html#credential-encryption'
     expect(component).toContain(`href="${anchor}"`)
     expect(component).toContain('rel="noopener noreferrer"')
     // The label goes through t() now, so the English text is the dictionary key

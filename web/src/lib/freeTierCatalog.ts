@@ -175,7 +175,7 @@ export const FREE_TIER_CATALOG: FreeTierRow[] = [
     monthlyTokens: 0,
     freeType: 'keyless',
     tos: 'avoid',
-    notes: 'Cookie-session automation of consumer chat products. No published cap to cite, and automating the consumer UI sits outside provider TOS. ZRouterX ships these executors OFF.',
+    notes: 'Cookie-session automation of consumer chat products. No published cap to cite, and automating the consumer UI sits outside provider TOS. ZeroRoute ships these executors OFF.',
     // evidence: console-verified — this repo gates web executors behind ENABLE_WEB_EXECUTORS (executor/web_gate.go), off by default
   },
   {

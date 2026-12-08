@@ -19,7 +19,7 @@ import (
 	"zrouterx/proxy/internal/db"
 )
 
-// Restoring a file that is not a ZRouterX database backup used to wipe every
+// Restoring a file that is not a ZeroRoute database backup used to wipe every
 // dashboard table first and restore zero rows — a pool.json (accounts +
 // router keys, no backup collections) emptied a live gateway in one click.
 // The import must refuse such a payload before the wipe, and a genuine
@@ -39,21 +39,21 @@ func TestImportValidatesBackupFormat(t *testing.T) {
 				"router":   map[string]any{"prefix": "dp"},
 			},
 			wantCode:  http.StatusBadRequest,
-			wantBody:  "not a ZRouterX database backup",
+			wantBody:  "not a ZeroRoute database backup",
 			wantWiped: false,
 		},
 		{
 			name:      "empty object",
 			payload:   map[string]any{},
 			wantCode:  http.StatusBadRequest,
-			wantBody:  "not a ZRouterX database backup",
+			wantBody:  "not a ZeroRoute database backup",
 			wantWiped: false,
 		},
 		{
 			name:      "settings only",
 			payload:   map[string]any{"settings": map[string]any{"theme": "dark"}},
 			wantCode:  http.StatusBadRequest,
-			wantBody:  "not a ZRouterX database backup",
+			wantBody:  "not a ZeroRoute database backup",
 			wantWiped: false,
 		},
 		{
@@ -147,7 +147,7 @@ func TestImportZipValidatesBackupFormat(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("zip pool import status = %d, want %d (body: %s)", rec.Code, http.StatusBadRequest, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "not a ZRouterX database backup") {
+	if !strings.Contains(rec.Body.String(), "not a ZeroRoute database backup") {
 		t.Errorf("zip pool import body %q does not name the problem", rec.Body.String())
 	}
 	if got := countImportConns(t, repo); got != 1 {

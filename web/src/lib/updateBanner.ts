@@ -10,7 +10,7 @@
  */
 
 /** The npm package the banner instructs users to install (Bagian B publishes it). */
-export const NPM_PACKAGE_CMD = 'npm i -g zrouterx@latest'
+export const NPM_PACKAGE_CMD = 'npm i -g @opixxme/zeroroute@latest'
 
 /** localStorage key holding the JSON array of skipped version strings. */
 export const SKIP_STORAGE_KEY = 'zrouterx.update.skipped'
@@ -57,7 +57,7 @@ export function releaseUrlTrust(url: string | undefined | null): 'trusted' | 'un
     const parsed = new URL(url)
     if (parsed.protocol !== 'https:') return 'untrusted'
     const path = parsed.pathname.toLowerCase()
-    if (path !== '/zaiyin/zrouterx' && !path.startsWith('/zaiyin/zrouterx/')) return 'untrusted'
+    if (path !== '/opixxme/zeroroute' && !path.startsWith('/opixxme/zeroroute/')) return 'untrusted'
     return TRUSTED_RELEASE_HOSTS.has(parsed.hostname.toLowerCase()) ? 'trusted' : 'untrusted'
   } catch {
     return 'untrusted'

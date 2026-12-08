@@ -85,7 +85,7 @@ func droidEntryJSON(opts Options) json.RawMessage {
 		Index:           0,
 		BaseURL:         withV1(opts.BaseURL),
 		APIKey:          opts.APIKey,
-		DisplayName:     "9Router",
+		DisplayName:     "ZeroRoute",
 		MaxOutputTokens: droidMaxOutputTokens,
 		Provider:        "openai",
 	})

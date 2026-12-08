@@ -97,7 +97,7 @@ func (s *MCPServer) handleCall(ctx context.Context, method string, params json.R
 		return map[string]any{
 			"protocolVersion": "2024-11-05",
 			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"serverInfo":      map[string]any{"name": "ZRouterX", "version": "1.0"},
+			"serverInfo":      map[string]any{"name": "ZeroRoute", "version": "1.0"},
 		}, nil
 	case "tools/list":
 		return map[string]any{"tools": toolDefinitions()}, nil

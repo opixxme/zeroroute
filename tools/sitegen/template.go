@@ -17,8 +17,8 @@ import (
 //
 // Absolute, not relative: og:image is read by crawlers that fetch the image
 // out of context — a relative URL would resolve against the crawler's own
-// origin, not the /zrouterx/ subpath this site is published under.
-const ogImageURL = "https://zaiyin.github.io/zrouterx/logo-zrouterx.png"
+// origin, not the /zeroroute/ subpath this site is published under.
+const ogImageURL = "https://opixxme.github.io/zeroroute/logo-zeroroute.png"
 
 // heroStats carries the numbers the homepage hero is allowed to claim. Every
 // computed field is gathered from the repository at build time; a field the
@@ -164,7 +164,7 @@ func countWikiPages(wikiDir string) int {
 // The landing copy is this repository's own — feature names, commands and FAQ
 // answers come from README.md and the wiki, never invented here.
 //
-// Paths are relative because the site is served from the /zrouterx/ project
+// Paths are relative because the site is served from the /zeroroute/ project
 // subpath, where a root-absolute /style.css would 404. The favicon paths are
 // no exception: the icon files are copied into the site root by copyIcons, so
 // a bare favicon.ico resolves on every page the same way style.css does.
@@ -173,29 +173,29 @@ const pageTemplate = `<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ZRouterX — Local AI gateway &amp; token saver</title>
+    <title>ZeroRoute — Local AI gateway &amp; token saver</title>
     <meta
       name="description"
-      content="ZRouterX is a single-binary local AI gateway in Go. One endpoint for Claude Code, Codex, Cursor and any OpenAI-compatible CLI: 155 providers, 248 free models, automatic fallback and 20-40% token savings."
+      content="ZeroRoute is a single-binary local AI gateway in Go. One endpoint for Claude Code, Codex, Cursor and any OpenAI-compatible CLI: 155 providers, 248 free models, automatic fallback and 20-40% token savings."
     />
     <meta
       name="keywords"
       content="ai router, llm gateway, local ai gateway, token saver, claude code proxy, codex proxy, cursor proxy, opencode, openai-compatible, free ai api, keyless llm, automatic fallback, golang, single binary, mcp server, a2a, semantic cache"
     />
-    <link rel="canonical" href="https://zaiyin.github.io/zrouterx/" />
+    <link rel="canonical" href="https://opixxme.github.io/zeroroute/" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
-    <meta property="og:title" content="ZRouterX — Local AI Gateway and Token Saver" />
+    <meta property="og:title" content="ZeroRoute — Local AI Gateway and Token Saver" />
     <meta
       property="og:description"
-      content="ZRouterX is a single-binary local AI gateway in Go. One endpoint for Claude Code, Codex, Cursor and any OpenAI-compatible CLI: 155 providers, 248 free models, automatic fallback and 20-40% token savings."
+      content="ZeroRoute is a single-binary local AI gateway in Go. One endpoint for Claude Code, Codex, Cursor and any OpenAI-compatible CLI: 155 providers, 248 free models, automatic fallback and 20-40% token savings."
     />
-    <meta property="og:url" content="https://zaiyin.github.io/zrouterx/" />
+    <meta property="og:url" content="https://opixxme.github.io/zeroroute/" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="ZRouterX — Local AI Gateway and Token Saver" />
+    <meta name="twitter:title" content="ZeroRoute — Local AI Gateway and Token Saver" />
     <meta
       name="twitter:description"
-      content="ZRouterX is a single-binary local AI gateway in Go. One endpoint for Claude Code, Codex, Cursor and any OpenAI-compatible CLI: 155 providers, 248 free models, automatic fallback and 20-40% token savings."
+      content="ZeroRoute is a single-binary local AI gateway in Go. One endpoint for Claude Code, Codex, Cursor and any OpenAI-compatible CLI: 155 providers, 248 free models, automatic fallback and 20-40% token savings."
     />
     <link rel="alternate" type="text/plain" title="LLM documentation map" href="llms.txt" />
     <link rel="alternate" type="text/plain" title="Full LLM documentation" href="llms-full.txt" />
@@ -265,16 +265,12 @@ const pageTemplate = `<!doctype html>
     <header class="masthead">
       <div class="masthead-inner">
         <a class="wordmark" href="index.html">
-          <!-- The real logo (site/logo-zrouterx-128.png, a 128px resize of
-               web/public/logo-zrouterx.png) inside a solid dark tile. The
-               asset's background is transparent, and a floating transparent
-               flame on the pale light theme would have no edge — the dashboard
-               presents the same mark on a dark panel, so the masthead does
-               too. The tile stays dark in BOTH themes. -->
+          <!-- The shared ZeroRoute artwork copied from web/public by copyIcons,
+               inside a dark tile matching the dashboard in both themes. -->
           <span class="wordmark-mark" aria-hidden="true"
-            ><img src="logo-zrouterx-128.png" alt="ZRouterX — Local AI Gateway and Token Saver Logo" width="128" height="128" loading="lazy" decoding="async"
+            ><img src="logo-zeroroute-192.png" alt="ZeroRoute — Local AI Gateway and Token Saver Logo" width="192" height="192" loading="lazy" decoding="async"
           /></span>
-          <span>ZRouterX</span>
+          <span>ZeroRoute</span>
         </a>
         <button
           class="menu-toggle"
@@ -319,7 +315,7 @@ const pageTemplate = `<!doctype html>
            text-scramble the dashboard's login headline runs
            (web/src/lib/scramble.ts). Everything respects
            prefers-reduced-motion. -->
-      <section class="hero" aria-label="ZRouterX at a glance">
+      <section class="hero" aria-label="ZeroRoute at a glance">
         <!-- Decorative glyph layer: three oversized mono glyphs drifting behind
              the content, the login screen's ambient motion in homepage form.
              Pure CSS, aria-hidden, pointer-events none, below .hero-inner. -->
@@ -330,9 +326,9 @@ const pageTemplate = `<!doctype html>
         </div>
         <div class="hero-inner">
           <p class="hero-eyebrow">Local AI gateway &middot; single binary &middot; Go + Svelte</p>
-          <h1 id="hero-title">ZRouterX — One Endpoint. Every AI Model. Tokens Saved Automatically.</h1>
+          <h1 id="hero-title">ZeroRoute — One Endpoint. Every AI Model. Tokens Saved Automatically.</h1>
           <p class="hero-sub">
-            ZRouterX is a local LLM gateway and AI router in <strong>one Go binary</strong>. Point
+            ZeroRoute is a local LLM gateway and AI router in <strong>one Go binary</strong>. Point
             Claude Code, Codex, Cursor, or any OpenAI-compatible CLI at one endpoint and
             get automatic fallback across subscription, cheap and free tiers &mdash; with a
             token-saver suite that cuts tool-output tokens by 20&ndash;40% and the management
@@ -351,8 +347,9 @@ const pageTemplate = `<!doctype html>
               <span class="install-label">Install &mdash; npm (any OS)</span>
               <button class="install-copy" id="copy-install" type="button">Copy</button>
             </div>
-            <pre><code id="install-cmd" data-cmd="npm install -g zrouterx">npm install -g zrouterx</code><span class="install-caret" aria-hidden="true"></span></pre>
+            <pre><code id="install-cmd" data-cmd="npm install -g @opixxme/zeroroute">npm install -g @opixxme/zeroroute</code><span class="install-caret" aria-hidden="true"></span></pre>
           </div>
+          <p>No ZeroRoute release has been published yet. Build from source using the <a href="installation.html">installation guide</a>; npm, installers and containers below are future publication paths.</p>
 
           <!-- The two facts an installer wants before clicking: the license and
                the shape of the thing they are installing. -->
@@ -414,20 +411,19 @@ const pageTemplate = `<!doctype html>
             {{ end }}
           </dl>
 
-          <!-- The real Providers screenshot from docs/screenshots (the same
-               capture the README gallery ships), in a framed panel. Lazy and
-               sized, like every image on this site. -->
+          <!-- Historical inherited dashboard capture, explicitly labeled below.
+               Lazy and sized, like every image on this site. -->
           <figure class="hero-shot">
             <img
               src="docs/screenshots/providers.png"
-              alt="Providers page of the ZRouterX dashboard in dark theme — the provider catalog and connection list"
+              alt="Historical 9RouterX Providers dashboard in dark theme — inherited provider catalog and connection list"
               width="1280"
               height="800"
               loading="lazy"
               decoding="async"
             />
             <figcaption>
-              The Providers page &mdash; the dashboard embedded in the same binary you just installed.
+              Historical 9RouterX Providers view &mdash; inherited feature reference, not current ZeroRoute branding.
             </figcaption>
           </figure>
         </div>
@@ -685,13 +681,13 @@ const pageTemplate = `<!doctype html>
                 <div class="install-head">
                   <span class="install-label">npm &mdash; any OS</span>
                 </div>
-                <pre><code>npm install -g zrouterx</code></pre>
+                <pre><code>npm install -g @opixxme/zeroroute</code></pre>
               </div>
               <div class="codeblock">
                 <div class="install-head">
                   <span class="install-label">alternative &mdash; script installer (same binaries)</span>
                 </div>
-                <pre><code>curl -fsSL https://raw.githubusercontent.com/zaiyin/zrouterx/main/install.sh | bash</code></pre>
+                <pre><code>curl -fsSL https://raw.githubusercontent.com/opixxme/zeroroute/main/install.sh | bash</code></pre>
               </div>
               <div class="codeblock">
                 <div class="install-head">
@@ -700,7 +696,7 @@ const pageTemplate = `<!doctype html>
                 <pre><code>docker run -d --name zrouterx --restart unless-stopped \
   -p 20128:20128 -v "$HOME/.9router:/data" \
   -e PORT=20128 -e DATA_DIR=/data \
-  ghcr.io/zaiyin/zrouterx:latest</code></pre>
+  ghcr.io/opixxme/zeroroute:latest</code></pre>
               </div>
             </li>
             <li class="step">
@@ -756,7 +752,7 @@ Model:    antigravity/gemini-3.7-flash-medium
         <section id="community" aria-labelledby="community-title">
           <p class="landing-kicker">Community</p>
           <h2 id="community-title">Growing in the open.</h2>
-          <p class="landing-lede">One repository, one channel, one license &mdash; everything happens in public.</p>
+          <p class="landing-lede">Source, issues and releases live in the ZeroRoute repository; upstream communities are credited separately.</p>
           <div class="community-grid">
             <article class="community-card">
               <h3>GitHub</h3>
@@ -767,12 +763,12 @@ Model:    antigravity/gemini-3.7-flash-medium
               <a class="btn btn-ghost" href="https://github.com/{{ .Repo }}">Star on GitHub</a>
             </article>
             <article class="community-card">
-              <h3>Telegram</h3>
+              <h3>Upstream community</h3>
               <p>
-                Release notes, setup tips and support (Bahasa Indonesia) at the AI Club channel
-                and group.
+                AI Club Indonesia is the original port's community, not an official ZeroRoute
+                support channel. For this fork, use the GitHub repository above.
               </p>
-              <a class="btn btn-ghost" href="https://t.me/aiclub_id">Join @aiclub_id</a>
+              <a class="btn btn-ghost" href="https://t.me/aiclub_id">Upstream AI Club community</a>
             </article>
             <article class="community-card">
               <h3>Contribute</h3>
@@ -794,7 +790,7 @@ Model:    antigravity/gemini-3.7-flash-medium
           </p>
           <div class="faq-list">
             <details>
-              <summary>Is ZRouterX really free?</summary>
+              <summary>Is ZeroRoute really free?</summary>
               <p>
                 Yes &mdash; MIT-licensed and free to run. The gateway itself costs nothing; you
                 bring your own provider accounts, and its whole design pushes traffic toward the
@@ -814,7 +810,7 @@ Model:    antigravity/gemini-3.7-flash-medium
             <details>
               <summary>How is this different from running Ollama?</summary>
               <p>
-                Ollama serves local models. ZRouterX is a router in front of cloud and subscription
+                Ollama serves local models. ZeroRoute is a router in front of cloud and subscription
                 providers &mdash; it fails over between your subscription quota, cheap paid models,
                 and free tiers, and adds token compression, caching, and per-key governance on
                 top. The two compose fine: an Ollama endpoint can be one of the providers.
@@ -849,7 +845,7 @@ Model:    antigravity/gemini-3.7-flash-medium
             <span class="install-label">npm &mdash; any OS</span>
             <button class="install-copy" id="copy-cta" type="button">Copy</button>
           </div>
-          <pre><code id="cta-cmd" data-cmd="npm install -g zrouterx">npm install -g zrouterx</code></pre>
+          <pre><code id="cta-cmd" data-cmd="npm install -g @opixxme/zeroroute">npm install -g @opixxme/zeroroute</code></pre>
         </div>
         <p class="cta-note">MIT licensed. Free to run, forever. <a href="readme.html">Prefer the full README? Open it here</a>.</p>
       </section>
@@ -1010,7 +1006,7 @@ Model:    antigravity/gemini-3.7-flash-medium
 // colophon is the footer both published pages share — the homepage and
 // readme.html — kept in exactly one place so the two cannot drift. It is
 // spliced into both templates as a Go constant expression, and both execute it
-// with .Repo, .Year and the blob helper in scope: a brand row, three link
+// with .Repo and the blob helper in scope: a brand row, three link
 // columns, the legal line, and the oversized wordmark finale with the glow
 // rising behind it.
 const colophon = `    <footer class="colophon">
@@ -1018,9 +1014,9 @@ const colophon = `    <footer class="colophon">
         <div class="colophon-brand">
           <a class="wordmark" href="index.html">
             <span class="wordmark-mark" aria-hidden="true"
-              ><img src="logo-zrouterx-128.png" alt="ZRouterX — Local AI Gateway and Token Saver Logo" width="128" height="128" loading="lazy" decoding="async"
+              ><img src="logo-zeroroute-192.png" alt="ZeroRoute — Local AI Gateway and Token Saver Logo" width="192" height="192" loading="lazy" decoding="async"
             /></span>
-            <span>ZRouterX</span>
+            <span>ZeroRoute</span>
           </a>
           <p>Local AI gateway and token saver. One endpoint, 155 providers.</p>
         </div>
@@ -1040,24 +1036,27 @@ const colophon = `    <footer class="colophon">
             <ul>
               <li><a href="security.html">Security</a></li>
               <li><a href="https://github.com/{{ .Repo }}/releases">Releases</a></li>
-              <li><a href="https://www.npmjs.com/package/zrouterx">npm package</a></li>
+              <li><a href="https://www.npmjs.com/package/@opixxme/zeroroute">npm package</a></li>
               <li><a href="readme.html">Full README</a></li>
             </ul>
           </div>
           <div class="colophon-col">
             <h3>Community</h3>
             <ul>
-              <li><a href="https://t.me/aiclub_id">Telegram group</a></li>
+              <li><a href="https://t.me/aiclub_id">Upstream AI Club community</a></li>
               <li><a href="https://github.com/{{ .Repo }}">GitHub repo</a></li>
               <li><a href="https://github.com/{{ .Repo }}/issues">GitHub Issues</a></li>
             </ul>
           </div>
         </nav>
         <p class="colophon-legal">
-          &copy; {{ .Year }} ZRouterX. MIT licensed. A Go + Svelte source port continuing
+          ZeroRoute is maintained by <a href="https://github.com/opixxme">opixxme</a>.
+          MIT licensed. Forked from <a href="https://github.com/zaiyin/zrouterx">ZRouterX by zaiyin</a>,
+          continuing <a href="https://github.com/yanstd888/9routerx">Muhammad Dian's 9RouterX port</a> of
           <a href="https://github.com/decolua/9router">9Router</a> and
-          <a href="https://github.com/luqman-v1/9router-go">9router-go</a>; the ownership
-          inventory lives in <a href="{{ blob "ATTRIBUTION.md" }}">ATTRIBUTION.md</a>.
+          <a href="https://github.com/luqman-v1/9router-go">9router-go</a>.
+          Original copyrights and the ownership inventory remain in
+          <a href="{{ blob "ATTRIBUTION.md" }}">ATTRIBUTION.md</a> and <a href="{{ blob "LICENSE" }}">LICENSE</a>.
         </p>
       </div>
       <!-- The finale: an oversized wordmark cropped by the page edge, with the
@@ -1081,9 +1080,9 @@ var readmeTemplate = `<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>README — ZRouterX</title>
-    <meta name="description" content="The full ZRouterX README: features, quickstart, provider catalog and FAQ for the single-binary local AI gateway." />
-    <link rel="canonical" href="https://zaiyin.github.io/zrouterx/readme.html" />
+    <title>README — ZeroRoute</title>
+    <meta name="description" content="The full ZeroRoute README: features, quickstart, provider catalog and FAQ for the single-binary local AI gateway." />
+    <link rel="canonical" href="https://opixxme.github.io/zeroroute/readme.html" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <link rel="alternate" type="text/plain" title="LLM documentation map" href="llms.txt" />
     <link rel="alternate" type="text/plain" title="Full LLM documentation" href="llms-full.txt" />
@@ -1199,16 +1198,16 @@ var readmeTemplate = `<!doctype html>
       <div class="masthead-inner">
         <a class="wordmark" href="index.html">
           <span class="wordmark-mark" aria-hidden="true"
-            ><img src="logo-zrouterx-128.png" alt="ZRouterX — Local AI Gateway and Token Saver Logo" width="128" height="128" loading="lazy" decoding="async"
+            ><img src="logo-zeroroute-192.png" alt="ZeroRoute — Local AI Gateway and Token Saver Logo" width="192" height="192" loading="lazy" decoding="async"
           /></span>
-          <span>ZRouterX</span>
+          <span>ZeroRoute</span>
         </a>
         <nav aria-label="Project">
           <a href="index.html">Home</a>
           <a href="installation.html">Wiki</a>
           <a href="https://github.com/{{ .Repo }}">Repository</a>
           <a href="https://github.com/{{ .Repo }}/releases">Releases</a>
-          <a href="https://t.me/aiclub_id">Telegram group</a>
+          <a href="https://t.me/aiclub_id">Upstream AI Club community</a>
         </nav>
       </div>
     </header>

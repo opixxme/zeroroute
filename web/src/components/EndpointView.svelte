@@ -27,51 +27,36 @@
   import { copyToClipboard } from '../lib/clipboard'
   import { t } from '../lib/i18n.svelte'
   import type { Snippet } from 'svelte'
-  import ApiKeysTable from './keys/ApiKeysTable.svelte'
-  import {
-    duplicateBatchKeyNames,
-    fillBatchKeyNames,
-    formatKeyDownload,
-    planBulkKeys,
-    type BulkKeyProblem,
-  } from '../lib/bulk-keys'
-  import { api, normalizeLastError, type APIKey, type ProviderConnection, type Settings, type TunnelStatusResponse } from '../api/client'
+  import { api, normalizeLastError, type Settings, type TunnelStatusResponse } from '../api/client'
   import type { ActiveTab } from '../lib/router'
   import ConnectionHealthCards from './connections/ConnectionHealthCards.svelte'
-  import { getConnectionHealth } from './connections/connectionHealth'
+  import type { ConnectionHealth } from './connections/connectionHealth'
   import type { ProviderStatusFilter } from './connections/types'
   interface Props {
-    apiKeys?: APIKey[]
     settings?: Settings
     onRefresh?: () => void
     navigate?: (tab: ActiveTab) => void
-    /** Connections the app already loaded; the health cards count from these. */
-    connections?: ProviderConnection[]
+    /** Server aggregates shared with Providers; no account inventory download. */
+    health?: ConnectionHealth
     /** A health card opens the providers tab pre-filtered to that card. */
     onSelectProviderStatus?: (filter: ProviderStatusFilter) => void
   }
 
   let {
-    apiKeys = [],
     settings = {},
     onRefresh,
     navigate,
-    connections = [],
+    health = { total: 0, alive: 0, dead: 0, noKey: 0 },
     onSelectProviderStatus,
   }: Props = $props()
 
-  // Health summary, derived live from the loaded connections — the same data
-  // the providers tab lists, so the numbers can never drift from it.
-  let health = $derived(getConnectionHealth(connections))
 
-  // Local state for the endpoint + tunnel settings. The key list owns its own
-  // state in ApiKeysTable (issue #199); nothing here mirrors it any more.
+  // Local state for endpoint security and tunnel settings.
   let requireApiKey = $state(false)
   let requireLogin = $state(true)
   let hasPassword = $state(true)
   let tunnelDashboardAccess = $state(false)
-  // copiedId is also used for the endpoint/tunnel URL buttons below, so it
-  // stays here rather than moving into the table.
+  // Shared copy feedback for the endpoint and tunnel URL controls.
   let copiedId = $state<string | null>(null)
   // The mapping service the gateway uses when the operator has not set one.
   // Kept in sync with internal/tunnel.defaultWorkerURL — the backend restores
@@ -212,26 +197,6 @@
   let showTunnelRow = $derived(!hideUnusedTunnel || tunnelRunning)
   let showTailscaleRow = $derived(!hideUnusedTunnel || tailscaleEnabled)
 
-  // Create-key modal state. The table drives every other key action itself;
-  // only issuing a new key still belongs to the endpoint page, because it is
-  // what the integration snippets above point an operator at.
-  let isCreateKeyOpen = $state(false)
-  // The create dialog is tabbed Single / Bulk, the way the Proxy Pools dialog
-  // is: one button opens one dialog, and the two ways to add are a choice
-  // inside it rather than two entry points.
-  let createKeyTab = $state<'single' | 'bulk'>('single')
-  let newKeyName = $state('')
-  let isSubmittingKey = $state(false)
-  let newlyCreatedKey = $state<string | null>(null)
-  // Bulk-create state. The pasted block is planned (not created) on every
-  // keystroke so the preview counts what will happen before anything is sent,
-  // and the results are held so the download and the success dialog can show
-  // every secret the batch minted — a secret appears once, in this dialog and
-  // in the downloaded file.
-  let bulkKeyText = $state('')
-  let bulkKeyBusy = $state(false)
-  let bulkKeyError = $state<string | null>(null)
-  let bulkKeyResults = $state<{ name: string; machineId: string; key: string }[]>([])
 
   $effect(() => {
     if (settings) {
@@ -410,8 +375,7 @@
     // decided against it without reaching for the pointer.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if (isCreateKeyOpen) closeCreateKeyModal()
-      else if (showTunnelSettingsModal) showTunnelSettingsModal = false
+      if (showTunnelSettingsModal) showTunnelSettingsModal = false
       else if (showDisableTunnelModal) showDisableTunnelModal = false
       else if (showDisableTailscaleModal) showDisableTailscaleModal = false
     }
@@ -881,93 +845,6 @@
     return '•'.repeat(24)
   }
 
-  // Keys management
-  async function handleCreateKey(e: SubmitEvent) {
-    e.preventDefault()
-    if (isSubmittingKey || bulkKeyBusy || bulkKeyResults.length > 0 || !newKeyName.trim()) return
-
-    isSubmittingKey = true
-    try {
-      const res = await api.createApiKey({ name: newKeyName.trim() })
-      if (res.key) {
-        newlyCreatedKey = res.key
-        localStorage.setItem('zrouterx_key', res.key)
-        newKeyName = ''
-        isCreateKeyOpen = false
-        await loadStatus()
-        onRefresh?.()
-      }
-    } catch (err) {
-      notifications.error(`Failed to create key: ${err instanceof Error ? err.message : String(err)}`)
-    } finally {
-      isSubmittingKey = false
-    }
-  }
-  // Bulk create. Each planned line is one POST /api/keys — the same endpoint
-  // the single tab calls — so the batch path cannot mint a credential the
-  // dashboard never saw and needs no new contract. Requests are issued one at
-  // a time rather than with Promise.all: a burst of concurrent writes is the
-  // pattern that produced the N+1 and race findings this repo keeps fixing,
-  // and a batch of a dozen keys is not worth a parallel write path.
-  const bulkPlan = $derived(planBulkKeys(bulkKeyText))
-  const bulkEntries = $derived(fillBatchKeyNames(bulkPlan.entries))
-  const bulkProblems = $derived.by(() => {
-    const parse: BulkKeyProblem[] = bulkPlan.problems.map((p) => ({ ...p, reason: `line ${p.line}: ${p.reason}` }))
-    const dupes = duplicateBatchKeyNames(bulkEntries, apiKeys.map((k) => k.name || ''))
-    return [...parse, ...dupes]
-  })
-  function resetBulkKeyForm() {
-    bulkKeyText = ''
-    bulkKeyError = null
-    bulkKeyResults = []
-  }
-  // One close path for the create-key dialog: the X, Escape and the backdrop
-  // click all funnel here so every exit resets the draft the same way.
-  function closeCreateKeyModal() {
-    if (isSubmittingKey || bulkKeyBusy || bulkKeyResults.length > 0) return
-    isCreateKeyOpen = false
-    newKeyName = ''
-    createKeyTab = 'single'
-    resetBulkKeyForm()
-  }
-  async function handleBulkCreateKeys() {
-    if (isSubmittingKey || bulkKeyBusy || bulkKeyResults.length > 0 || bulkEntries.length === 0 || bulkProblems.length > 0) return
-    bulkKeyBusy = true
-    bulkKeyError = null
-    const created: { name: string; machineId: string; key: string }[] = []
-    try {
-      for (const entry of bulkEntries) {
-        const res = await api.createApiKey({ name: entry.name, machineId: entry.machineId })
-        if (!res.key) throw new Error(`no secret returned for "${entry.name}"`)
-        created.push({ name: entry.name, machineId: entry.machineId, key: res.key })
-      }
-      bulkKeyResults = created
-      // The last key minted is the one the snippets and the session use, so a
-      // batch leaves the dashboard pointed at a credential that exists.
-      localStorage.setItem('zrouterx_key', created[created.length - 1].key)
-      bulkKeyText = ''
-      await loadStatus()
-      onRefresh?.()
-    } catch (err) {
-      // A partial batch is a real outcome, not a failure to hide: the keys
-      // created before the error exist and their secrets were shown once. The
-      // dialog stays open with what succeeded so the operator can save it.
-      bulkKeyResults = created
-      bulkKeyError = `Created ${created.length} of ${bulkEntries.length}: ${err instanceof Error ? err.message : String(err)}`
-    } finally {
-      bulkKeyBusy = false
-    }
-  }
-  function downloadBulkKeys() {
-    const text = formatKeyDownload(bulkKeyResults)
-    const blob = new Blob([text], { type: 'text/plain' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'zrouterx-api-keys.txt'
-    a.click()
-    URL.revokeObjectURL(url)
-  }
 
 </script>
 
@@ -1316,290 +1193,10 @@
          Settings modal's Global tab. They are questions about the tunnels as a
          pair, so they are asked once, in one place, rather than twice on a card
          that only one of the two tunnels owns. -->
+    </div>
   </Card>
-
-  <!-- BOTTOM SECTION: API Keys. The key list lives here (issue #199) so the
-       endpoint a client calls and the token that authorises it are managed in
-       one place; the standalone "API Keys" tab was a duplicate of this card. -->
-  <ApiKeysTable {apiKeys} onRefresh={onRefresh} onCreate={() => (isCreateKeyOpen = true)} />
 </div>
 
-<!-- MODAL: Create API Key. Scrim follows the theme token like the shared
-     modal: on light a 75% black wash read as a dark island around the sheet,
-     dark keeps its black/75 via the dark variant. -->
-{#if isCreateKeyOpen}
-  <div
-    class="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-[var(--app-modal-scrim)] dark:bg-black/75 backdrop-blur-sm p-4"
-    onclick={(e) => {
-      if (e.target === e.currentTarget) closeCreateKeyModal()
-    }}
-  >
-    <div class="my-auto w-full {createKeyTab === 'bulk' ? 'max-w-lg' : 'max-w-md'} p-6 rounded-2xl bg-surface border border-border shadow-2xl space-y-4">
-      <div class="flex items-center justify-between pb-3 border-b border-border">
-        <h3 class="text-base font-bold text-text-main">{t('Create API Key')}</h3>
-        <button
-          type="button"
-          aria-label={t('Close')}
-          disabled={isSubmittingKey || bulkKeyBusy}
-          onclick={closeCreateKeyModal}
-          class="text-text-muted hover:text-text-main cursor-pointer"
-        >
-          <X class="w-4 h-4" />
-        </button>
-      </div>
-      <!-- Single / Bulk. The same segmented control the Proxy Pools dialog
-           uses, so the two "one by hand vs many at once" dialogs match. -->
-      <div class="flex gap-1 rounded-lg border border-border bg-surface-2/50 p-1">
-        <button
-          type="button"
-          disabled={isSubmittingKey || bulkKeyBusy}
-          onclick={() => (createKeyTab = 'single')}
-          class="flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition cursor-pointer {createKeyTab === 'single'
-            ? 'bg-surface text-text-main shadow-sm'
-            : 'text-text-muted hover:text-text-main'}"
-        >{t('Single')}</button>
-        <button
-          type="button"
-          disabled={isSubmittingKey || bulkKeyBusy}
-          onclick={() => (createKeyTab = 'bulk')}
-          class="flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition cursor-pointer {createKeyTab === 'bulk'
-            ? 'bg-surface text-text-main shadow-sm'
-            : 'text-text-muted hover:text-text-main'}"
-        >{t('Bulk')}</button>
-      </div>
-      {#if createKeyTab === 'single'}
-      <form onsubmit={handleCreateKey} class="space-y-4">
-        <div class="space-y-1">
-          <label for="key-name-input" class="block text-xs font-semibold text-text-muted">{t('Key Name')}</label>
-          <input
-            id="key-name-input"
-            type="text"
-            bind:value={newKeyName}
-            placeholder={t('Production Key')}
-            class="w-full px-3 py-2 rounded-lg bg-bg border border-border text-sm text-text-main focus:outline-none focus:border-brand-500"
-          />
-        </div>
-
-        <div class="flex gap-2 pt-2">
-          <button
-            type="submit"
-            disabled={!newKeyName.trim() || isSubmittingKey}
-            class="flex-1 py-2 px-4 rounded-lg bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white font-semibold text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
-          >
-            {#if isSubmittingKey}
-              <Loader2 class="w-3.5 h-3.5 animate-spin" />
-              <span>{t('Creating...')}</span>
-            {:else}
-              <span>{t('Create')}</span>
-            {/if}
-          </button>
-          <button
-            type="button"
-            disabled={isSubmittingKey || bulkKeyBusy}
-            onclick={closeCreateKeyModal}
-            class="flex-1 py-2 px-4 rounded-lg bg-surface-2 hover:bg-surface-3 text-text-main font-semibold text-xs transition cursor-pointer border border-border"
-          >{t('Cancel')}</button>
-        </div>
-      </form>
-      {:else}
-      <!-- Bulk. One line per key, "name | machineId", both halves optional.
-           The preview counts what will happen before anything is sent, and a
-           secret is minted by the server exactly as the single tab does — the
-           batch never invents one. -->
-      <div class="space-y-3">
-        <div class="space-y-1">
-          <label for="bulk-keys-input" class="block text-xs font-semibold text-text-muted">{t('One key per line —')}<span class="font-code">{t('name | machineId')}</span>
-          </label>
-          <textarea
-            id="bulk-keys-input"
-            bind:value={bulkKeyText}
-            rows={7}
-            placeholder={'office | m-abc-123\nlaptop\n| m-def-456'}
-            class="w-full px-3 py-2 rounded-lg bg-bg border border-border text-xs font-mono text-text-main placeholder:text-text-subtle focus:outline-none focus:border-brand-500 resize-y"
-          />
-          <p class="text-[11px] text-text-subtle">{t('Both halves are optional. A blank name becomes')}<span class="font-code">{t('Key N')}</span>.
-          </p>
-        </div>
-
-        {#if bulkEntries.length > 0 || bulkProblems.length > 0}
-          <div class="rounded-lg border border-border bg-surface-2/50 px-3 py-2 space-y-1">
-            <p class="text-xs font-semibold text-text-main">
-              {bulkEntries.length} key{bulkEntries.length === 1 ? '' : 's'} will be created
-            </p>
-            {#each bulkEntries.slice(0, 8) as entry (entry.name + entry.machineId)}
-              <p class="text-[11px] font-mono text-text-muted truncate">
-                {entry.name || '(unnamed)'}{entry.machineId ? ` · ${entry.machineId}` : ''}
-              </p>
-            {/each}
-            {#if bulkEntries.length > 8}
-              <p class="text-[11px] text-text-subtle">+{bulkEntries.length - 8} more</p>
-            {/if}
-          </div>
-        {/if}
-
-        {#if bulkProblems.length > 0}
-          <div class="rounded-lg border border-error/30 bg-error/10 px-3 py-2 space-y-1">
-            <p class="text-xs font-semibold text-error">
-              {bulkProblems.length} problem{bulkProblems.length === 1 ? '' : 's'} to fix first
-            </p>
-            {#each bulkProblems.slice(0, 6) as problem (problem.line + problem.reason)}
-              <p class="text-[11px] text-error/90">{problem.reason}</p>
-            {/each}
-          </div>
-        {/if}
-
-        {#if bulkKeyError}
-          <div class="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2">
-            <p class="text-xs font-semibold text-warning">{bulkKeyError}</p>
-          </div>
-        {/if}
-
-        <div class="flex gap-2 pt-1">
-          <button
-            type="button"
-            disabled={bulkEntries.length === 0 || bulkProblems.length > 0 || bulkKeyBusy}
-            onclick={handleBulkCreateKeys}
-            aria-label={t('Create keys')}
-            class="flex-1 py-2 px-4 rounded-lg bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white font-semibold text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
-          >
-            {#if bulkKeyBusy}
-              <Loader2 class="w-3.5 h-3.5 animate-spin" />
-              <span>{t('Creating…')}</span>
-            {:else}
-              <span>Create {bulkEntries.length || ''}</span>
-            {/if}
-          </button>
-          <button
-            type="button"
-            disabled={isSubmittingKey || bulkKeyBusy}
-            onclick={closeCreateKeyModal}
-            class="flex-1 py-2 px-4 rounded-lg bg-surface-2 hover:bg-surface-3 text-text-main font-semibold text-xs transition cursor-pointer border border-border"
-          >{t('Cancel')}</button>
-        </div>
-      </div>
-      {/if}
-    </div>
-  </div>
-{/if}
-<!-- MODAL: Bulk Keys Created -->
-{#if bulkKeyResults.length > 0}
-  <div class="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/75 backdrop-blur-sm p-4">
-    <div class="my-auto w-full max-w-lg p-6 rounded-2xl bg-surface border border-border shadow-2xl space-y-4">
-      <div class="flex items-center justify-between pb-3 border-b border-border">
-        <h3 class="text-base font-bold text-text-main">
-          {bulkKeyResults.length} API Key{bulkKeyResults.length === 1 ? '' : 's'} Created
-        </h3>
-      </div>
-
-      <div class="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 space-y-1 text-amber-700 dark:text-amber-300">
-        <p class="text-sm font-bold">{t('Save these keys now!')}</p>
-        <p class="text-xs leading-relaxed">
-          {t(
-            'This is the only time the secrets are shown — each row keeps a hash, not the key, so the table below cannot show it again. Treat the file you download as a credential.'
-          )}
-        </p>
-      </div>
-
-      <!-- Every secret in one scrollable list, so nothing is hidden behind a
-           hover or a second click. -->
-      <div class="max-h-64 overflow-y-auto rounded-lg border border-border bg-bg divide-y divide-border">
-        {#each bulkKeyResults as result (result.key)}
-          <div class="px-3 py-2 space-y-0.5">
-            <p class="text-xs font-semibold text-text-main">
-              {result.name}{result.machineId ? ` · ${result.machineId}` : ''}
-            </p>
-            <div class="flex items-center gap-2">
-              <code class="flex-1 font-mono text-[11px] text-text-main truncate">{result.key}</code>
-              <button
-                type="button"
-                onclick={() => copy(result.key, `bulk_${result.key}`)}
-                class="shrink-0 text-text-muted hover:text-text-main cursor-pointer"
-                aria-label={`Copy key for ${result.name}`}
-              >
-                {#if copiedId === `bulk_${result.key}`}
-                  <Check class="w-3.5 h-3.5 text-success" />
-                {:else}
-                  <Copy class="w-3.5 h-3.5" />
-                {/if}
-              </button>
-            </div>
-          </div>
-        {/each}
-      </div>
-
-      <div class="flex gap-2 pt-1">
-        <button
-          type="button"
-          onclick={downloadBulkKeys}
-          class="flex-1 py-2 px-4 rounded-lg bg-brand-500 hover:bg-brand-600 text-white font-semibold text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
-        >
-          <CloudUpload class="w-3.5 h-3.5" />
-          <span>{t('Download .txt')}</span>
-        </button>
-        <button
-          type="button"
-          disabled={bulkKeyBusy || isSubmittingKey}
-          onclick={() => {
-            if (bulkKeyBusy || isSubmittingKey) return
-            resetBulkKeyForm()
-            isCreateKeyOpen = false
-            createKeyTab = 'single'
-          }}
-          class="flex-1 py-2 px-4 rounded-lg bg-surface-2 hover:bg-surface-3 text-text-main font-semibold text-xs transition cursor-pointer border border-border"
-        >{t('Done')}</button>
-      </div>
-    </div>
-  </div>
-{/if}
-
-{#if newlyCreatedKey}
-  <div class="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/75 backdrop-blur-sm p-4">
-    <div class="my-auto w-full max-w-md p-6 rounded-2xl bg-surface border border-border shadow-2xl space-y-4">
-      <div class="flex items-center justify-between pb-3 border-b border-border">
-        <h3 class="text-base font-bold text-text-main">{t('API Key Created')}</h3>
-      </div>
-
-      <div class="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 space-y-1 text-amber-700 dark:text-amber-300">
-        <p class="text-sm font-bold">{t('Save this key now!')}</p>
-        <p class="text-xs leading-relaxed">
-          {t(
-            'This is the only time it is shown: the row keeps a hash, so the table below can show the mask but never the key again. If you lose it, rotate the key for a new one.'
-          )}
-        </p>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <input
-          type="text"
-          value={newlyCreatedKey}
-          readonly
-          class="flex-1 font-mono text-xs bg-bg border border-border rounded-lg px-3 py-2 text-text-main select-all"
-        />
-        <button
-          type="button"
-          onclick={() => copy(newlyCreatedKey || '', 'created_key')}
-          class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-2 hover:bg-surface-3 border border-border text-xs font-semibold text-text-main cursor-pointer"
-        >
-          {#if copiedId === 'created_key'}
-            <Check class="w-3.5 h-3.5 text-success" />
-            <span>{t('Copied!')}</span>
-          {:else}
-            <Copy class="w-3.5 h-3.5" />
-            <span>{t('Copy')}</span>
-          {/if}
-        </button>
-      </div>
-
-      <div class="pt-2">
-        <button
-          type="button"
-          onclick={() => (newlyCreatedKey = null)}
-          class="w-full py-2 px-4 rounded-lg bg-brand-500 hover:bg-brand-600 text-white font-semibold text-xs transition cursor-pointer"
-        >{t('Done')}</button>
-      </div>
-    </div>
-  </div>
-{/if}
 <!-- MODAL: Tunnel Settings — one modal, two tabs.
      Cloudflare and Tailscale are the two ways this gateway can be reached
      remotely, and their settings used to live in six separate modals: enable,

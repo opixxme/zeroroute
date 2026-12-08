@@ -17,8 +17,8 @@ func TestKeenableProvider_Registered(t *testing.T) {
 	if cfg.FetchURL != "https://api.keenable.ai/v1/fetch" || cfg.FetchMethod != "POST" {
 		t.Errorf("fetch lane = %s %q", cfg.FetchMethod, cfg.FetchURL)
 	}
-	if cfg.StaticHeaders["X-Keenable-Title"] != "ZRouterX" {
-		t.Errorf("StaticHeaders = %v, want X-Keenable-Title: ZRouterX", cfg.StaticHeaders)
+	if cfg.StaticHeaders["X-Keenable-Title"] != "ZeroRoute" {
+		t.Errorf("StaticHeaders = %v, want X-Keenable-Title: ZeroRoute", cfg.StaticHeaders)
 	}
 	if cfg.AuthHeader != "X-API-Key" || cfg.AuthScheme != "raw" {
 		t.Errorf("auth = %s/%s, want X-API-Key/raw", cfg.AuthHeader, cfg.AuthScheme)

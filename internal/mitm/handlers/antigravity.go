@@ -24,6 +24,12 @@ func HandleAntigravity(w http.ResponseWriter, r *http.Request, body []byte) {
 		SendError(w, http.StatusBadRequest, "invalid Antigravity request body")
 		return
 	}
+	// The JSON literal `null` unmarshals into a nil map without error, and the
+	// userAgent write below assigns into it unconditionally.
+	if reqBody == nil {
+		SendError(w, http.StatusBadRequest, "invalid Antigravity request body")
+		return
+	}
 
 	// Apply IDE version override only for generation endpoints
 	if isGeneration {

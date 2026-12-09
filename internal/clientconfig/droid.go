@@ -177,6 +177,12 @@ func droidRenumber(first json.RawMessage, rest []json.RawMessage) string {
 			parts[i] = string(raw)
 			continue
 		}
+		// A `null` entry unmarshals into a nil map; there is nothing to
+		// renumber, so keep the entry's own bytes.
+		if m == nil {
+			parts[i] = string(raw)
+			continue
+		}
 		idx, _ := json.Marshal(i)
 		m["index"] = idx
 		rebuilt, err := json.Marshal(m)

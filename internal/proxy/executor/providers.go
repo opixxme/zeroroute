@@ -974,6 +974,12 @@ func ensureMessagesFor(body []byte, provider, model string) []byte {
 	if err := json.Unmarshal(body, &reqMap); err != nil {
 		return body
 	}
+	// Unmarshalling the JSON literal `null` into a map succeeds and leaves it
+	// nil, so the writes below would panic. Treat it like any other body this
+	// function cannot shape and hand it back untouched.
+	if reqMap == nil {
+		return body
+	}
 	if model != "" {
 		reqMap["model"] = model
 	}

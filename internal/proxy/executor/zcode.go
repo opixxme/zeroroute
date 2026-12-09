@@ -260,6 +260,11 @@ func zcodeShapePlanBody(body []byte, sessionID, deviceID, accountUUID string) ([
 	if err := json.Unmarshal(body, &m); err != nil {
 		return nil, fmt.Errorf("parse body: %w", err)
 	}
+	// Unmarshalling the JSON literal `null` into a map succeeds and leaves it
+	// nil, so the writes below would panic.
+	if m == nil {
+		return nil, fmt.Errorf("parse body: empty JSON object")
+	}
 	m["system"] = zcodeSystemBlocks(m["system"])
 
 	meta, _ := m["metadata"].(map[string]any)

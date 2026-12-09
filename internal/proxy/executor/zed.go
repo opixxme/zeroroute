@@ -172,12 +172,25 @@ func BuildZedCompletionBody(openAIRequest []byte, wire ZedWireModel, threadID st
 func zedClaudeProviderRequest(openAIBody []byte, model string) (map[string]any, error) {
 	claudeBody := openAIBody
 	if !zedBodyIsClaude(openAIBody) {
+		// A body that is not a JSON object has nothing for the Claude
+		// converter to shape, and the converter's own nil guard is what stops
+		// the JSON literal `null` from panicking there. Reject it here so this
+		// lane does not depend on that guard.
+		var probe map[string]any
+		if err := json.Unmarshal(openAIBody, &probe); err != nil || probe == nil {
+			return nil, fmt.Errorf("zed: parse claude provider request: body is not a JSON object")
+		}
 		claudeBody = EnsureClaudeMessagesFor(openAIBody, "zed", model)
 	}
 
 	var body map[string]any
 	if err := json.Unmarshal(claudeBody, &body); err != nil {
 		return nil, fmt.Errorf("zed: parse claude provider request: %w", err)
+	}
+	// Unmarshalling the JSON literal `null` into a map succeeds and leaves it
+	// nil, so the writes below would panic.
+	if body == nil {
+		return nil, fmt.Errorf("zed: parse claude provider request: empty JSON object")
 	}
 	body["model"] = model
 	// Zed streams every completion; a non-streaming client is served from the

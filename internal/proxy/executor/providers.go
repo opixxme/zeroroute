@@ -126,6 +126,11 @@ func injectCodexPromptCacheKey(body []byte, sessionID string) []byte {
 	if err := json.Unmarshal(body, &envelope); err != nil {
 		return body
 	}
+	// Unmarshalling the JSON literal `null` into a map succeeds and leaves it
+	// nil, so the writes below would panic.
+	if envelope == nil {
+		return body
+	}
 	if pck, ok := envelope["prompt_cache_key"].(string); ok && pck != "" {
 		return body
 	}

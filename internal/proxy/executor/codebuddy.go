@@ -196,6 +196,11 @@ func transformCodebuddyBody(body []byte) ([]byte, error) {
 	if err := json.Unmarshal(body, &reqMap); err != nil {
 		return nil, fmt.Errorf("parse body: %w", err)
 	}
+	// Unmarshalling the JSON literal `null` into a map succeeds and leaves it
+	// nil, so the writes below would panic.
+	if reqMap == nil {
+		return nil, fmt.Errorf("parse body: empty JSON object")
+	}
 
 	// Force stream — CodeBuddy rejects non-stream (HTTP 400, code 11101)
 	reqMap["stream"] = true

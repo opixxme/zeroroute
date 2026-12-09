@@ -52,6 +52,14 @@ func StartRetentionLoop(ctx context.Context, repo *Repo, retention time.Duration
 	retentionMu.Unlock()
 
 	go func() {
+		// A ctx that is already cancelled (or cancels during the initial delay)
+		// must not poison the once-guard: release it here so a later caller can
+		// start the loop for real instead of silently doing nothing.
+		defer func() {
+			retentionMu.Lock()
+			retentionStarted = false
+			retentionMu.Unlock()
+		}()
 		select {
 		case <-ctx.Done():
 			return

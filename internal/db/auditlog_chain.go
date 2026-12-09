@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -63,7 +64,7 @@ func (r *Repo) RecordAuditChainEntry(ctx context.Context, entry AuditLogEntry) e
 	var prevHash string
 	row := r.db.QueryRowContext(ctx,
 		`SELECT entryHash FROM auditLog ORDER BY id DESC LIMIT 1`)
-	if err := row.Scan(&prevHash); err != nil && err.Error() != "sql: no rows in result set" {
+	if err := row.Scan(&prevHash); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("audit chain: read prev: %w", err)
 	}
 	entryHash := auditChainHash(prevHash, entry.Timestamp, entry.Actor, entry.Action, entry.Target, entry.IP)

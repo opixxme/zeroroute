@@ -52,9 +52,6 @@ async function layout(page: Dashboard['page']) {
       tableDisplay: wrapper ? getComputedStyle(wrapper).display : null,
       cards: list?.children.length ?? 0,
       cardWidth: card?.getBoundingClientRect().width ?? 0,
-      // A secret broken one character per line is dozens of lines tall; on one
-      // line the cell is well under 40px.
-      secretHeight: card?.querySelector('code')?.getBoundingClientRect().height ?? 0,
     }
   })
 }
@@ -77,7 +74,7 @@ describe('api keys at 390px', () => {
   beforeAll(async () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(`${app.baseURL}/dashboard/keys`)
-    await page.getByRole('heading', { name: 'Key Management', level: 1 }).waitFor({ timeout: 15_000 })
+    await page.locator('#main-content').getByRole('heading', { name: 'Key Management', level: 1 }).waitFor({ timeout: 15_000 })
     await createKey(page, 'Layout Probe A')
     await createKey(page, 'Layout Probe B')
   }, SLOW)
@@ -126,10 +123,10 @@ describe('api keys at 390px', () => {
 
   test('the secret stays on one line', async () => {
     await expandCard(page, 'Layout Probe B')
-    const m = await layout(page)
+    const secret = await keyCard(page, 'Layout Probe B').locator('code').boundingBox()
 
-    expect(m.secretHeight).toBeGreaterThan(0)
-    expect(m.secretHeight).toBeLessThan(40)
+    expect(secret).not.toBeNull()
+    expect(secret!.height).toBeLessThan(40)
     await keyCard(page, 'Layout Probe B').getByRole('button', { expanded: true }).first().click()
   })
 
@@ -169,7 +166,7 @@ describe('api keys at 1440px', () => {
   beforeAll(async () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto(`${app.baseURL}/dashboard/keys`)
-    await page.getByRole('heading', { name: 'Key Management', level: 1 }).waitFor({ timeout: 15_000 })
+    await page.locator('#main-content').getByRole('heading', { name: 'Key Management', level: 1 }).waitFor({ timeout: 15_000 })
     // The page heading mounts before the paged inventory resolves. Measure the
     // responsive layouts only once a key row exists, not the loading shell.
     await page.getByRole('row').filter({ hasText: 'Layout Probe A' }).waitFor()

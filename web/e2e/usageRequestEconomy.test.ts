@@ -1,14 +1,12 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
 // ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 /**
- * Usage page: the dashboard payload is read once, and the ten-second
- * connection poll stays off the tabs that do not draw connections.
+ * Usage page: section switches reuse the dashboard payload, and summary-backed
+ * topology never downloads the full credential inventory in the background.
  *
- * Both are invisible below the browser. `tsc` reads types, `vite build`
- * bundles, the svelte-check ratchet counts diagnostics, and `go test` serves
- * JSON — every one stays green while the Usage page re-reads a ~120 KB payload
- * on each section switch and re-fetches 28 KB of connections every ten seconds
- * for a page that draws none of them.
+ * These costs are invisible in a static build: the rendered page can look the
+ * same while section switches re-read a large dashboard payload or background
+ * refreshes download every connection. Count network requests in Chromium.
  *
  * The assertions are request counts, because the cost is the request: the
  * rendered page is identical either way.
@@ -66,17 +64,19 @@ beforeAll(async () => {
     localStorage.setItem('detailsExpandedByDefault', '1')
     localStorage.setItem('usagePanelLayout', JSON.stringify({ hidden: [], order: {} }))
   })
-}, SLOW)
+}, 60_000)
 
 afterAll(async () => {
-  await app.stop()
+  await app?.stop()
 })
 
 /** Switches the Usage page to one of its four sections. */
 async function openSection(label: string): Promise<void> {
   const page = app.page
-  await page.getByRole('button', { name: /Overview|Details|Cache Analytics|Compression Analytics/ }).first().click()
-  await page.getByRole('option', { name: new RegExp(label) }).click()
+  await page.getByRole('button', { name: /^(Overview|Details|Cache Analytics|Compression Analytics)$/ })
+    .and(page.locator('[aria-haspopup="listbox"]')).click()
+  await page.getByRole('listbox', { name: 'Usage section', exact: true })
+    .getByRole('option', { name: label, exact: true }).click()
 }
 
 describe('usage page request economy', () => {
@@ -106,24 +106,32 @@ describe('usage page request economy', () => {
   )
 
   test(
-    'the connection poll stays off a tab that draws no connections',
+    'background topology refreshes use summaries, never full connection inventory',
     async () => {
       const page = app.page
       await page.goto(`${app.baseURL}/dashboard/usage`)
       await page.getByText('Usage & Analytics').waitFor({ timeout: SLOW })
 
       const polls: string[] = []
+      const summaries: string[] = []
+      const nodes: string[] = []
       page.on('request', (req) => {
-        const url = req.url()
-        if (url.includes('/api/connections') || url.includes('/api/provider-nodes')) polls.push(url)
+        const path = new URL(req.url()).pathname
+        if (path === '/api/connections' || path.startsWith('/api/connections/')) {
+          if (path === '/api/connections/summary') summaries.push(path)
+          else polls.push(path)
+        }
+        if (path === '/api/provider-nodes') nodes.push(path)
       })
 
-      // Two poll ticks. The Usage page renders nothing from these lists, so
-      // neither should be re-fetched; the navigation into the page already
-      // loaded them.
+      // Two ten-second ticks. Usage topology consumes compact summaries and
+      // provider metadata, not account rows. Keep those bounded refreshes while
+      // rejecting full inventory and paged account reads alike.
       await page.waitForTimeout(23_000)
 
       expect(polls).toEqual([])
+      expect(summaries.length).toBeLessThanOrEqual(2)
+      expect(nodes.length).toBeLessThanOrEqual(2)
     },
     40_000,
   )

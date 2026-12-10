@@ -55,7 +55,7 @@ async function previewText(page: Page): Promise<string> {
 }
 
 beforeAll(async () => {
-  app = await startDashboard(20431)
+  app = await startDashboard(20432)
   page = app.page
   await seedClaudeConnection(page, app.baseURL)
   await page.goto(`${app.baseURL}/dashboard/quota`)

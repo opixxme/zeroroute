@@ -20,7 +20,7 @@ import { createKey, keyCard, startDashboard, type Dashboard } from './harness'
 
 
 let app: Dashboard
-let page: Page
+let page: Dashboard['page']
 
 // Booting the gateway and creating keys through the modal takes longer than
 // bun's 5s default hook budget, so the hooks carry the same allowance the other
@@ -37,7 +37,7 @@ afterAll(async () => {
 })
 
 /** Viewport-independent metrics for the API-key list. */
-async function layout(page: Page) {
+async function layout(page: Dashboard['page']) {
   return page.evaluate(() => {
     const list = document.querySelector('ul.md\\:hidden')
     const table = document.querySelector('table')
@@ -68,7 +68,7 @@ async function layout(page: Page) {
  * opening the card first finds nothing, which is the card working as designed
  * rather than a defect.
  */
-async function expandCard(page: Page, keyName: string): Promise<void> {
+async function expandCard(page: Dashboard['page'], keyName: string): Promise<void> {
   await keyCard(page, keyName).getByRole('button', { expanded: false }).first().click()
   await keyCard(page, keyName).getByRole('button', { expanded: true }).first().waitFor()
 }
@@ -76,8 +76,8 @@ async function expandCard(page: Page, keyName: string): Promise<void> {
 describe('api keys at 390px', () => {
   beforeAll(async () => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto(`${app.baseURL}/dashboard/endpoint`)
-    await page.getByRole('heading', { name: 'API Keys' }).waitFor({ timeout: 15_000 })
+    await page.goto(`${app.baseURL}/dashboard/keys`)
+    await page.getByRole('heading', { name: 'Key Management', level: 1 }).waitFor({ timeout: 15_000 })
     await createKey(page, 'Layout Probe A')
     await createKey(page, 'Layout Probe B')
   }, SLOW)
@@ -125,9 +125,12 @@ describe('api keys at 390px', () => {
   })
 
   test('the secret stays on one line', async () => {
+    await expandCard(page, 'Layout Probe B')
     const m = await layout(page)
 
+    expect(m.secretHeight).toBeGreaterThan(0)
     expect(m.secretHeight).toBeLessThan(40)
+    await keyCard(page, 'Layout Probe B').getByRole('button', { expanded: true }).first().click()
   })
 
   test('the row menu opens fully on screen from the card', async () => {
@@ -165,13 +168,18 @@ describe('api keys at 390px', () => {
 describe('api keys at 1440px', () => {
   beforeAll(async () => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto(`${app.baseURL}/dashboard/endpoint`)
-    await page.getByRole('heading', { name: 'API Keys' }).waitFor({ timeout: 15_000 })
+    await page.goto(`${app.baseURL}/dashboard/keys`)
+    await page.getByRole('heading', { name: 'Key Management', level: 1 }).waitFor({ timeout: 15_000 })
+    // The page heading mounts before the paged inventory resolves. Measure the
+    // responsive layouts only once a key row exists, not the loading shell.
+    await page.getByRole('row').filter({ hasText: 'Layout Probe A' }).waitFor()
   }, SLOW)
 
   test('the table is restored at md and above', async () => {
     const m = await layout(page)
 
+    expect(m.tableDisplay).not.toBeNull()
+    expect(m.listDisplay).not.toBeNull()
     expect(m.tableDisplay).not.toBe('none')
     expect(m.listDisplay).toBe('none')
     expect(m.docScrollWidth).toBeLessThanOrEqual(m.innerWidth)

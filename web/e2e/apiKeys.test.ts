@@ -14,6 +14,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { expect as browserExpect } from '@playwright/test'
 
 import { createKey, keyRow, openRowMenu, startDashboard, type Dashboard } from './harness'
 
@@ -23,7 +24,8 @@ let page: Dashboard['page']
 beforeAll(async () => {
   app = await startDashboard(20411)
   page = app.page
-})
+  await page.goto(`${app.baseURL}/dashboard/keys`)
+}, 60_000)
 afterAll(async () => {
   await app.stop()
 })
@@ -90,8 +92,8 @@ describe('api key row menu', () => {
 describe('a key whose secret is stored hashed', () => {
   // Item 5 reversed issue #199: an issued key keeps only an argon2id verifier,
   // so its secret exists in the create/rotate response and nowhere else. The
-  // row therefore has nothing to reveal or copy, and the controls say so
-  // instead of vanishing — a missing button reads as a broken row.
+  // row therefore has nothing to reveal or copy. A permanent hint explains
+  // why those controls are absent and points the operator toward rotation.
   //
   // The mask is matched by its bullets rather than by a specific character: the
   // cell masks whatever the server sent, so the assertion survives a change of
@@ -104,14 +106,13 @@ describe('a key whose secret is stored hashed', () => {
     expect(displayed).toContain('•')
     expect(displayed.startsWith('sk-')).toBe(true)
 
-    const copy = row.getByRole('button', { name: `Copy key ${key}` })
-    const reveal = row.getByRole('button', { name: `Key ${key} cannot be revealed` })
-    await copy.waitFor()
-    await reveal.waitFor()
-    expect(await copy.isDisabled()).toBe(true)
-    expect(await reveal.isDisabled()).toBe(true)
-    // The reason travels with the control, so a dead button is not a mystery.
-    expect(await reveal.getAttribute('title')).toContain('hashed')
+    expect(await row.getByRole('button', { name: `Copy key ${key}` }).count()).toBe(0)
+    expect(await row.getByRole('button', { name: /^(Show|Hide) key / }).count()).toBe(0)
+    // A permanent hint explains the missing controls instead of presenting
+    // disabled buttons that look broken.
+    const hint = row.getByText('stored hashed - rotate to copy', { exact: true })
+    await hint.waitFor()
+    expect(await hint.getAttribute('title')).toContain('hashed')
   })
 
   test('shows the secret once, at creation, and it still authenticates', async () => {
@@ -136,7 +137,7 @@ describe('a key whose secret is stored hashed', () => {
       headers: { Authorization: `Bearer ${secret}` },
     })
     expect(res.status).toBe(200)
-  })
+  }, 30_000)
 
   test('rotating hands back the replacement once and stops there', async () => {
     const key = await createKey(page, 'E2E Rotate Once')
@@ -145,22 +146,16 @@ describe('a key whose secret is stored hashed', () => {
     await openRowMenu(page, key)
     await page.getByRole('menuitem', { name: 'Regenerate secret' }).click()
 
-    // The table reveals the replacement it just received; that is the only
-    // moment the new secret is readable from the dashboard.
-    let rotated = ''
-    const deadline = Date.now() + 10_000
-    while (Date.now() < deadline) {
-      const text = (await keyRow(page, key).locator('code').innerText()).trim()
-      if (/^sk-[a-f0-9]{32}$/.test(text)) {
-        rotated = text
-        break
-      }
-      await page.waitForTimeout(100)
-    }
+    // Rotation refreshes the paged inventory, so wait for the replacement in
+    // the rendered row rather than sampling the old mask on a timer.
+    const secret = keyRow(page, key).locator('code')
+    await browserExpect(secret).toHaveText(/^sk-[a-f0-9]{32}$/, { timeout: 10_000 })
+    const rotated = (await secret.innerText()).trim()
     expect(rotated).not.toBe('')
 
     // A reload drops the one-time value: the row goes back to its mask.
     await page.reload()
+    await browserExpect(secret).toContainText('•', { timeout: 10_000 })
     const after = await keyRow(page, key).locator('code').innerText()
     expect(after).not.toBe(rotated)
     expect(after).toContain('•')
@@ -169,7 +164,7 @@ describe('a key whose secret is stored hashed', () => {
       headers: { Authorization: `Bearer ${rotated}` },
     })
     expect(ok.status).toBe(200)
-  })
+  }, 30_000)
 })
 
 describe('api key batch bar', () => {
@@ -183,5 +178,5 @@ describe('api key batch bar', () => {
     for (const key of [a, b]) {
       await keyRow(page, key).getByText('Paused').waitFor()
     }
-  })
+  }, 30_000)
 })

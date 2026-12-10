@@ -62,10 +62,10 @@ beforeAll(async () => {
       body: JSON.stringify({ details: [DETAIL_ROW], total: 1, limit: 50, offset: 0 }),
     })
   })
-}, SLOW)
+}, 60_000)
 
 afterAll(async () => {
-  await app.stop()
+  await app?.stop()
 })
 
 describe('request detail payload dialog', () => {
@@ -74,8 +74,10 @@ describe('request detail payload dialog', () => {
     async () => {
       const page = app.page
       await page.goto(`${app.baseURL}/dashboard/usage`)
-      await page.getByRole('button', { name: /Overview/ }).click()
-      await page.getByRole('option', { name: 'Details' }).click()
+      await page.getByRole('button', { name: 'Overview', exact: true })
+        .and(page.locator('[aria-haspopup="listbox"]')).click()
+      await page.getByRole('listbox', { name: 'Usage section', exact: true })
+        .getByRole('option', { name: 'Details', exact: true }).click()
       await page.getByRole('button', { name: 'View', exact: true }).click()
       // The footer button, not the header's aria-label="Close" icon: the dialog
       // carries both, so an exact accessible-name match resolves to two nodes.

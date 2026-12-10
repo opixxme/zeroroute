@@ -29,10 +29,10 @@ Before any visual or copy technique, answer: what does this serve? If the only a
 
 Scan your output for: blue-purple gradient washes, blur everywhere, every element pill-shaped, oversized soft shadows, generic hero + 3 equal cards + centered CTA, "Welcome to X" / "Elevate" / "Unlock the power of" filler, emoji as icons, nav that goes nowhere, missing empty/error states. One of these is fine when it serves a purpose.`
 
-// runtimeNote is the verbatim header the upstream generator writes in front of
-// the core text; level is the "(full)" / "(ultra)" intensity word.
+// runtimeNote is the fork's branded form of the upstream generator header;
+// level is the "(full)" / "(ultra)" intensity word.
 func runtimeNote(level string) string {
-	return "> Runtime note: this text is injected by 9Router's Anti Slop plugin. Ignore the skill's own\n" +
+	return "> Runtime note: this text is injected by ZeroRoute's Anti Slop plugin. Ignore the skill's own\n" +
 		"> install wizard and mode resolution - there is nothing to install, and the intensity is\n" +
 		"> already chosen (" + level + "). Do not ask which mode to use; apply the rules and continue."
 }

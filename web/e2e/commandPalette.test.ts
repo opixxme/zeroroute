@@ -12,6 +12,7 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import type { Page } from '@playwright/test'
+import { expect as browserExpect } from '@playwright/test'
 
 import { startDashboard, type Dashboard } from './harness'
 
@@ -19,10 +20,12 @@ const SLOW = 20_000
 let app: Dashboard
 let page: Page
 
+// Startup includes a gateway boot poll (up to 30s), Chromium launch and login.
+// Give only setup 60s; individual interactions retain their 20s deadlines.
 beforeAll(async () => {
-  app = await startDashboard(20477)
+  app = await startDashboard(20475)
   page = app.page
-}, SLOW)
+}, 60_000)
 
 afterAll(async () => {
   await app.stop()
@@ -159,18 +162,18 @@ describe('Sidebar badges', () => {
   test('a count appears beside the entry it describes', async () => {
     // The gateway starts empty, so no badge is drawn yet — a badge is a fact
     // the operator would otherwise open a page to learn, and "0" is not one.
-    await page.goto(`${app.baseURL}/dashboard/endpoint`)
+    await page.goto(`${app.baseURL}/dashboard/keys`)
     await page.waitForTimeout(1_500)
     expect(await page.locator('nav span.tabular-nums').count()).toBe(0)
 
-    // One API key, so the Endpoint & Key row earns a badge with a sentence a
-    // hover and a screen reader both read.
+    // One API key, so the Endpoints & Tunnels row earns a badge with a
+    // sentence a hover and a screen reader both read.
     await page.getByRole('button', { name: 'Create Key' }).click()
     await page.locator('#key-name-input').fill('badge-e2e')
     await page.getByRole('button', { name: 'Create', exact: true }).click()
     await page.waitForTimeout(2_000)
 
-    const badge = page.locator('nav a:has-text("Endpoint & Key") span.tabular-nums').first()
+    const badge = page.locator('nav a[href="/dashboard/endpoint"] span.tabular-nums')
     await badge.waitFor({ timeout: 10_000 })
     expect(await badge.innerText()).toBe('1')
     expect(await badge.getAttribute('title')).toBe('1 API key issued')
@@ -198,14 +201,18 @@ describe('Collapse to icons', () => {
 
     const wide = (await page.locator('aside').boundingBox())?.width ?? 0
     await rail.click()
-    await page.waitForTimeout(800)
+    await browserExpect(rail).toHaveAttribute('aria-checked', 'true')
+    // The switch updates immediately; the sidebar width finishes its CSS
+    // transition later. Wait for the rendered rail, not an elapsed delay.
+    await page.waitForFunction(() => document.querySelector('aside')?.getBoundingClientRect().width === 56)
     const narrow = (await page.locator('aside').boundingBox())?.width ?? 0
     expect(narrow).toBeLessThan(wide)
     // The links are still there — only their labels are gone.
     expect(await page.locator('nav a').count()).toBeGreaterThan(0)
 
     await rail.click()
-    await page.waitForTimeout(800)
+    await browserExpect(rail).toHaveAttribute('aria-checked', 'false')
+    await page.waitForFunction((width) => document.querySelector('aside')?.getBoundingClientRect().width === width, wide)
     expect((await page.locator('aside').boundingBox())?.width).toBe(wide)
   }, SLOW)
 })

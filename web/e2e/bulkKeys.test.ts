@@ -22,6 +22,7 @@ const SLOW = 60_000
 beforeAll(async () => {
   app = await startDashboard(20451)
   page = app.page
+  await page.goto(`${app.baseURL}/dashboard/keys`)
   await page.getByRole('button', { name: 'Create Key' }).waitFor()
 }, SLOW)
 

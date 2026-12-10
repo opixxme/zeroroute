@@ -41,11 +41,12 @@ const SECRET = /sk-[A-Za-z0-9_-]{20,}/g
 const PLACEHOLDER_PREFIX = 'sk-zrouterx-'
 
 function* walk(dir: string): Generator<string> {
-  for (const entry of readdirSync(dir)) {
-    const path = join(dir, entry)
-    if (statSync(path).isDirectory()) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name)
+    const type = entry.isSymbolicLink() ? statSync(path) : entry
+    if (type.isDirectory()) {
       yield* walk(path)
-    } else if (SOURCE_EXT.has(extname(path))) {
+    } else if (SOURCE_EXT.has(extname(entry.name))) {
       yield path
     }
   }

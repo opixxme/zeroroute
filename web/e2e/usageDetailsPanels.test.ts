@@ -108,10 +108,10 @@ beforeAll(async () => {
     localStorage.setItem('detailsExpandedByDefault', '1')
     localStorage.setItem('usagePanelLayout', JSON.stringify({ hidden: [], order: {} }))
   })
-}, SLOW)
+}, 60_000)
 
 afterAll(async () => {
-  await app.stop()
+  await app?.stop()
 })
 
 describe('usage details panels', () => {
@@ -120,8 +120,10 @@ describe('usage details panels', () => {
     async () => {
       const page = app.page
       await page.goto(`${app.baseURL}/dashboard/usage`)
-      await page.getByRole('button', { name: /Overview/ }).click()
-      await page.getByRole('option', { name: 'Details' }).click()
+      await page.getByRole('button', { name: 'Overview', exact: true })
+        .and(page.locator('[aria-haspopup="listbox"]')).click()
+      await page.getByRole('listbox', { name: 'Usage section', exact: true })
+        .getByRole('option', { name: 'Details', exact: true }).click()
 
       // The panel headers only exist once `data` is assigned AND `loading` is
       // false. Under the regression the spinner wins that branch forever, so
@@ -133,8 +135,9 @@ describe('usage details panels', () => {
 
       // The lifetime cards are drawn from the same payload, so a stuck `data`
       // assignment would show up here too.
-      await page.getByText('LIFETIME REQUESTS').waitFor({ timeout: SLOW })
-      expect(await page.getByText('59', { exact: true }).count()).toBeGreaterThan(0)
+      const lifetimeCard = page.getByText('Lifetime Requests', { exact: true }).locator('..')
+      await lifetimeCard.waitFor({ timeout: SLOW })
+      expect(await lifetimeCard.getByText('59', { exact: true }).count()).toBe(1)
 
       // The heatmap draws one cell per day of its window; the fixture's three
       // days must produce titled cells rather than an empty grid.
@@ -152,8 +155,10 @@ describe('usage details panels', () => {
     async () => {
       const page = app.page
       await page.goto(`${app.baseURL}/dashboard/usage`)
-      await page.getByRole('button', { name: /Overview/ }).click()
-      await page.getByRole('option', { name: 'Details' }).click()
+      await page.getByRole('button', { name: 'Overview', exact: true })
+        .and(page.locator('[aria-haspopup="listbox"]')).click()
+      await page.getByRole('listbox', { name: 'Usage section', exact: true })
+        .getByRole('option', { name: 'Details', exact: true }).click()
       await page.getByText('Activity Heatmap').waitFor({ timeout: SLOW })
 
       const cells = page.locator('div[title="No activity"], div[title*=" requests,"]')

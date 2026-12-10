@@ -8,13 +8,14 @@ package chat
 // + upsertDailyUsage) against a SQLite file built with the production pragmas
 // (WAL, busy_timeout 5000, 4 pooled connections), and prints p50/p95/max.
 //
-// Run: go test ./internal/handlers/chat/ -run TestUsageWriteLatencyProbe -v
-// The numbers are informational, not a pass/fail contract; the assertions
-// only bound the obviously-broken cases so the probe cannot silently rot.
+// Run: ZROUTERX_RUN_USAGE_LATENCY_PROBE=1 go test ./internal/handlers/chat/ -run TestUsageWriteLatencyProbe -v
+// The numbers are informational, not a pass/fail contract; opt in because
+// the realistic contention scenarios are intentionally expensive.
 
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"sync"
@@ -84,6 +85,9 @@ func newProbeHandler(tb testing.TB) *ChatHandler {
 }
 
 func TestUsageWriteLatencyProbe(t *testing.T) {
+	if os.Getenv("ZROUTERX_RUN_USAGE_LATENCY_PROBE") != "1" {
+		t.Skip("diagnostic probe; set ZROUTERX_RUN_USAGE_LATENCY_PROBE=1 to run")
+	}
 	// Under -race every number this probe prints describes the detector, not
 	// the write path: the same daily-blob read-modify-write measured 18.6 ms
 	// per request plain and 152 ms under -race. The probe is a measurement

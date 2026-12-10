@@ -19,7 +19,7 @@ import (
 
 func setupTestDB(t *testing.T) (*db.Repo, func()) {
 	t.Helper()
-	tmpFile, err := os.CreateTemp("", "test_dashboard_handlers_*.sqlite")
+	tmpFile, err := os.CreateTemp(t.TempDir(), "test_dashboard_handlers_*.sqlite")
 	if err != nil {
 		t.Fatalf("failed to create temp file: %v", err)
 	}

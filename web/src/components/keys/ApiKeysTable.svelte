@@ -107,8 +107,8 @@
     const requestedPage = changed ? 1 : currentPage
     if (changed) page = 1
     query.set('page', String(requestedPage))
-    refreshVersion
-    reloadVersion
+    void refreshVersion
+    void reloadVersion
     const controller = new AbortController()
     loading = true
     loadError = null

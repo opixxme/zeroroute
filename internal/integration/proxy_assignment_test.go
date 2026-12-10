@@ -157,23 +157,48 @@ func TestProviderLevelPoolReachesBespokeTransport(t *testing.T) {
 	}
 }
 
-// A bound but inactive pool must not silently become "no proxy": the
-// assignment is visible in the dashboard, so a request that cannot use it has
-// to fail rather than leave directly.
-func TestInactiveProxyPoolDoesNotSilentlyGoDirect(t *testing.T) {
-	proxySrv, _ := newCountingProxy(t)
-	env := newEnv(t)
-	upstream := env.NewUpstream(t, chatCompletionResponder())
-	env.AddConnection(t, "conn-ds", "deepseek", "DeepSeek", upstream, "sk-upstream")
-	poolID := addProxyPool(t, env, "pool-a", proxySrv.URL)
-	assignPool(t, env, "conn-ds", poolID)
-	if err := env.Repo.UpdateProxyPool(poolID, map[string]any{"isActive": false}); err != nil {
-		t.Fatalf("deactivate pool: %v", err)
-	}
+// Inactive lax pools degrade to direct; strict pools must never expose the
+// operator's real IP. Assert the provider hop as well as the client response.
+func TestInactiveProxyPoolRespectsStrictPolicy(t *testing.T) {
+	for _, strict := range []bool{false, true} {
+		name := "lax"
+		if strict {
+			name = "strict"
+		}
+		t.Run(name, func(t *testing.T) {
+			proxySrv, hits := newCountingProxy(t)
+			env := newEnv(t)
+			upstream := env.NewUpstream(t, chatCompletionResponder())
+			env.AddConnection(t, "conn-ds", "deepseek", "DeepSeek", upstream, "sk-upstream")
+			poolID := addProxyPool(t, env, "pool-a", proxySrv.URL)
+			assignPool(t, env, "conn-ds", poolID)
+			if err := env.Repo.UpdateProxyPool(poolID, map[string]any{"isActive": false, "strictProxy": strict}); err != nil {
+				t.Fatalf("deactivate pool: %v", err)
+			}
 
-	chat := env.Post(t, "/v1/chat/completions", ChatBody("ds/deepseek-chat", false))
-	if chat.Status == http.StatusOK {
-		t.Errorf("a bound but inactive pool must not fall back to a direct 200: %s", truncate(chat.Body))
+			chat := env.Post(t, "/v1/chat/completions", ChatBody("ds/deepseek-chat", false))
+			if hits.Load() != 0 {
+				t.Error("an inactive proxy must not be dialed")
+			}
+			if strict {
+				if chat.Status < http.StatusBadRequest {
+					t.Errorf("inactive strict pool status = %d, want an error: %s", chat.Status, truncate(chat.Body))
+				}
+				if upstream.Count() != 0 {
+					t.Error("inactive strict pool leaked a direct request to the provider")
+				}
+				return
+			}
+			if chat.Status != http.StatusOK {
+				t.Fatalf("inactive lax pool status = %d, want 200: %s", chat.Status, truncate(chat.Body))
+			}
+			if upstream.Count() != 1 {
+				t.Fatalf("direct provider requests = %d, want 1", upstream.Count())
+			}
+			if model := upstream.Last(t).Model(t); model != "deepseek-chat" {
+				t.Errorf("provider model = %q, want deepseek-chat", model)
+			}
+		})
 	}
 }
 

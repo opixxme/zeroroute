@@ -467,8 +467,12 @@ jobs:
       # -race catches the concurrency the proxy actually has (SSE pumps,
       # in-memory usage tracker, per-handler sticky state). -count=1 defeats
       # the test cache so a PR always re-runs the suite.
+      # The expanded suite has 258 top-level tests plus subtests; each isolated
+      # schema bootstrap costs about 2s under -race on the hosted runner.
+      # The former 10m budget expired between tests, not on a stalled request.
+      # Keep a bounded 20m package deadline without skipping cases or -race.
       - name: Test integration
-        run: go test -tags=integration -race -count=1 -timeout 10m ./internal/integration/... -v
+        run: go test -tags=integration -race -count=1 -timeout 20m ./internal/integration/... -v
 
   # The Dockerfile was only ever built by release.yml, on a tag. Every breakage
   # it can suffer — a .dockerignore entry that swallows cmd/zrouterx/, a

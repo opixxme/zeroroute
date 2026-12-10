@@ -129,7 +129,7 @@
   )
 
   $effect(() => {
-    provider.id
+    void provider.id
     connectionPage = 1
     providerConns = []
     connectionTotal = 0
@@ -139,8 +139,8 @@
   $effect(() => {
     const providerId = provider.id
     const page = connectionPage
-    refreshRevision
-    connectionRevision
+    void refreshRevision
+    void connectionRevision
     if (provider.noAuth) {
       connectionsLoading = false
       return

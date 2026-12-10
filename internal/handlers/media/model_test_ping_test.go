@@ -24,6 +24,23 @@ func TestProbeContextFlag(t *testing.T) {
 	}
 }
 
+// TestIsProbeKindAcceptsCatalogKinds pins the vocabulary the dashboard sends.
+// ModelItem.kind comes from getModelKind, whose fallback is "llm" (and some
+// rows say "chat"), so those two must map onto the chat probe instead of being
+// refused with 400 "unsupported model kind".
+func TestIsProbeKindAcceptsCatalogKinds(t *testing.T) {
+	for _, kind := range []string{"", "llm", "chat", "embedding", "image", "tts", "stt", "video", "systemone"} {
+		if !isProbeKind(kind) {
+			t.Errorf("isProbeKind(%q) = false, want true", kind)
+		}
+	}
+	for _, kind := range []string{"webSearch", "webFetch", "nope"} {
+		if isProbeKind(kind) {
+			t.Errorf("isProbeKind(%q) = true, want false", kind)
+		}
+	}
+}
+
 func TestParseProbeBody_UnwrapsSingleObjectEnvelope(t *testing.T) {
 	parsed := parseProbeBody([]byte(`{"data":{"choices":[{"message":{"content":"hi"}}]}}`))
 	if _, ok := parsed.object["choices"]; !ok {

@@ -101,6 +101,11 @@ func rewriteBodyModel(body []byte, newModel string) ([]byte, error) {
 	if err := json.Unmarshal(body, &raw); err != nil {
 		return nil, err
 	}
+	// The JSON literal `null` unmarshals without error and leaves raw nil; the
+	// write below would panic. Hand the body back untouched (no model to rewrite).
+	if raw == nil {
+		return body, nil
+	}
 	raw["model"] = newModel
 	return json.Marshal(raw, json.Deterministic(true))
 }

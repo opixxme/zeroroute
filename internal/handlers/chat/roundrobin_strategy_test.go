@@ -4,6 +4,7 @@ package chat
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"zrouterx/proxy/internal/db"
@@ -252,5 +253,64 @@ func TestGetBestConnection_PreFiltersCoolingBeforeRotation(t *testing.T) {
 	}
 	if stamp != oldStamp {
 		t.Errorf("the cooling account was stamped by the selector: %q -> %q", oldStamp, stamp)
+	}
+}
+
+// TestSelectByRecencyRotatesAcrossMoreThanThree pins that a provider with four
+// accounts still rotates through all of them: nothing in the window/tie-break
+// or cooldown work may leave the fourth account unreachable.
+func TestSelectByRecencyRotatesAcrossMoreThanThree(t *testing.T) {
+	h := NewChatHandler(nil)
+	mk := func(id string) *models.ProviderConnection {
+		count := 0
+		return &models.ProviderConnection{ID: id, ConsecutiveUseCount: &count}
+	}
+	conns := []*models.ProviderConnection{mk("a"), mk("b"), mk("c"), mk("d")}
+	seen := map[string]int{}
+	for range 4 {
+		conns = h.selectByRecency(conns, 1, 0)
+		seen[conns[0].ID]++
+	}
+	if len(seen) != 4 {
+		t.Fatalf("only %d of 4 accounts served: %v", len(seen), seen)
+	}
+	for id, n := range seen {
+		if n != 1 {
+			t.Errorf("%s served %d times in 4 picks, want 1: %v", id, n, seen)
+		}
+	}
+}
+
+// TestSelectByRecencyRotatesAcrossFiftyAndHundred pins that the selector keeps
+// cycling through a large pool: with 50 or 100 accounts and stickyLimit 1, one
+// full round serves every account exactly once. The selection is O(n) per pick
+// and the rotation stamp is persisted per winner, so the pool size alone must
+// not skip or repeat an account.
+func TestSelectByRecencyRotatesAcrossFiftyAndHundred(t *testing.T) {
+	for _, size := range []int{50, 100} {
+		t.Run(fmt.Sprint(size), func(t *testing.T) {
+			h := NewChatHandler(nil)
+			conns := make([]*models.ProviderConnection, 0, size)
+			for i := range size {
+				count := 0
+				conns = append(conns, &models.ProviderConnection{
+					ID:                  fmt.Sprintf("conn-%03d", i),
+					ConsecutiveUseCount: &count,
+				})
+			}
+			seen := map[string]int{}
+			for range size {
+				conns = h.selectByRecency(conns, 1, 0)
+				seen[conns[0].ID]++
+			}
+			if len(seen) != size {
+				t.Fatalf("%d accounts: only %d were ever served", size, len(seen))
+			}
+			for id, n := range seen {
+				if n != 1 {
+					t.Errorf("%s served %d times in one round, want 1", id, n)
+				}
+			}
+		})
 	}
 }

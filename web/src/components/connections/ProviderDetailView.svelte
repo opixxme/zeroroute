@@ -1642,7 +1642,16 @@
           stickyRoundRobinLimit: Number(sticky) || 3
         }
       } else {
-        delete updated[providerId]
+        // Keep the entry: it also carries the proxy pool / rotation keys saved
+        // by the free-provider card. Only remove what this toggle owns.
+        const entry = { ...(updated[providerId] || {}) }
+        delete entry.fallbackStrategy
+        delete entry.stickyRoundRobinLimit
+        if (Object.keys(entry).length === 0) {
+          delete updated[providerId]
+        } else {
+          updated[providerId] = entry
+        }
       }
       if (settings) settings.providerStrategies = updated
       await api.updateSettings({ providerStrategies: updated })

@@ -215,8 +215,13 @@ func connRotationStrategy(settings *db.SettingsData, provider string) db.Provide
 	strat := db.ProviderStrategy{}
 	hasStrat := false
 	if settings != nil && settings.ProviderStrategies != nil {
-		if s, ok := settings.ProviderStrategies[provider]; ok {
-			strat, hasStrat = s, true
+		// Same key resolution as the proxy-pool lookup: a strategy saved from
+		// an alias-spelled dashboard URL must be found here too.
+		for _, key := range providerStrategyKeys(provider) {
+			if s, ok := settings.ProviderStrategies[key]; ok {
+				strat, hasStrat = s, true
+				break
+			}
 		}
 	}
 	if providers.IsNoAuthProvider(provider) {
@@ -448,6 +453,32 @@ func (h *ChatHandler) getBestConnectionWithContext(ctx context.Context, provider
 		}
 
 		if conn == nil {
+			// Account-scoped cooldowns are filtered BEFORE rotation, not after
+			// it: the selector stamps its winner, and stamping an account the
+			// loop below would then skip burns a rotation slot and pollutes
+			// that account's counter. Probes skip the filter on purpose (they
+			// exist to test parked accounts).
+			if !isProbe {
+				eligible := make([]*models.ProviderConnection, 0, len(connections))
+				for _, c := range connections {
+					// Per-model lock and quota cache first: an account parked
+					// for this model carries no cooldown to shorten, so it must
+					// not enter the forced pool either.
+					if h.connectionModelBlocked(c, provider, model) {
+						continue
+					}
+					if until, ok := db.ConnectionBlockedUntil(c.Data); ok && until.After(now) {
+						inCooldown = append(inCooldown, c)
+						if cooldownUntil.IsZero() || until.Before(cooldownUntil) {
+							cooldownUntil = until
+						}
+						continue
+					}
+					eligible = append(eligible, c)
+				}
+				connections = eligible
+			}
+
 			// Rotate only connections eligible for the requested model.
 			// New session distribution uses round-robin with effective stickyLimit = 1 across
 			// candidate accounts so distinct sessions alternate evenly.
@@ -487,19 +518,6 @@ func (h *ChatHandler) getBestConnectionWithContext(ctx context.Context, provider
 					// account proves itself alive again (a success resets the
 					// level to 0).
 					if db.ConnectionBackoffLevel(c.Data) >= providers.BackoffConfig.MaxLevel {
-						continue
-					}
-					// Account-scoped cooldown. An account whose quota is spent, or
-					// whose OAuth grant the provider already rejected, is skipped
-					// before it is selected — round-robin otherwise kept handing out
-					// dead accounts until a live 429/401 locked them, and a rejected
-					// grant cost a token-endpoint call on every request until the IP
-					// was rate limited. Upstream parity: filterAvailableAccounts.
-					if until, ok := db.ConnectionBlockedUntil(c.Data); ok && until.After(now) {
-						inCooldown = append(inCooldown, c)
-						if cooldownUntil.IsZero() || until.Before(cooldownUntil) {
-							cooldownUntil = until
-						}
 						continue
 					}
 				}
@@ -1328,12 +1346,6 @@ func (h *ChatHandler) applyConnectionStrategy(conns []*models.ProviderConnection
 	// this switch without an arm and silently kept priority order while the UI
 	// reported the strategy active.
 	case "round-robin", "roundrobin", "sticky", "sticky-round-robin":
-		// Windowed-LRU: ROTATION_WINDOW > 0 restricts the LRU/sticky
-		// selection to the top N candidates (priority order), preventing
-		// the LRU from burning through the entire pool. 0 = off (default).
-		if rw := rotationWindow(); rw > 0 && rw < len(conns) {
-			conns = conns[:rw]
-		}
 		stickyLimit := strat.StickyLimit
 		if stickyLimit <= 0 {
 			stickyLimit = 1
@@ -1341,6 +1353,13 @@ func (h *ChatHandler) applyConnectionStrategy(conns []*models.ProviderConnection
 		ttlSeconds := 0
 		if strat.StickyMode == "ttl" && strat.StickyTTLSeconds > 0 {
 			ttlSeconds = strat.StickyTTLSeconds
+		}
+		// The window restricts WHICH connection the selector picks, not which
+		// ones the caller may fail over to: slicing the list itself made every
+		// connection past the window unreachable for the whole request.
+		if rw := rotationWindow(); rw > 0 && rw < len(conns) {
+			rotated := h.selectByRecency(conns[:rw], stickyLimit, ttlSeconds)
+			return append(rotated, conns[rw:]...)
 		}
 		return h.selectByRecency(conns, stickyLimit, ttlSeconds)
 
@@ -1380,7 +1399,7 @@ func (h *ChatHandler) selectByRecency(conns []*models.ProviderConnection, sticky
 		if c == nil || c.LastUsedAt == nil {
 			continue
 		}
-		if currentIdx < 0 || *conns[currentIdx].LastUsedAt <= *c.LastUsedAt {
+		if currentIdx < 0 || *conns[currentIdx].LastUsedAt < *c.LastUsedAt {
 			currentIdx = i
 		}
 	}

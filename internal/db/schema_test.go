@@ -270,3 +270,62 @@ func queryPlan(t *testing.T, conn *sql.DB, query string) string {
 	}
 	return sb.String()
 }
+
+// TestLastUsedIndexFollowsTheAdditivePass pins the same ordering constraint for
+// the rotation stamp: lastUsedAt is a Go-only column, so its index must be
+// created after EnsureAdditiveColumns, and a legacy providerConnections table
+// must gain both in one boot.
+func TestLastUsedIndexFollowsTheAdditivePass(t *testing.T) {
+	dir := t.TempDir()
+	conn, err := OpenDatabase(filepath.Join(dir, "legacy-conns.sqlite"))
+	if err != nil {
+		t.Fatalf("OpenDatabase: %v", err)
+	}
+	defer conn.Close()
+
+	// The upstream core shape: no lastUsedAt, no consecutiveUseCount.
+	if _, err := conn.Exec(`CREATE TABLE providerConnections (
+		id TEXT PRIMARY KEY,
+		provider TEXT NOT NULL,
+		authType TEXT NOT NULL,
+		name TEXT,
+		email TEXT,
+		priority INTEGER,
+		isActive INTEGER DEFAULT 1,
+		data TEXT NOT NULL,
+		createdAt TEXT NOT NULL,
+		updatedAt TEXT NOT NULL
+	)`); err != nil {
+		t.Fatalf("legacy providerConnections setup: %v", err)
+	}
+
+	if err := EnsureCoreSchema(conn); err != nil {
+		t.Fatalf("EnsureCoreSchema on legacy connections: %v", err)
+	}
+
+	var indexCount int
+	if err := conn.QueryRow(
+		`SELECT COUNT(1) FROM sqlite_master WHERE type = 'index' AND name = 'idx_pc_last_used'`,
+	).Scan(&indexCount); err != nil {
+		t.Fatalf("look up deferred index: %v", err)
+	}
+	if indexCount != 1 {
+		t.Errorf("idx_pc_last_used not created by the deferred pass")
+	}
+
+	var colCount int
+	if err := conn.QueryRow(
+		`SELECT COUNT(1) FROM pragma_table_info('providerConnections') WHERE name = 'lastUsedAt'`,
+	).Scan(&colCount); err != nil {
+		t.Fatalf("look up lastUsedAt column: %v", err)
+	}
+	if colCount != 1 {
+		t.Errorf("lastUsedAt column not backfilled onto the legacy table")
+	}
+
+	// The index must serve the MAX read rotation runs, not just exist.
+	plan := queryPlan(t, conn, `SELECT MAX(lastUsedAt) FROM providerConnections`)
+	if !strings.Contains(plan, "idx_pc_last_used") {
+		t.Errorf("MAX(lastUsedAt) does not use idx_pc_last_used: %s", plan)
+	}
+}

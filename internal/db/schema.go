@@ -943,6 +943,10 @@ var deferredIndexes = []string{
 	// comboName column is Go-only and does not exist when the table is first
 	// ensured.
 	"CREATE INDEX IF NOT EXISTS idx_uh_combo_ts ON usageHistory(comboName, timestamp)",
+	// Rotation picks read MAX(lastUsedAt) over providerConnections on every
+	// stamped request; without an index that is a full table scan. Deferred
+	// because lastUsedAt is a Go-only column on existing databases.
+	"CREATE INDEX IF NOT EXISTS idx_pc_last_used ON providerConnections(lastUsedAt)",
 }
 
 // EnsureCoreSchema creates the upstream core tables/indexes when absent,

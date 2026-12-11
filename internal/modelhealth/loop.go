@@ -263,6 +263,14 @@ func (l *Loop) onSuccess(c Candidate, key string, prior Failures) {
 // onFailure records the failure and disables the model once the threshold is
 // reached.
 func (l *Loop) onFailure(c Candidate, key string, prior Failures, v Verdict, threshold int, now time.Time, cfg Config) {
+	// A verdict with no error text is how the probe reports "not attempted":
+	// the request never reached the model, so it says nothing about it. A
+	// Blocked verdict is deliberately still counted here: the loop re-enables
+	// it when the block lifts (see Verdict.Blocked), a contract pinned by
+	// TestLoopAutoEnablesAfterBlockLifts.
+	if v.Error == "" && !v.Blocked {
+		return
+	}
 	updated, _ := RecordFailure(prior, c.Provider, c.Model, v.Error, v.ResetAt, now)
 	if err := l.store.SetKV(ScopeFailures, key, encode(updated)); err != nil {
 		log.Warn("modelhealth", "write counter", "provider", c.Provider, "model", c.Model, "error", err)
@@ -287,12 +295,16 @@ func (l *Loop) disable(c Candidate, reason string) {
 		log.Warn("modelhealth", "read disabled", "provider", c.Provider, "error", err)
 		return
 	}
-	if !containsString(ids, c.Model) {
-		ids = append(ids, c.Model)
-		if err := l.store.SaveDisabledModels(c.Provider, ids); err != nil {
-			log.Warn("modelhealth", "save disabled", "provider", c.Provider, "model", c.Model, "error", err)
-			return
-		}
+	if containsString(ids, c.Model) {
+		// Someone already switched it off (the operator, or an earlier pass).
+		// There is nothing to append, and marking the row would let auto-enable
+		// later undo a decision this loop did not make.
+		return
+	}
+	ids = append(ids, c.Model)
+	if err := l.store.SaveDisabledModels(c.Provider, ids); err != nil {
+		log.Warn("modelhealth", "save disabled", "provider", c.Provider, "model", c.Model, "error", err)
+		return
 	}
 	key := failureKey(c.Provider, c.Model)
 	stored, _ := l.store.GetKV(ScopeFailures, key)

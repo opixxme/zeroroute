@@ -50,6 +50,17 @@ export function parseModelTestVerdict(res: {
     }
     return { status: 'ok', error: null, connectionId: res.connectionId }
   }
+  // A probe refused before any upstream call ("not tested: no active
+  // connections…") arrives as ok:false with a note and no error. Nothing was
+  // asked of the model, so it is unverified, not a dead model the row would
+  // paint red.
+  if (!res.ok && res.note && !res.error && !res.blocked) {
+    return {
+      status: 'ok',
+      error: `${res.note} — treat as unverified`,
+      connectionId: res.connectionId,
+    }
+  }
   const err = res.error || 'Model test failed'
   // The probe resolver may choose any healthy connection. Naming it lets an
   // operator tell a dead model from one account in cooldown.

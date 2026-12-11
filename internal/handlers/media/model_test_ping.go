@@ -44,6 +44,10 @@ const (
 	probeMaxTokens   = 1024
 	probeTextLimit   = 240
 	probeBodyReadCap = 8 << 20
+	// probeRequestLimit bounds the Test button's request body. It is a tiny
+	// JSON object ({model, kind}); anything past this is not a probe and must
+	// not be read into memory (the combo test already caps at 1 MB).
+	probeRequestLimit = 1 << 20
 )
 
 type testModelRequest struct {
@@ -55,12 +59,16 @@ type testModelRequest struct {
 // Test button. Body: {"model":"<provider>/<model>","kind":"<service kind>"},
 // where an absent kind means a plain LLM chat probe.
 func (h *MediaHandler) HandleTestModel(w http.ResponseWriter, r *http.Request) {
-	body, err := io.ReadAll(r.Body)
+	body, err := io.ReadAll(io.LimitReader(r.Body, probeRequestLimit+1))
 	if err != nil {
 		handlerutil.WriteJSON(w, http.StatusBadRequest, testModelResult{Error: "failed to read body"})
 		return
 	}
 	defer r.Body.Close()
+	if len(body) > probeRequestLimit {
+		handlerutil.WriteJSON(w, http.StatusRequestEntityTooLarge, testModelResult{Error: "request body too large"})
+		return
+	}
 
 	var req testModelRequest
 	if err := json.Unmarshal(body, &req); err != nil || req.Model == "" {
@@ -624,9 +632,15 @@ func (b probeBody) hasImages() bool {
 
 // hasVideoJob reports a created video job: an id, a queued status, or a URL to
 // the finished recording. A job endpoint returns the job, never a data array.
+// A job that reports its own failure is not alive: counting any status string
+// painted a failed job green.
 func (b probeBody) hasVideoJob() bool {
 	if b.hasImages() {
 		return true
+	}
+	switch strings.ToLower(b.fieldString("status")) {
+	case "failed", "error", "cancelled", "canceled":
+		return false
 	}
 	return b.fieldString("id") != "" ||
 		b.fieldString("video_url") != "" ||

@@ -106,6 +106,19 @@ func TestHandleComboTestModels(t *testing.T) {
 		}
 	})
 
+	t.Run("refuses a kind with no probe lane", func(t *testing.T) {
+		reqBody := `{"models":["testprov/good-model"],"kind":"webSearch"}`
+		req := httptest.NewRequest(http.MethodPost, "/api/combos/draft/test-models", strings.NewReader(reqBody))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+
+		r.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400 for an unprobeable kind, got %d: %s", rec.Code, rec.Body.String())
+		}
+	})
+
 	t.Run("returns 404 when combo not found and no draft models", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/api/combos/non-existent/test-models", strings.NewReader(`{}`))
 		rec := httptest.NewRecorder()
@@ -128,6 +141,23 @@ func TestHandleComboTestModels(t *testing.T) {
 			t.Errorf("expected 400, got %d", rec.Code)
 		}
 	})
+}
+
+// TestComboItemFromProbe pins that the combo test keeps the verdict detail the
+// single-model test reports: a blocked account or a not-attempted probe must
+// not degrade to a plain red failure.
+func TestComboItemFromProbe(t *testing.T) {
+	item := comboItemFromProbe("p/m", testModelResult{
+		OK: false, LatencyMs: 12, Status: 502, Error: "HTTP 502",
+		Note: "not tested", Blocked: true, ResetAt: "2026-12-11T00:00:00Z",
+		Locked: true, LockedUntil: "2026-12-11T01:00:00Z", ConnectionID: "c1",
+	})
+	if item.Model != "p/m" || item.OK || item.LatencyMs != 12 || item.Status != 502 || item.Error != "HTTP 502" {
+		t.Errorf("base fields lost: %+v", item)
+	}
+	if item.Note != "not tested" || !item.Blocked || item.ResetAt == "" || !item.Locked || item.LockedUntil == "" || item.ConnectionID != "c1" {
+		t.Errorf("verdict detail lost: %+v", item)
+	}
 }
 
 func setupMediaTestDB(t testing.TB) (*db.Repo, func()) {

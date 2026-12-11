@@ -1067,12 +1067,16 @@
                 <span class="text-[9px] text-text-muted/70 italic pl-1">{m.name || m.id}</span>
                 {#if verdict}
                   <span
-                    class="text-[9px] pl-1 max-w-[220px] truncate {verdict.ok ? 'text-green-600 dark:text-green-400' : 'text-red-500'}"
+                    class="text-[9px] pl-1 max-w-[220px] truncate {verdict.ok
+                      ? 'text-green-600 dark:text-green-400'
+                      : verdict.error
+                        ? 'text-red-500'
+                        : 'text-amber-500'}"
                     title={verdict.error || verdict.note || ''}
                   >
                     {verdict.ok
                       ? `${verdict.latency ?? 0} ms${verdict.note ? ` · ${verdict.note}` : ''}`
-                      : verdict.error || 'Test failed'}
+                      : verdict.error || verdict.note || 'Test failed'}
                   </span>
                 {/if}
               </div>

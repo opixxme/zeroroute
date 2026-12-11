@@ -21,6 +21,7 @@ import (
 	"zrouterx/proxy/internal/models"
 	"zrouterx/proxy/internal/providers"
 	internalproxy "zrouterx/proxy/internal/proxy"
+	"zrouterx/proxy/internal/thinking"
 	"zrouterx/proxy/internal/translator"
 )
 
@@ -51,6 +52,16 @@ func (h *ChatHandler) comboFallbackCombos(comboName string) []string {
 	return cfg.FallbackCombos
 }
 
+// normalizeComboName strips request-only decorations from the model string a
+// client used to address a combo: the "(level)" thinking suffix and the "[1m]"
+// context marker are overrides, not part of the name. Every bookkeeping read
+// (budget, strategy, rotation state, usage stamp) is keyed by the name, so
+// passing the raw string silently missed all of them.
+func normalizeComboName(name string) string {
+	stripped, _ := thinking.ParseSuffix(stripModelContextMarker(name))
+	return stripped
+}
+
 // detectNewTurn reports whether the request body starts a new conversation
 // turn. A turn boundary is the most recent plain-text user message; a request
 // whose last user-type message is a tool result continues the current turn,
@@ -63,9 +74,14 @@ func detectNewTurn(body []byte) bool {
 			Role    string         `json:"role"`
 			Content jsontext.Value `json:"content"`
 		} `json:"messages"`
+		Input jsontext.Value `json:"input"`
 	}
 	if err := json.Unmarshal(body, &req); err != nil {
 		return true
+	}
+	// The Responses lane sends `input[]` items instead of `messages[]`.
+	if len(req.Messages) == 0 && len(req.Input) > 0 {
+		return detectNewTurnInput(req.Input)
 	}
 	for i := len(req.Messages) - 1; i >= 0; i-- {
 		msg := req.Messages[i]
@@ -75,26 +91,47 @@ func detectNewTurn(body []byte) bool {
 		if msg.Role != "user" {
 			continue
 		}
-		return contentHasText(msg.Content)
+		return contentHasPayload(msg.Content)
 	}
 	return true
 }
 
-// contentHasText reports whether OpenAI message content contains plain text.
-func contentHasText(content jsontext.Value) bool {
+// detectNewTurnInput reads the Responses lane's input: a plain string prompt,
+// or an item array where a function_call_output continues the turn.
+func detectNewTurnInput(input jsontext.Value) bool {
+	var prompt string
+	if err := json.Unmarshal(input, &prompt); err == nil {
+		return prompt != ""
+	}
+	var items []struct {
+		Type string `json:"type"`
+		Role string `json:"role"`
+	}
+	if err := json.Unmarshal(input, &items); err != nil {
+		return true
+	}
+	for i := len(items) - 1; i >= 0; i-- {
+		if items[i].Type == "function_call_output" || items[i].Type == "tool_result" {
+			return false
+		}
+		if items[i].Role == "user" {
+			return true
+		}
+	}
+	return true
+}
+
+// contentHasPayload reports whether a message's content carries anything the
+// model was asked to look at: text or media parts. An image-only user turn is
+// still a new turn; a text-only check called it a continuation.
+func contentHasPayload(content jsontext.Value) bool {
 	var s string
 	if err := json.Unmarshal(content, &s); err == nil {
 		return s != ""
 	}
-	var parts []struct {
-		Text string `json:"text"`
-	}
+	var parts []map[string]jsontext.Value
 	if err := json.Unmarshal(content, &parts); err == nil {
-		for _, p := range parts {
-			if p.Text != "" {
-				return true
-			}
-		}
+		return len(parts) > 0
 	}
 	return false
 }
@@ -659,6 +696,7 @@ func (h *ChatHandler) comboEntrySendable(modelInfo *ModelInfo, excludeIDs []stri
 // adapterModels holds the capacity-adapter entries injected for this request;
 // their history is trimmed to their context window before forwarding.
 func (h *ChatHandler) handleComboFallback(ctx context.Context, w http.ResponseWriter, body []byte, comboModels []string, strategy string, isStream bool, translateResponse bool, comboName string, stickyLimit int, adapterModels ...string) {
+	comboName = normalizeComboName(comboName)
 	if FallbackAttemptRecorderFrom(ctx) == nil {
 		rec := NewFallbackAttemptRecorder()
 		defer RoutingExplainFromRecorder(rec)
@@ -1176,6 +1214,7 @@ func (h *ChatHandler) handleComboFallbackWithVisited(ctx context.Context, cw *co
 // adapterModels holds the capacity-adapter entries injected for this request;
 // their history is trimmed to their context window before forwarding.
 func (h *ChatHandler) handleMessagesComboFallback(ctx context.Context, w http.ResponseWriter, translatedReq map[string]any, comboModels []string, strategy string, isStream bool, comboName string, stickyLimit int, adapterModels ...string) {
+	comboName = normalizeComboName(comboName)
 	if FallbackAttemptRecorderFrom(ctx) == nil {
 		rec := NewFallbackAttemptRecorder()
 		defer RoutingExplainFromRecorder(rec)
@@ -1700,7 +1739,14 @@ var fusionDefaults = FusionTuning{
 // handleFusion implements combo fusion: parallel model fan-out + judge synthesis.
 // Matches JS handleFusionChat in combo.js.
 func (h *ChatHandler) handleFusion(ctx context.Context, w http.ResponseWriter, body []byte, comboModels []string, strategy string, isStream bool, translateResponse bool, comboName string, stickyLimit int, customJudgeModel string) {
+	comboName = normalizeComboName(comboName)
 	cw := newCommittedResponseWriter(w)
+	// N3: fusion spends the same members as the serial ladder, so the combo's
+	// ceiling is scored before the panel fans out.
+	comboModels, blocked := h.comboBudgetGate(ctx, cw, comboName, comboModels)
+	if blocked {
+		return
+	}
 	panel := h.ApplyComboStrategy(strategy, comboModels, comboName, stickyLimit)
 	if len(panel) == 0 {
 		handlerutil.WriteJSONError(cw, http.StatusBadRequest, "fusion combo has no models")

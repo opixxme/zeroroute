@@ -259,6 +259,32 @@ func TestReconcileCap(t *testing.T) {
 	}
 }
 
+func TestReconcileCapShrinksAnOverfullCombo(t *testing.T) {
+	// F7: the combo already holds every match, and more of them than the cap.
+	// Present members are kept ahead of new ones, but the cap is still a hard
+	// bound: the first loop used to append every present match unconditionally.
+	models := []string{"ds/a", "ds/b", "ds/c"}
+	rules := []Rule{{
+		ID: "r1", Pattern: "ds/*", Mode: ModeGlob, Effect: EffectInclude, Enabled: true,
+		MaxMembers: 2, Resolved: []string{"ds/a", "ds/b", "ds/c"},
+	}}
+	candidates := []Candidate{
+		cand("ds/a", KindLLM, true, true),
+		cand("ds/b", KindLLM, true, true),
+		cand("ds/c", KindLLM, true, true),
+	}
+	got, gotRules, _, err := Reconcile(models, rules, candidates)
+	if err != nil {
+		t.Fatalf("Reconcile: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("models = %v, want the cap to shrink the combo to 2", got)
+	}
+	if len(gotRules[0].Resolved) != 2 {
+		t.Fatalf("snapshot = %v, want 2", gotRules[0].Resolved)
+	}
+}
+
 func TestReconcileExcludeWins(t *testing.T) {
 	rules := []Rule{
 		{ID: "r1", Pattern: "ds/*", Mode: ModeGlob, Effect: EffectInclude, Enabled: true, MaxMembers: 20},

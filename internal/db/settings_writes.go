@@ -106,6 +106,68 @@ func (r *Repo) SetProviderStrategy(provider string, strat ProviderStrategy) erro
 	})
 }
 
+// DeleteComboStrategy removes one combo's strategy entry. It is the cleanup a
+// rename or delete owes: the map is keyed by combo NAME, so an entry left
+// behind is inherited by the next combo that takes the old name.
+func (r *Repo) DeleteComboStrategy(comboName string) error {
+	if comboName == "" {
+		return nil
+	}
+	return r.updateSettings(func(existing map[string]any) error {
+		currentMap, _ := existing["comboStrategies"].(map[string]any)
+		if currentMap == nil {
+			return nil
+		}
+		delete(currentMap, comboName)
+		existing["comboStrategies"] = currentMap
+		return nil
+	})
+}
+
+// UpdateSettingsRawMergingComboStrategies is UpdateSettingsRaw except that a
+// comboStrategies value is merged per combo into the stored map instead of
+// replacing it. A null (or empty object) entry removes that combo's entry, so
+// deletion stays expressible while two tabs editing different combos no longer
+// overwrite each other. Every other key behaves exactly like UpdateSettingsRaw.
+func (r *Repo) UpdateSettingsRawMergingComboStrategies(updates map[string]any) error {
+	return r.updateSettings(func(existing map[string]any) error {
+		patch, hasStrategies := updates["comboStrategies"]
+		for k, v := range updates {
+			if k == "comboStrategies" {
+				continue
+			}
+			existing[k] = v
+		}
+		if !hasStrategies {
+			return nil
+		}
+		incoming, ok := patch.(map[string]any)
+		if !ok {
+			// Not a map: keep the historical replace semantics for a shape the
+			// merge cannot read rather than silently dropping the write.
+			existing["comboStrategies"] = patch
+			return nil
+		}
+		current, _ := existing["comboStrategies"].(map[string]any)
+		if current == nil {
+			current = make(map[string]any)
+		}
+		for name, entry := range incoming {
+			if entry == nil {
+				delete(current, name)
+				continue
+			}
+			if m, isMap := entry.(map[string]any); isMap && len(m) == 0 {
+				delete(current, name)
+				continue
+			}
+			current[name] = entry
+		}
+		existing["comboStrategies"] = current
+		return nil
+	})
+}
+
 // SetComboStrategy updates or sets the routing strategy for a combo without clobbering other settings.
 func (r *Repo) SetComboStrategy(comboName string, strat ComboStrategy) error {
 	return r.updateSettings(func(existing map[string]any) error {

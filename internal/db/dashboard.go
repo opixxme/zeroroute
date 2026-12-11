@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
+	"sync"
 	"time"
 	"zrouterx/proxy/internal/models"
 )
@@ -177,30 +179,116 @@ func (r *Repo) ReorderProviderConnections(provider, id string, direction int) er
 	return nil
 }
 
+// comboVersionNow is the updatedAt token every combo write stamps. One format
+// across create, CAS and the side writes: a second-precision stamp from one
+// path compared against a nanosecond stamp from another never matches, so the
+// optimistic lock would report a false conflict on the next save.
+//
+// The clock alone is not enough for uniqueness: the platform clock is coarse
+// (Windows ticks can repeat across two quick writes), so two edits in one tick
+// would format the identical token and a stale CAS would match. The last
+// issued instant is kept and bumped by a nanosecond when the clock has not
+// moved, which makes every token strictly greater than the previous one.
+func comboVersionNow() string {
+	comboVersionMu.Lock()
+	defer comboVersionMu.Unlock()
+	now := time.Now().UTC()
+	if !now.After(comboVersionLast) {
+		now = comboVersionLast.Add(time.Nanosecond)
+	}
+	comboVersionLast = now
+	return now.Format(time.RFC3339Nano)
+}
+
+var (
+	comboVersionMu   sync.Mutex
+	comboVersionLast time.Time
+)
+
+// ErrComboNameExists reports a write that collides with another combo's UNIQUE
+// name. Handlers map it to 409 instead of the generic 500 a raw constraint
+// error would produce.
+var ErrComboNameExists = errors.New("combo name already exists")
+
+// comboWriteErr classifies a combo write error.
+func comboWriteErr(op, id string, err error) error {
+	if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed: combos.name") {
+		return fmt.Errorf("%s combo %s: %w", op, id, ErrComboNameExists)
+	}
+	return fmt.Errorf("%s combo %s: %w", op, id, err)
+}
+
+// ComboMeta is the optional state that must land in the same transaction as
+// the combo row: the N3 budget and the smart rule list. SetBudget/SetRules
+// distinguish "clear" from "leave alone" — a zero budget with SetBudget false
+// is not the same write as an explicit clear, and the rule column is only
+// replaced when the caller sent a rule list.
+type ComboMeta struct {
+	BudgetLimitMicros int64
+	BudgetPeriod      string
+	SetBudget         bool
+	Rules             string
+	SetRules          bool
+}
+
 // CreateCombo inserts a new combo routing configuration.
+//
+// The strategy argument is accepted for API compatibility and deliberately
+// ignored: the routing strategy is owned by settings.comboStrategies (see
+// resolveComboStrategy), and the combos table has no column for it.
 func (r *Repo) CreateCombo(id, name, kind, modelsJSON, strategy string) error {
-	now := time.Now().UTC().Format(time.RFC3339)
+	return r.CreateComboWithMeta(context.Background(), id, name, kind, modelsJSON, ComboMeta{})
+}
+
+// CreateComboWithMeta inserts a combo and its budget/rules in one transaction,
+// so a rejected side write rolls the row back instead of leaving a half-created
+// combo behind.
+func (r *Repo) CreateComboWithMeta(ctx context.Context, id, name, kind, modelsJSON string, meta ComboMeta) error {
+	if meta.SetBudget && !r.combosBudgetPresent() {
+		return fmt.Errorf("create combo %s: budget columns missing (run the schema ensure pass)", id)
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("create combo %s: begin: %w", id, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	now := comboVersionNow()
 	var kindVal any
 	if kind != "" {
 		kindVal = kind
 	}
-	_, err := r.db.Exec(
+	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO combos (id, name, kind, models, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?)`,
 		id, name, kindVal, modelsJSON, now, now,
-	)
-	if err != nil {
-		return fmt.Errorf("create combo %s: %w", id, err)
+	); err != nil {
+		return comboWriteErr("create", id, err)
 	}
-	if strategy != "" {
-		// Update strategy if column exists in the schema
-		_, _ = r.db.Exec(`UPDATE combos SET strategy = ? WHERE id = ?`, strategy, id)
+	if meta.SetBudget {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE combos SET budgetLimitMicros = ?, budgetPeriod = ? WHERE id = ?`,
+			meta.BudgetLimitMicros, meta.BudgetPeriod, id,
+		); err != nil {
+			return fmt.Errorf("create combo %s: budget: %w", id, err)
+		}
+	}
+	if meta.SetRules {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE combos SET `+rulesColumn+` = ? WHERE id = ?`, meta.Rules, id,
+		); err != nil {
+			return fmt.Errorf("create combo %s: rules: %w", id, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("create combo %s: commit: %w", id, err)
 	}
 	return nil
 }
 
-// UpdateCombo updates an existing combo routing configuration.
+// UpdateCombo updates an existing combo routing configuration. The strategy
+// argument is accepted for API compatibility and ignored, like CreateCombo.
 func (r *Repo) UpdateCombo(id, name, kind, modelsJSON, strategy string) error {
-	now := time.Now().UTC().Format(time.RFC3339)
+	now := comboVersionNow()
 	var kindVal any
 	if kind != "" {
 		kindVal = kind
@@ -210,15 +298,86 @@ func (r *Repo) UpdateCombo(id, name, kind, modelsJSON, strategy string) error {
 		name, kindVal, modelsJSON, now, id,
 	)
 	if err != nil {
-		return fmt.Errorf("update combo %s: %w", id, err)
-	}
-	if strategy != "" {
-		// Update strategy if column exists in the schema
-		_, _ = r.db.Exec(`UPDATE combos SET strategy = ? WHERE id = ?`, strategy, id)
+		return comboWriteErr("update", id, err)
 	}
 	return nil
 }
 
+// UpdateComboIfVersion is the compare-and-swap form of UpdateCombo behind the
+// combo optimistic lock (A11), without the optional side writes.
+func (r *Repo) UpdateComboIfVersion(ctx context.Context, id, expectedVersion, name, kind, modelsJSON, strategy string) (bool, error) {
+	updated, _, err := r.UpdateComboIfVersionWithMeta(ctx, id, expectedVersion, name, kind, modelsJSON, ComboMeta{})
+	return updated, err
+}
+
+// UpdateComboIfVersionWithMeta is the compare-and-swap update plus the optional
+// budget/rules side writes, all inside one transaction. It only applies the
+// edit when the row's current updatedAt still equals expectedVersion, so two
+// concurrent editors cannot silently overwrite each other. An empty
+// expectedVersion means the caller did not opt into optimistic locking.
+//
+// It returns the version token the row now carries (empty when nothing was
+// updated), so the caller can hand it back to the client instead of re-reading
+// the row. The CAS statement is the only writer of updatedAt: the side writes
+// touch their own columns, so a successful save has exactly one new version and
+// the next save with that version cannot spuriously 409.
+func (r *Repo) UpdateComboIfVersionWithMeta(ctx context.Context, id, expectedVersion, name, kind, modelsJSON string, meta ComboMeta) (bool, string, error) {
+	if meta.SetBudget && !r.combosBudgetPresent() {
+		return false, "", fmt.Errorf("update combo %s: budget columns missing (run the schema ensure pass)", id)
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, "", fmt.Errorf("update combo %s: begin: %w", id, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	now := comboVersionNow()
+	var kindVal any
+	if kind != "" {
+		kindVal = kind
+	}
+	var res sql.Result
+	if expectedVersion == "" {
+		res, err = tx.ExecContext(ctx,
+			`UPDATE combos SET name = ?, kind = ?, models = ?, updatedAt = ? WHERE id = ?`,
+			name, kindVal, modelsJSON, now, id,
+		)
+	} else {
+		res, err = tx.ExecContext(ctx,
+			`UPDATE combos SET name = ?, kind = ?, models = ?, updatedAt = ? WHERE id = ? AND updatedAt = ?`,
+			name, kindVal, modelsJSON, now, id, expectedVersion,
+		)
+	}
+	if err != nil {
+		return false, "", comboWriteErr("update", id, err)
+	}
+	affected, raErr := res.RowsAffected()
+	if raErr != nil {
+		return false, "", fmt.Errorf("update combo %s: rows affected: %w", id, raErr)
+	}
+	if affected == 0 {
+		return false, "", nil
+	}
+	if meta.SetBudget {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE combos SET budgetLimitMicros = ?, budgetPeriod = ? WHERE id = ?`,
+			meta.BudgetLimitMicros, meta.BudgetPeriod, id,
+		); err != nil {
+			return false, "", fmt.Errorf("update combo %s: budget: %w", id, err)
+		}
+	}
+	if meta.SetRules {
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE combos SET `+rulesColumn+` = ? WHERE id = ?`, meta.Rules, id,
+		); err != nil {
+			return false, "", fmt.Errorf("update combo %s: rules: %w", id, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return false, "", fmt.Errorf("update combo %s: commit: %w", id, err)
+	}
+	return true, now, nil
+}
 // DeleteCombo deletes a combo configuration by its ID.
 func (r *Repo) DeleteCombo(id string) error {
 	_, err := r.db.Exec(`DELETE FROM combos WHERE id = ?`, id)

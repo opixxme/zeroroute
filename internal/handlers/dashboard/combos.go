@@ -5,6 +5,7 @@ package dashboard
 import (
 	"context"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -16,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"zrouterx/proxy/internal/budget"
 	"zrouterx/proxy/internal/combos/smart"
+	"zrouterx/proxy/internal/db"
 	"zrouterx/proxy/internal/handlerutil"
 	"zrouterx/proxy/internal/log"
 	"zrouterx/proxy/internal/models"
@@ -126,26 +128,38 @@ func (h *DashboardHandler) HandleCreateCombo(w http.ResponseWriter, r *http.Requ
 		writeSmartRuleError(w, code, msg)
 		return
 	}
-	// A combo name is addressed bare, so it must not be shadowed by a model
-	// alias (consulted first) or read as a custom model id in /v1/models.
+	// Name-collision guard first: it is the cheap check, and a create that
+	// would collide must not have written a row or a budget yet.
 	if h.guardNameCollision(w, nsCombo, req.Name) {
 		return
 	}
-	if err := h.Repo.CreateCombo(req.ID, req.Name, req.Kind, modelsJSON, req.Strategy); err != nil {
-		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
+	meta := db.ComboMeta{}
 	if req.BudgetLimitUsd != nil {
-		if status, msg := h.setComboBudgetFromRequest(req.ID, *req.BudgetLimitUsd, req.BudgetPeriod); status != 0 {
+		micros, period, status, msg := comboBudgetFromRequest(*req.BudgetLimitUsd, req.BudgetPeriod)
+		if status != 0 {
 			handlerutil.WriteJSONError(w, status, msg)
 			return
 		}
+		meta.BudgetLimitMicros, meta.BudgetPeriod, meta.SetBudget = micros, period, true
 	}
 	if rulesJSON != "" {
-		if err := h.Repo.SetComboRules(r.Context(), req.ID, rulesJSON); err != nil {
-			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+		meta.Rules, meta.SetRules = rulesJSON, true
+	}
+	// One transaction: the row, its ceiling and its rules land together, so a
+	// rejected side write cannot leave a half-created combo behind.
+	if err := h.Repo.CreateComboWithMeta(r.Context(), req.ID, req.Name, req.Kind, modelsJSON, meta); err != nil {
+		if errors.Is(err, db.ErrComboNameExists) {
+			handlerutil.WriteJSONError(w, http.StatusConflict, "combo name already exists")
 			return
 		}
+		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	// A strategy entry keyed by this name can only be a leftover from a deleted
+	// or renamed combo; a fresh combo starts with no override.
+	if err := h.Repo.DeleteComboStrategy(req.Name); err != nil {
+		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+		return
 	}
 	// A combo created with rules is populated immediately, so the operator sees
 	// the members the patterns selected rather than an empty list.
@@ -245,10 +259,6 @@ func (h *DashboardHandler) HandleUpdateCombo(w http.ResponseWriter, r *http.Requ
 		}
 		modelsJSON = string(encoded)
 	}
-	strategy := req.Strategy
-	if strategy == "" {
-		strategy = existing.Strategy
-	}
 	// The rules are validated before anything is written.
 	rulesJSON, hasRules, code, msg := decodeComboRules(req.MatchRules)
 	if code != "" {
@@ -264,34 +274,41 @@ func (h *DashboardHandler) HandleUpdateCombo(w http.ResponseWriter, r *http.Requ
 		//  2. the members the removed rules owned are dropped. Without this a
 		//     replaced rule list would orphan its old members into pins, and a
 		//     model the operator just un-matched would sit in the combo forever
-		// with nothing left to take it out.
+		//     with nothing left to take it out.
+		//
+		// An unreadable stored value is left exactly as it is: writing the nil
+		// result would persist `"models": null`, turning a legacy row the reader
+		// could still show into one that crashes it.
 		members, ok := normalizeComboModelIDs(existing.Models)
 		if !ok {
-			members, _ = comboModels(existing.Models)
-		}
-		// GetComboById deliberately does not read the rules column — the
-		// resolver's own read stays exactly what it was — so the stored list is
-		// fetched separately here.
-		storedRules, storedErr := h.Repo.GetComboRules(r.Context(), id)
-		oldRules, oldErr := smart.ParseRules(storedRules)
-		newRules, newErr := smart.ParseRules(rulesJSON)
-		if storedErr == nil && oldErr == nil && newErr == nil {
-			// stringDiff(before, after): the second result is what before had
-			// and after lacks, which is exactly the set the removed rules owned.
-			_, orphans := stringDiff(smart.AutoMembers(oldRules), smart.AutoMembers(newRules))
-			if len(orphans) > 0 {
-				kept := make([]string, 0, len(members))
-				for _, m := range members {
-					if slices.Contains(orphans, m) {
-						continue
-					}
-					kept = append(kept, m)
-				}
-				members = kept
+			if parsed, perr := comboModels(existing.Models); perr == nil {
+				members, ok = parsed, true
 			}
 		}
-		if encoded, err := json.Marshal(members); err == nil {
-			modelsJSON = string(encoded)
+		if ok && members != nil {
+			// GetComboById deliberately does not read the rules column, so the
+			// stored list is fetched here.
+			storedRules, storedErr := h.Repo.GetComboRules(r.Context(), id)
+			oldRules, oldErr := smart.ParseRules(storedRules)
+			newRules, newErr := smart.ParseRules(rulesJSON)
+			if storedErr == nil && oldErr == nil && newErr == nil {
+				// stringDiff(before, after): the second result is what before had
+				// and after lacks, which is exactly the set the removed rules owned.
+				_, orphans := stringDiff(smart.AutoMembers(oldRules), smart.AutoMembers(newRules))
+				if len(orphans) > 0 {
+					kept := make([]string, 0, len(members))
+					for _, m := range members {
+						if slices.Contains(orphans, m) {
+							continue
+						}
+						kept = append(kept, m)
+					}
+					members = kept
+				}
+			}
+			if encoded, err := json.Marshal(members); err == nil {
+				modelsJSON = string(encoded)
+			}
 		}
 	}
 	// Renaming a combo moves the bare name it answers to, so a rename gets the
@@ -300,18 +317,38 @@ func (h *DashboardHandler) HandleUpdateCombo(w http.ResponseWriter, r *http.Requ
 	if name != existing.Name && h.guardNameCollision(w, nsCombo, name) {
 		return
 	}
-	if err := h.Repo.UpdateCombo(id, name, kind, modelsJSON, strategy); err != nil {
-		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
+	meta := db.ComboMeta{}
 	if req.BudgetLimitUsd != nil {
-		if status, msg := h.setComboBudgetFromRequest(id, *req.BudgetLimitUsd, req.BudgetPeriod); status != 0 {
+		micros, period, status, msg := comboBudgetFromRequest(*req.BudgetLimitUsd, req.BudgetPeriod)
+		if status != 0 {
 			handlerutil.WriteJSONError(w, status, msg)
 			return
 		}
+		meta.BudgetLimitMicros, meta.BudgetPeriod, meta.SetBudget = micros, period, true
 	}
 	if hasRules {
-		if err := h.Repo.SetComboRules(r.Context(), id, rulesJSON); err != nil {
+		meta.Rules, meta.SetRules = rulesJSON, true
+	}
+	updated, version, err := h.Repo.UpdateComboIfVersionWithMeta(r.Context(), id, req.UpdatedAt, name, kind, modelsJSON, meta)
+	if err != nil {
+		if errors.Is(err, db.ErrComboNameExists) {
+			handlerutil.WriteJSONError(w, http.StatusConflict, "combo name already exists")
+			return
+		}
+		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if !updated {
+		// The row's updatedAt moved between our read and the write: another
+		// editor saved in between. Surface 409 instead of silently overwriting.
+		handlerutil.WriteJSONError(w, http.StatusConflict,
+			"combo was modified by another session; reload and retry")
+		return
+	}
+	// The strategy map is keyed by NAME, so a rename must move (not leave) the
+	// entry: the old key would be inherited by the next combo taking that name.
+	if name != existing.Name {
+		if err := h.Repo.DeleteComboStrategy(existing.Name); err != nil {
 			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
@@ -319,8 +356,16 @@ func (h *DashboardHandler) HandleUpdateCombo(w http.ResponseWriter, r *http.Requ
 	// An edited rule list is applied immediately, so the card shows the members
 	// the new patterns select instead of waiting for the next model write.
 	h.reconcileSmartCombosBestEffort(r.Context(), "combo updated")
+	// The reconcile is another writer of this row (membership and snapshots), so
+	// the version the client stores must be the one the row carries after it.
+	// Returning the CAS token would make the next save 409 against the reconcile.
+	if row, readErr := h.Repo.GetComboById(id); readErr == nil && row != nil {
+		version = row.UpdatedAt
+	}
 
-	resp := map[string]any{"status": "ok", "id": id}
+	// updatedAt is the version the row now carries: the client stores it and
+	// sends it back on the next save, which is what makes the lock usable.
+	resp := map[string]any{"status": "ok", "id": id, "updatedAt": version}
 	updateMembers, _ := comboModels(modelsJSON)
 	families, cross := models.ComboFamilies(updateMembers)
 	if cross {
@@ -535,34 +580,46 @@ func (h *DashboardHandler) HandleDeleteCombo(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// The strategy map is keyed by name, so the name has to be read before the
+	// row goes: an entry left behind would be inherited by the next combo that
+	// takes this one's name.
+	existing, err := h.Repo.GetComboById(id)
+	if err != nil {
+		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	if err := h.Repo.DeleteCombo(id); err != nil {
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	if existing != nil {
+		if err := h.Repo.DeleteComboStrategy(existing.Name); err != nil {
+			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
 	}
 
 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{"status": "ok", "id": id})
 }
 
-// setComboBudgetFromRequest validates and stores the N3 combo ceiling from a
-// create/update payload: the limit arrives in USD and is stored as micros,
-// the period must be one the budget engine resolves. The status is 0 when
-// the write succeeded; a non-positive limit clears the ceiling.
-func (h *DashboardHandler) setComboBudgetFromRequest(id string, limitUsd float64, period string) (int, string) {
+// comboBudgetFromRequest validates the N3 combo ceiling from a create/update
+// payload: the limit arrives in USD and is stored as micros, and the period
+// must be one the budget engine resolves. The status is 0 when the pair is
+// usable; a non-positive limit clears the ceiling and the period with it.
+//
+// It only validates: the write rides the same transaction as the combo row.
+func comboBudgetFromRequest(limitUsd float64, period string) (int64, string, int, string) {
 	if limitUsd < 0 {
-		return http.StatusBadRequest, "budgetLimitUsd must not be negative"
+		return 0, "", http.StatusBadRequest, "budgetLimitUsd must not be negative"
 	}
 	micros := int64(math.Round(limitUsd * 1_000_000))
-	if micros > 0 {
-		switch period {
-		case budget.PeriodDaily, budget.PeriodWeekly, budget.PeriodMonthly, budget.PeriodTotal:
-		default:
-			return http.StatusBadRequest, "budgetPeriod must be daily, weekly, monthly or total"
-		}
-	} else {
-		period = ""
+	if micros <= 0 {
+		return 0, "", 0, ""
 	}
-	if err := h.Repo.SetComboBudget(id, micros, period); err != nil {
-		return http.StatusInternalServerError, err.Error()
+	switch period {
+	case budget.PeriodDaily, budget.PeriodWeekly, budget.PeriodMonthly, budget.PeriodTotal:
+		return micros, period, 0, ""
+	default:
+		return 0, "", http.StatusBadRequest, "budgetPeriod must be daily, weekly, monthly or total"
 	}
-	return 0, ""
 }

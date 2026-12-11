@@ -2392,7 +2392,7 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   updateCombo: (id: string, payload: Partial<Combo> | any) =>
-    request<{ success: boolean }>(`/api/combos/${encodeURIComponent(id)}`, {
+    request<{ success: boolean; updatedAt?: string }>(`/api/combos/${encodeURIComponent(id)}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),

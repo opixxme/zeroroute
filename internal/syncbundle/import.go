@@ -275,9 +275,10 @@ func importConnections(repo *db.Repo, conns []ConnectionMeta, count *SectionCoun
 	return nil
 }
 
-// importCombos upserts by id. The bundle's strategy travels as resolved at
-// export; smart match rules travel only when the source combo had them, so a
-// rule-less combo never clears rules the target operator added by hand.
+// importCombos upserts by id. The routing strategy is not on the combo row:
+// it travels in the bundle's settings (comboStrategies), which Import applies
+// before this. Smart match rules travel only when the source combo had them,
+// so a rule-less combo never clears rules the target operator added by hand.
 func importCombos(repo *db.Repo, combos []models.Combo, count *SectionCount) error {
 	for _, c := range combos {
 		if c.ID == "" || c.Name == "" {

@@ -25,6 +25,9 @@ type comboStickyState struct {
 	// requests reuse it so a tool-use sequence stays on the same provider,
 	// even after Index has advanced for the next turn.
 	ServingIndex int
+	// LastUsed is when the sticky pin last served a turn. It backs the TTL
+	// mode: an expired pin is rotated instead of being held by count.
+	LastUsed time.Time
 }
 
 // smartStickyEntry is one session's pinned model in the smart strategy.

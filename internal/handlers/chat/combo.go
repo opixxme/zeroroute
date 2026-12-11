@@ -476,6 +476,24 @@ func (h *ChatHandler) comboRespectsStoredOrder(comboName string) bool {
 	return cfg.RespectStoredOrder
 }
 
+// comboStickyConfig reads the per-combo sticky mode and TTL. It mirrors
+// comboRespectsStoredOrder: a failed settings read is "not set", because the
+// caller is mid-request and the count-only behaviour is the historical default.
+func (h *ChatHandler) comboStickyConfig(comboName string) (string, int) {
+	if h.Repo == nil || comboName == "" {
+		return "", 0
+	}
+	settings, err := h.Repo.GetSettings()
+	if err != nil || settings == nil {
+		return "", 0
+	}
+	cfg, ok := settings.ComboStrategies[comboName]
+	if !ok {
+		return "", 0
+	}
+	return cfg.StickyMode, cfg.StickyTTLSeconds
+}
+
 // ApplyComboStrategy rotates the array of models based on the selected strategy.
 // It treats every call as a new turn (backward-compatible wrapper).
 func (h *ChatHandler) ApplyComboStrategy(strategy string, models []string, comboName string, stickyLimit int) []string {
@@ -500,6 +518,9 @@ func (h *ChatHandler) applyComboStrategy(strategy string, models []string, combo
 		if stickyLimit <= 0 {
 			stickyLimit = 1
 		}
+		// The TTL pair lives in the combo's strategy row and was parsed and
+		// saved but never read here: a combo set to ttl kept rotating by count.
+		mode, ttlSeconds := h.comboStickyConfig(comboName)
 		h.stickyMu.Lock()
 		defer h.stickyMu.Unlock()
 		if h.stickyState == nil {
@@ -521,12 +542,24 @@ func (h *ChatHandler) applyComboStrategy(strategy string, models []string, combo
 		// after the pointer has advanced for the next turn.
 		servingIndex := state.Index % len(models)
 		if newTurn {
-			// Advance the rotation pointer at the turn boundary.
-			state.ConsecutiveUseCount++
-			if state.ConsecutiveUseCount >= stickyLimit {
+			now := time.Now()
+			ttlExpired := mode == "ttl" && ttlSeconds > 0 && !state.LastUsed.IsZero() &&
+				now.Sub(state.LastUsed) >= time.Duration(ttlSeconds)*time.Second
+			if ttlExpired {
+				// The prompt-cache window the pin existed for has gone cold:
+				// rotate now instead of waiting for the use count.
 				state.Index = (servingIndex + 1) % len(models)
 				state.ConsecutiveUseCount = 0
+				servingIndex = state.Index
+			} else {
+				// Advance the rotation pointer at the turn boundary.
+				state.ConsecutiveUseCount++
+				if state.ConsecutiveUseCount >= stickyLimit {
+					state.Index = (servingIndex + 1) % len(models)
+					state.ConsecutiveUseCount = 0
+				}
 			}
+			state.LastUsed = now
 			state.ServingIndex = servingIndex
 		} else {
 			servingIndex = state.ServingIndex
@@ -539,12 +572,31 @@ func (h *ChatHandler) applyComboStrategy(strategy string, models []string, combo
 
 		return rotated
 	case "capacity":
-		fallthrough
+		return h.applyCapacityOrder(models)
 	default:
 		out := make([]string, len(models))
 		copy(out, models)
 		return out
 	}
+}
+
+// applyCapacityOrder puts free-tier members first. A combo set to capacity is
+// asking to spend nothing before it spends anything, and a free model costs
+// nothing. The partition is stable, so the operator's order survives inside
+// each group and a combo with no free member keeps its exact order.
+func (h *ChatHandler) applyCapacityOrder(models []string) []string {
+	out := make([]string, 0, len(models))
+	for _, m := range models {
+		if providers.IsFreeTierModel(m) {
+			out = append(out, m)
+		}
+	}
+	for _, m := range models {
+		if !providers.IsFreeTierModel(m) {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 // keysString returns a comma-separated list of map keys.
@@ -720,6 +772,16 @@ func (h *ChatHandler) handleComboFallback(ctx context.Context, w http.ResponseWr
 // tokenmaxxing, so cache-optimized, auto, quota-weighted, reset-aware and lkgp
 // silently fell back to stored order even though the UI offered them.
 func (h *ChatHandler) routeComboModels(ctx context.Context, body []byte, comboModels []string, strategy, comboName string, stickyLimit int) (context.Context, []string) {
+	// RespectStoredOrder skips the rotation and walks the stored list as-is,
+	// so the order the operator arranged in the editor is the fallback chain.
+	// Only smart and tokenmaxxing are exempt: they compute dynamic ranking (by
+	// task suitability and quota allowance), so honoring stored order would
+	// defeat the evaluation they exist to perform. Every other strategy,
+	// including the omniroute ones, was previously exempt too because the
+	// check sat after their early returns.
+	if strategy != "smart" && strategy != "tokenmaxxing" && h.comboRespectsStoredOrder(comboName) {
+		return ctx, slices.Clone(comboModels)
+	}
 	var ordered []string
 	switch strategy {
 	case "smart":
@@ -736,9 +798,6 @@ func (h *ChatHandler) routeComboModels(ctx context.Context, body []byte, comboMo
 		return ctx, h.applyResetAwareRouting(ctx, comboModels)
 	case "lkgp":
 		return ctx, h.applyLKGPRouting(ctx, comboModels)
-	}
-	if h.comboRespectsStoredOrder(comboName) {
-		return ctx, slices.Clone(comboModels)
 	}
 	ordered = h.applyComboStrategy(strategy, comboModels, comboName, stickyLimit, detectNewTurn(body))
 	return ctx, ordered

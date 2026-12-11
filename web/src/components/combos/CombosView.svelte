@@ -9,7 +9,6 @@
     clearJudgeModel,
     comboStrategyOptions,
     getComboModels,
-    INHERIT_STRATEGY,
     parseCapacityAdapterSettings,
     updateComboStrategy,
     updateFirstTokenGrace,
@@ -254,17 +253,28 @@
     }, 2000)
   }
 
+  // saveComboStrategies writes only the entries that changed since the last
+  // render: the settings endpoint merges per combo, so another tab's unrelated
+  // edit survives. A removed entry travels as null, the tombstone the server
+  // deletes on.
+  async function saveComboStrategies(next: Record<string, ComboStrategyInfo>) {
+    const patch: Record<string, ComboStrategyInfo | null> = {}
+    for (const [name, info] of Object.entries(next)) {
+      if (JSON.stringify(comboStrategies[name]) !== JSON.stringify(info)) patch[name] = info
+    }
+    for (const name of Object.keys(comboStrategies)) {
+      if (!(name in next)) patch[name] = null
+    }
+    comboStrategies = next
+    if (Object.keys(patch).length === 0) return
+    await api.patchSettings({ comboStrategies: patch })
+  }
+
   async function handleSetStrategy(combo: Combo, newStrategy: string) {
     const updated = updateComboStrategy(comboStrategies, combo.name, newStrategy)
-    comboStrategies = updated
     try {
-      await api.patchSettings({ comboStrategies: updated })
-      // `inherit` is a dashboard-only value: the combo row has no override to
-      // write, and the server would read the literal string as a strategy the
-      // router does not implement.
-      if (newStrategy !== INHERIT_STRATEGY) {
-        await api.updateCombo(combo.id, { strategy: newStrategy })
-      }
+      // The strategy lives in settings.comboStrategies, never on the combo row.
+      await saveComboStrategies(updated)
       onRefresh()
     } catch (e) {
       console.error('Failed to update combo strategy:', e)
@@ -277,9 +287,8 @@
   async function handleToggleStoredOrder(combo: Combo, respect: boolean) {
     const updated = { ...comboStrategies }
     updated[combo.name] = { ...(updated[combo.name] || {}), respectStoredOrder: respect }
-    comboStrategies = updated
     try {
-      await api.patchSettings({ comboStrategies: updated })
+      await saveComboStrategies(updated)
       onRefresh()
     } catch (e) {
       console.error('Failed to update stored-order flag:', e)
@@ -290,9 +299,8 @@
     const previous = comboStrategies
     const updated = updateFirstTokenTimeout(comboStrategies, combo.name, timeoutMs)
     if (updated === previous) return
-    comboStrategies = updated
     try {
-      await api.patchSettings({ comboStrategies: updated })
+      await saveComboStrategies(updated)
     } catch (e) {
       if (comboStrategies === updated) comboStrategies = previous
       console.error('Failed to update model response timeout:', e)
@@ -301,9 +309,8 @@
 
   async function handleSetJudge(comboName: string, judgeModel: string) {
     const updated = updateJudgeModel(comboStrategies, comboName, judgeModel)
-    comboStrategies = updated
     try {
-      await api.patchSettings({ comboStrategies: updated })
+      await saveComboStrategies(updated)
     } catch (e) {
       console.error('Failed to update judge model:', e)
     }
@@ -311,9 +318,8 @@
 
   async function clearJudge(comboName: string) {
     const updated = clearJudgeModel(comboStrategies, comboName)
-    comboStrategies = updated
     try {
-      await api.patchSettings({ comboStrategies: updated })
+      await saveComboStrategies(updated)
     } catch (e) {
       console.error('Failed to clear judge:', e)
     }
@@ -321,9 +327,8 @@
 
   async function handleSetRouterModel(comboName: string, routerModel: string) {
     const updated = updateRouterModel(comboStrategies, comboName, routerModel)
-    comboStrategies = updated
     try {
-      await api.patchSettings({ comboStrategies: updated })
+      await saveComboStrategies(updated)
     } catch (e) {
       console.error('Failed to set smart router model:', e)
     }
@@ -335,9 +340,8 @@
   ) {
     let updated = updateSmartPolicy(comboStrategies, comboName, cfg)
     updated = updateRouterModel(updated, comboName, cfg.routerModel || '')
-    comboStrategies = updated
     try {
-      await api.patchSettings({ comboStrategies: updated })
+      await saveComboStrategies(updated)
     } catch (e) {
       console.error('Failed to save smart policy:', e)
     }
@@ -398,7 +402,18 @@
       // genuinely removes the ceiling.
       const budgetLimitUsd = budgetUsd == null ? 0 : budgetUsd
       if (editingCombo) {
-        await api.updateCombo(editingCombo.id, { name, models, matchRules, budgetLimitUsd, budgetPeriod })
+        // updatedAt is the optimistic-lock version the card loaded: sending it
+        // makes a second tab's save a 409 instead of a silent overwrite. The
+        // response carries the version the row now has.
+        const saved = await api.updateCombo(editingCombo.id, {
+          name,
+          models,
+          matchRules,
+          budgetLimitUsd,
+          budgetPeriod,
+          updatedAt: editingCombo.updatedAt
+        })
+        if (saved?.updatedAt) editingCombo = { ...editingCombo, updatedAt: saved.updatedAt }
       } else {
         await api.createCombo({ name, models, strategy: 'fallback', matchRules, budgetLimitUsd, budgetPeriod })
       }
@@ -412,8 +427,7 @@
           name,
           graceMs
         )
-        await api.patchSettings({ comboStrategies: updated })
-        comboStrategies = updated
+        await saveComboStrategies(updated)
       }
       closeModal()
       onRefresh()
@@ -746,9 +760,10 @@
 
   let bulkStrategy = $state('')
 
-  // Upstream writes the strategy through the same settings patch a single card
-  // uses, then one updateCombo per row: comboStrategies is keyed by combo NAME,
-  // so it has to be rewritten as a whole or the last write wins.
+  // Upstream rewrote the whole comboStrategies map and then one combo row per
+  // selected combo. The settings endpoint now merges per combo, so only the
+  // changed entries travel and the combo rows are not touched at all: the
+  // strategy never lived on them.
   async function handleApplyBulkStrategy() {
     if (!bulkStrategy || selectedCombos.length === 0) return
     const targets = selectedCombos
@@ -756,17 +771,8 @@
     for (const combo of targets) {
       next = updateComboStrategy(next, combo.name, bulkStrategy)
     }
-    comboStrategies = next
     try {
-      await api.patchSettings({ comboStrategies: next })
-      // `inherit` is dashboard-only: it removes the override, so there is no
-      // strategy to write on the combo row. Sending the literal string would
-      // hand the router a mode it does not implement.
-      if (bulkStrategy !== INHERIT_STRATEGY) {
-        for (const combo of targets) {
-          await api.updateCombo(combo.id, { strategy: bulkStrategy })
-        }
-      }
+      await saveComboStrategies(next)
       bulkStrategy = ''
       onRefresh()
     } catch (e) {

@@ -3,7 +3,7 @@ package proxy
 import (
 	"testing"
 
-	"9routerx/proxy/internal/providers"
+	"zrouterx/proxy/internal/providers"
 )
 
 // BedrockRequestBody deletes `model`/`stream` and then pins

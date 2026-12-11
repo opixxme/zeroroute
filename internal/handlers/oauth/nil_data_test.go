@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"9routerx/proxy/internal/db"
-	"9routerx/proxy/internal/models"
+	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/models"
 )
 
 // Regression for the nil-map class in updateConnectionFreebuffModel (freebuff_session.go).

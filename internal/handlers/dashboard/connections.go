@@ -128,7 +128,6 @@ func isUsageEligibleConnection(c *models.ProviderConnection) bool {
 	return c.AuthType == "oauth" || strSliceContains(usageApikeyProviders, c.Provider)
 }
 
-
 func sortProviderConnections(conns []*models.ProviderConnection, sortMode string) {
 	order := map[string]int{}
 	for i, p := range usageSupportedProviders {
@@ -491,6 +490,11 @@ func (h *DashboardHandler) HandleCreateConnection(w http.ResponseWriter, r *http
 		dataStr = string(encoded)
 	}
 
+	if err := validateConnectionBaseURL(r, dataStr); err != nil {
+		handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
 	// A create that reuses a name that is already in use used to replace the
 	// stored key without a word: a script naming rows "Key 1", "Key 2", … kept
 	// the existing pool entries and handed back a success. A caller that means
@@ -617,6 +621,45 @@ func decodeConnectionData(data any) (map[string]any, string) {
 		}
 		return nil, string(encoded)
 	}
+}
+
+// validateConnectionBaseURL applies the same SSRF rule used by provider-node
+// probes before a connection's data is persisted. Cloud metadata targets are
+// always refused; private or loopback targets are allowed only for a request
+// from the local machine. Legacy opaque data is retained unchanged because it
+// has no parseable baseUrl for the resolver to use.
+func validateConnectionBaseURL(r *http.Request, data string) error {
+	if strings.TrimSpace(data) == "" {
+		return nil
+	}
+
+	var payload map[string]any
+	if json.Unmarshal([]byte(data), &payload) != nil {
+		return nil
+	}
+
+	baseURLs := make([]string, 0, 2)
+	collect := func(value any) {
+		if url, ok := value.(string); ok && strings.TrimSpace(url) != "" {
+			baseURLs = append(baseURLs, strings.TrimSpace(url))
+		}
+	}
+	collect(payload["baseUrl"])
+	if providerData, ok := payload["providerSpecificData"].(map[string]any); ok {
+		collect(providerData["baseUrl"])
+	}
+
+	for _, baseURL := range baseURLs {
+		if handlerutil.IsCloudMetadataURL(r.Context(), baseURL) {
+			return errors.New("base URL is not allowed")
+		}
+		if !nodeRequestIsLocal(r) {
+			if err := handlerutil.AssertPublicURL(baseURL); err != nil {
+				return errors.New("base URL is not allowed")
+			}
+		}
+	}
+	return nil
 }
 
 // HandleUpdateConnection handles PUT /api/connections/{id}.
@@ -804,6 +847,11 @@ func (h *DashboardHandler) HandleUpdateConnection(w http.ResponseWriter, r *http
 		if b, err := json.Marshal(dataMap); err == nil {
 			dataStr = string(b)
 		}
+	}
+
+	if err := validateConnectionBaseURL(r, dataStr); err != nil {
+		handlerutil.WriteJSONError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 
 	// Write-ahead audit: before carries the stored row's identity, after names

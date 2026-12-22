@@ -173,6 +173,30 @@ func TestSetupServerRouter_PprofAuthenticated(t *testing.T) {
 	}
 }
 
+func TestSetupServerRouter_MetricsHasBootstrapGauges(t *testing.T) {
+	t.Setenv("JWT_SECRET", "router-test-secret")
+	database, cleanup := setupTestDB(t)
+	defer cleanup()
+	r := chi.NewRouter()
+	SetupServerRouter(r, db.NewRepo(database), nil)
+	token, err := auth.Sign("router-test-secret", time.Now())
+	if err != nil {
+		t.Fatalf("sign session token: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/metrics", nil)
+	req.AddCookie(&http.Cookie{Name: auth.CookieName, Value: token})
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET /api/metrics = %d: %s", w.Code, w.Body)
+	}
+	for _, want := range []string{"routerx_uptime_seconds", `routerx_build_info{version="`} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Errorf("metrics response missing %q: %s", want, w.Body)
+		}
+	}
+}
+
 func TestSetupServerRouter_PprofDisabledByDefault(t *testing.T) {
 	t.Setenv("PPROF_ENABLED", "false")
 	t.Setenv("JWT_SECRET", "router-test-secret")

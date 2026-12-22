@@ -12,6 +12,8 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
+
+	"zrouterx/proxy/internal/updater"
 )
 
 // plaintextKey is the shape of a real gateway credential. It appears here only
@@ -75,6 +77,37 @@ func counterOf(t *testing.T, vec *prometheus.CounterVec, labels ...string) float
 		t.Fatalf("Write: %v", err)
 	}
 	return m.GetCounter().GetValue()
+}
+
+func TestNewMetricsBootstrapGauges(t *testing.T) {
+	m := New()
+	first := -1.0
+	buildFound := false
+	for _, f := range gather(t, m) {
+		switch f.GetName() {
+		case "routerx_build_info":
+			buildFound = true
+			if len(f.GetMetric()) != 1 || f.GetMetric()[0].GetGauge().GetValue() != 1 {
+				t.Fatalf("unexpected build info: %v", f)
+			}
+			if got := familyLabels(t, m, f.GetName())["version"]; got != updater.CurrentVersion {
+				t.Errorf("version = %q, want %q", got, updater.CurrentVersion)
+			}
+		case "routerx_uptime_seconds":
+			if len(f.GetMetric()) != 1 {
+				t.Fatalf("unexpected uptime series: %v", f)
+			}
+			first = f.GetMetric()[0].GetGauge().GetValue()
+		}
+	}
+	if !buildFound || first < 0 {
+		t.Fatalf("bootstrap gauges missing: build=%v uptime=%v", buildFound, first)
+	}
+	for _, f := range gather(t, m) {
+		if f.GetName() == "routerx_uptime_seconds" && f.GetMetric()[0].GetGauge().GetValue() < first {
+			t.Error("uptime decreased between scrapes")
+		}
+	}
 }
 
 func TestRecordRequestLabels(t *testing.T) {

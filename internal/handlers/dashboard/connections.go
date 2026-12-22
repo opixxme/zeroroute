@@ -388,6 +388,14 @@ func (h *DashboardHandler) HandleCreateConnection(w http.ResponseWriter, r *http
 		}
 	}
 
+	// Presence, including null or an empty string, expresses an explicit
+	// binding choice. Re-login payloads omit this field.
+	var rawCreate map[string]any
+	if len(body) > 0 {
+		_ = json.Unmarshal(body, &rawCreate)
+	}
+	_, hasProxyPoolField := rawCreate["proxyPoolId"]
+
 	if req.Provider == "" {
 		handlerutil.WriteJSONError(w, http.StatusBadRequest, "missing provider")
 		return
@@ -521,7 +529,7 @@ func (h *DashboardHandler) HandleCreateConnection(w http.ResponseWriter, r *http
 			// Overwriting rewrites the row in place, keeping its id and its
 			// place in the rotation; adding a second row with the same name would
 			// leave the account picker with two candidates it cannot tell apart.
-			if err := h.Repo.ReplaceProviderConnectionPayload(existing.ID, name, dataStr); err != nil {
+			if err := h.Repo.ReplaceProviderConnectionPayload(existing.ID, name, preserveReloginProxyPool(existing.Data, dataStr, hasProxyPoolField)); err != nil {
 				handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
@@ -565,7 +573,7 @@ func (h *DashboardHandler) HandleCreateConnection(w http.ResponseWriter, r *http
 				handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
-			if err := h.Repo.ReplaceProviderConnectionPayload(dup.ID, connectionDisplayName(dup), dataStr); err != nil {
+			if err := h.Repo.ReplaceProviderConnectionPayload(dup.ID, connectionDisplayName(dup), preserveReloginProxyPool(dup.Data, dataStr, hasProxyPoolField)); err != nil {
 				handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 				return
 			}

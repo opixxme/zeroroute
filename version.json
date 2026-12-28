@@ -1,4 +1,4 @@
 {
-  "latestVersion": "0.0.0",
-  "releaseNotes": "ZeroRoute has no published release yet."
+  "latestVersion": "1.5.90",
+  "releaseNotes": "ZeroRoute 1.5.90: per-key limits and rolling quotas, monitoring, IP controls, combo editing and reliability fixes."
 }

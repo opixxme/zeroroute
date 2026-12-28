@@ -222,7 +222,6 @@ export const NAV_PRESETS: NavPresetDef[] = [
     label: 'Super Lite',
     hint: 'Dashboard, Providers, Key Management, Usage and Settings',
     visible: ['dashboard', 'connections', 'keys', 'analytics', 'settings'],
-    visible: ['monitoring', 'endpoint', 'connections', 'combos', 'analytics', 'settings', 'security'],
   },
 ]
 

@@ -745,8 +745,12 @@ func (r *Repo) DeleteKVMany(ctx context.Context, scope string, keys []string) er
 // GetSettingsRaw reads settings row id=1 data JSON into map[string]any.
 // Returns an empty map if no settings row exists.
 func (r *Repo) GetSettingsRaw() (map[string]any, error) {
+	return readSettingsRow(r.db.QueryRow(`SELECT data FROM settings WHERE id = 1`))
+}
+
+func readSettingsRow(row *sql.Row) (map[string]any, error) {
 	var rawData string
-	err := r.db.QueryRow(`SELECT data FROM settings WHERE id = 1`).Scan(&rawData)
+	err := row.Scan(&rawData)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return make(map[string]any), nil

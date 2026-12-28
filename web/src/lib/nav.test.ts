@@ -238,7 +238,7 @@ describe('sidebar arrangement', () => {
 
   it('draws the rows it was given, then the rest in declaration order', () => {
     const groups = arrangedNavGroups({ order: ['analytics', 'endpoint'] })
-    expect(groups[0].entries.map((entry) => entry.id)).toEqual(['analytics', 'dashboard'])
+    expect(groups[0].entries.map((entry) => entry.id)).toEqual(['analytics', 'dashboard', 'monitoring'])
     expect(groups.find((group) => group.id === 'access-routing')?.entries[0].id).toBe('endpoint')
     expect(groupIds(groups)).toContain('cli-tools')
   })

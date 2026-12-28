@@ -120,7 +120,7 @@
       .map((model, idx) => ({ model, idx }))
       .filter(({ model }) => {
         const q = memberSearch.trim().toLowerCase()
-        return !q || model.toLowerCase().includes(q) || modelRefDisplayName(model, providerNodes).toLowerCase().includes(q)
+        return !q || model.toLowerCase().includes(q)
       })
   )
   let modalNameError = $state('')

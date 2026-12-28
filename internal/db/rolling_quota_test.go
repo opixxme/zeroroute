@@ -153,6 +153,7 @@ func TestRollingQuotaResetHashedKey(t *testing.T) {
 		t.Errorf("rolling usage after reset = %d, want 0 (hashed row must resolve its mark by id)", used)
 	}
 }
+
 // for the All-time window and is excluded from the sliding ones: pruned
 // rows have no timestamp left, so their age inside a 24h window is
 // unknowable.

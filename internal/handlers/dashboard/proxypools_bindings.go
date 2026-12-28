@@ -202,7 +202,7 @@ func (h *DashboardHandler) HandleUnbindProxyPool(w http.ResponseWriter, r *http.
 		handlerutil.WriteJSONError(w, http.StatusBadRequest, "failed to read body")
 		return
 	}
-	defer r.Body.Close()
+	defer func() { _ = r.Body.Close() }()
 
 	// The body is optional: empty means "unbind every account pinned to
 	// this pool". A present body must be valid JSON.

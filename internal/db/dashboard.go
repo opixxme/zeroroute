@@ -378,6 +378,7 @@ func (r *Repo) UpdateComboIfVersionWithMeta(ctx context.Context, id, expectedVer
 	}
 	return true, now, nil
 }
+
 // DeleteCombo deletes a combo configuration by its ID.
 func (r *Repo) DeleteCombo(id string) error {
 	_, err := r.db.Exec(`DELETE FROM combos WHERE id = ?`, id)
@@ -515,7 +516,7 @@ func (r *Repo) SetApiKeyRateLimit(keyID string, rpm, tpm, concurrency, rph, rpd 
 // plan — like the lifetime tokenQuota it is a per-key budget, not a
 // template value.
 func (r *Repo) SetApiKeyRollingQuota(keyID string, rollingQuota int, rollingWindow string) error {
-	_, err := r.db.Exec(
+	_, err := r.db.ExecContext(context.Background(),
 		`UPDATE apiKeys SET rollingTokenQuota = ?, rollingTokenQuotaWindow = ? WHERE id = ?`,
 		rollingQuota, rollingWindow, keyID,
 	)
@@ -745,7 +746,7 @@ func (r *Repo) DeleteKVMany(ctx context.Context, scope string, keys []string) er
 // GetSettingsRaw reads settings row id=1 data JSON into map[string]any.
 // Returns an empty map if no settings row exists.
 func (r *Repo) GetSettingsRaw() (map[string]any, error) {
-	return readSettingsRow(r.db.QueryRow(`SELECT data FROM settings WHERE id = 1`))
+	return readSettingsRow(r.db.QueryRowContext(context.Background(), `SELECT data FROM settings WHERE id = 1`))
 }
 
 func readSettingsRow(row *sql.Row) (map[string]any, error) {

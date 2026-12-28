@@ -71,6 +71,7 @@ const apiKeyColumnsKeyLimits = apiKeyColumnsPerKey + `,
 // the columns the table actually has rather than failing every listing.
 const apiKeyColumnsRollingQuota = apiKeyColumnsKeyLimits + `,
 	rollingTokenQuota, rollingTokenQuotaWindow`
+
 // table in hand carries. The levels stack: a table that answers the per-key
 // read also carries the budget columns, and a budget table also carries the
 // base ones. The level exists because the gateway runs against databases it
@@ -80,11 +81,11 @@ const apiKeyColumnsRollingQuota = apiKeyColumnsKeyLimits + `,
 type apiKeySchemaLevel int
 
 const (
-	apiKeySchemaLegacy apiKeySchemaLevel = iota // pre-F-2 columns only
-	apiKeySchemaBudget                          // + F-2 budget columns
-	apiKeySchemaPerKey                          // + serenhope per-key columns
-	apiKeySchemaKeyLimits                       // + Key Limits hour/day columns
-	apiKeySchemaRollingQuota                    // + rolling token quota columns
+	apiKeySchemaLegacy       apiKeySchemaLevel = iota // pre-F-2 columns only
+	apiKeySchemaBudget                                // + F-2 budget columns
+	apiKeySchemaPerKey                                // + serenhope per-key columns
+	apiKeySchemaKeyLimits                             // + Key Limits hour/day columns
+	apiKeySchemaRollingQuota                          // + rolling token quota columns
 )
 
 // perKeyColumnsPresent reports whether the apiKeys table carries the serenhope

@@ -149,6 +149,7 @@ func setupTestRouter(repo *db.Repo) chi.Router {
 // so a test can inject an optional dependency (the model-health loop, say) and
 // still exercise the route param population the handler depends on.
 func setupTestRouterWith(repo *db.Repo, h *DashboardHandler) chi.Router {
+	h.runAudit = func(write func()) { write() }
 	r := chi.NewRouter()
 	RegisterRoutes(r, h)
 	return r

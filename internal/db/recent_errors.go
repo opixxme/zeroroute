@@ -27,7 +27,15 @@ const recentErrorQuery = `WITH recent AS MATERIALIZED (
 )
 SELECT l.id,l.timestamp,l.provider,l.model,coalesce(n.id,f.id,''),coalesce(n.name,f.name,''),
  substr(coalesce(nullif(trim(c.name),''),CASE WHEN json_type(l.fields,'$[0]')='text'
- THEN json_extract(l.fields,'$[0]') END,''),1,120),l.http,l.total
+ THEN json_extract(l.fields,'$[0]') END,''),1,120),l.http,l.total,
+ CASE WHEN c.isActive=1 AND c.id<>'' AND c.provider=l.provider THEN c.id ELSE '' END,
+ l.conn<>'' AND l.provider<>'' AND l.model<>'',
+ CASE WHEN l.conn<>'' AND l.provider<>'' AND l.model<>'' THEN coalesce((
+   SELECT CASE WHEN d.status='success' THEN d.timestamp ELSE '' END
+   FROM requestDetails d WHERE d.connectionId=l.conn AND d.provider=l.provider AND d.model=l.model
+     AND d.timestamp>l.timestamp AND d.timestamp<?2 AND d.status IN ('success','error')
+   ORDER BY d.timestamp DESC,d.status ASC LIMIT 1
+ ),'') ELSE '' END
 FROM latest l LEFT JOIN providerConnections c ON c.id=l.conn AND c.provider=l.provider COLLATE NOCASE
 LEFT JOIN providerNodes n ON n.id=coalesce(c.provider,l.provider)
 LEFT JOIN folded f ON n.id IS NULL AND f.id=l.provider COLLATE NOCASE

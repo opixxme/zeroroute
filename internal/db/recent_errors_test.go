@@ -54,10 +54,54 @@ func TestGatewayRecentErrorsWindow(t *testing.T) {
 	}
 }
 
+func TestGatewayRecentErrorsRecovery(t *testing.T) {
+	r := openEphemeralSchemaDB(t)
+	now := time.Date(2026, 12, 27, 13, 0, 0, 0, time.UTC)
+	_, err := r.db.Exec(`INSERT INTO providerConnections(id,provider,authType,name,data,createdAt,updatedAt)
+ VALUES('c','p','apikey','Primary','{}','','');
+ INSERT INTO requestDetails(id,timestamp,provider,model,connectionId,status,data) VALUES
+ ('a','2026-12-27T12:00:00Z','p','m','c','error','{}'),
+ ('b','2026-12-27T12:01:00Z','p','n','c','success','{}'),
+ ('c','2026-12-27T12:01:00Z','p','m','other','success','{}'),
+ ('d','2026-12-27T12:01:00Z','other','m','c','success','{}'),
+ ('e','2026-12-27T13:01:00Z','p','m','c','success','{}'),
+ ('f','2026-12-27T12:00:00Z','p','m','c','success','{}'),
+ ('g','2026-12-27T11:00:00Z','p','m','','error','{}')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(recovered, testID string) {
+		t.Helper()
+		a, err := r.GetGatewayActivity(t.Context(), now, 24*time.Hour)
+		if err != nil || len(a.RecentErrors) < 2 {
+			t.Fatalf("activity: %v %+v", err, a.RecentErrors)
+		}
+		for _, row := range a.RecentErrors {
+			if row.ID == "g" {
+				if row.RecoveryKnown || row.TestConnectionID != "" || row.RecoveredAt != "" {
+					t.Fatalf("unattributed: %+v", row)
+				}
+			} else if !row.RecoveryKnown || row.RecoveredAt != recovered || row.TestConnectionID != testID {
+				t.Fatalf("unexpected recovery: %+v", row)
+			}
+		}
+	}
+	check("", "c")
+	if _, err := r.db.Exec(`INSERT INTO requestDetails VALUES('h','2026-12-27T12:02:00Z','p','m','c','success','{}')`); err != nil {
+		t.Fatal(err)
+	}
+	check("2026-12-27T12:02:00Z", "c")
+	if _, err := r.db.Exec(`UPDATE providerConnections SET isActive=0;
+ INSERT INTO requestDetails VALUES('i','2026-12-27T12:03:00Z','p','m','c','error','{"response":{"status":429}}')`); err != nil {
+		t.Fatal(err)
+	}
+	check("", "")
+}
+
 func TestGatewayRecentErrorsQueryPlan(t *testing.T) {
 	r := openEphemeralSchemaDB(t)
 	plan := strings.Join(explainQueryPlan(t, r.db, recentErrorQuery, "a", "b"), "\n")
-	if !strings.Contains(plan, "idx_rd_errors_ts") || !strings.Contains(plan, "idx_pn_folded_id") || strings.Contains(plan, "SCAN requestDetails") || strings.Contains(plan, "SCAN providerNodes") {
+	if !strings.Contains(plan, "idx_rd_outcome") || !strings.Contains(plan, "idx_rd_errors_ts") || !strings.Contains(plan, "idx_pn_folded_id") || strings.Contains(plan, "SCAN requestDetails") || strings.Contains(plan, "SCAN providerNodes") {
 		t.Fatal(plan)
 	}
 }

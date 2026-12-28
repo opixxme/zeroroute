@@ -35,6 +35,9 @@ export interface GatewayTrafficBucket {
 }
 
 export interface GatewayRecentError {
+  testConnectionId?: string
+  recoveredAt?: string
+  recoveryKnown: boolean
   providerId?: string
   providerName?: string
   connectionName?: string

@@ -1,21 +1,4 @@
 {
-  "latestVersion": "1.5.92",
-  "downloadUrl": "",
-  "downloadUrls": {
-    "linux_amd64": "https://github.com/opixxme/zeroroute/releases/download/v1.5.92/zrouterx-linux-amd64",
-    "linux_arm64": "https://github.com/opixxme/zeroroute/releases/download/v1.5.92/zrouterx-linux-arm64",
-    "darwin_amd64": "https://github.com/opixxme/zeroroute/releases/download/v1.5.92/zrouterx-darwin-amd64",
-    "darwin_arm64": "https://github.com/opixxme/zeroroute/releases/download/v1.5.92/zrouterx-darwin-arm64",
-    "windows_amd64": "https://github.com/opixxme/zeroroute/releases/download/v1.5.92/zrouterx-windows-amd64.exe"
-  },
-  "sha256s": {
-    "darwin_amd64": "4d78d86bff4aae12fbefa67e3a56ec98793aa05b3c9e8ba6ae1a4a1fb79200b1",
-    "darwin_arm64": "dfff953d78bf94574427e2b3b11b480abd4e6983d17441261c648fdcd9d68239",
-    "linux_amd64": "d480a2e240dad503a15b61a2b6343f8ffd94cfd60f375ebbc178d7f757962234",
-    "linux_arm64": "b3e742e04c7fbfb2ed5f1e52dfca9c95a1c06a16ed8550ad9a308c910eaaa530",
-    "windows_amd64": "62357f8dda76e2935630dd2eba26e5777df8119c911d101bdaab5caeba1cd55e"
-  },
-  "releaseNotes": "\n\n### Dashboard\n\n- Filter Recent errors by the last 15 minutes, hour, 6 hours or 24 hours. Counts use up to 100 failures within the selected period. Traffic and daily totals stay unchanged.\n- See suggested actions for HTTP failures alongside the provider and log links.\n- Tested time boundaries and grouped counts with SQLite fixtures and checked guidance for common and unknown status codes.\n\n### Linux\n\n- Build the Linux amd64 release with GOAMD64=v1 and no cgo to improve compatibility with older CPUs.\n\nAll notable changes to **9RouterX** are documented in this file. The format\nfollows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this\nproject adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).\n\nRelease history up to the fork point is archived in the upstream repo's\n[CHANGELOG.md](https://github.com/luqman-v1/9router-go/blob/main/CHANGELOG.md).\n",
-  "releaseUrl": "https://github.com/opixxme/zeroroute/releases/tag/v1.5.92",
-  "publishedAt": "2026-12-28T14:50:02Z"
+  "latestVersion": "1.5.93",
+  "releaseNotes": "ZeroRoute 1.5.93: dashboard recovery status by connection and model, connection health counts and confirmed manual connection tests."
 }

@@ -50,15 +50,18 @@ type GatewayTrafficBucket struct {
 // GatewayRecentError deliberately excludes the stored request/response body,
 // connection credentials, and all key identifiers.
 type GatewayRecentError struct {
-	ProviderID     string `json:"providerId,omitempty"`
-	ProviderName   string `json:"providerName,omitempty"`
-	ConnectionName string `json:"connectionName,omitempty"`
-	StatusCode     int    `json:"statusCode,omitempty"`
-	Count          int    `json:"count"`
-	ID             string `json:"id"`
-	Timestamp      string `json:"timestamp"`
-	Provider       string `json:"provider"`
-	Model          string `json:"model"`
+	TestConnectionID string `json:"testConnectionId,omitempty"`
+	RecoveredAt      string `json:"recoveredAt,omitempty"`
+	RecoveryKnown    bool   `json:"recoveryKnown"`
+	ProviderID       string `json:"providerId,omitempty"`
+	ProviderName     string `json:"providerName,omitempty"`
+	ConnectionName   string `json:"connectionName,omitempty"`
+	StatusCode       int    `json:"statusCode,omitempty"`
+	Count            int    `json:"count"`
+	ID               string `json:"id"`
+	Timestamp        string `json:"timestamp"`
+	Provider         string `json:"provider"`
+	Model            string `json:"model"`
 }
 
 type GatewayActivity struct {
@@ -148,7 +151,8 @@ func (r *Repo) GetGatewayActivity(ctx context.Context, now time.Time, errorWindo
 	for errors.Next() {
 		var row GatewayRecentError
 		if err := errors.Scan(&row.ID, &row.Timestamp, &row.Provider, &row.Model, &row.ProviderID,
-			&row.ProviderName, &row.ConnectionName, &row.StatusCode, &row.Count); err != nil {
+			&row.ProviderName, &row.ConnectionName, &row.StatusCode, &row.Count,
+			&row.TestConnectionID, &row.RecoveryKnown, &row.RecoveredAt); err != nil {
 			return GatewayActivity{}, fmt.Errorf("scan gateway recent error: %w", err)
 		}
 		result.RecentErrors = append(result.RecentErrors, row)

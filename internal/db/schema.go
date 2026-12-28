@@ -239,6 +239,7 @@ func coreSchema() []tableDef {
 			indexes: []string{
 				"CREATE INDEX IF NOT EXISTS idx_rd_ts ON requestDetails(timestamp DESC)",
 				"CREATE INDEX IF NOT EXISTS idx_rd_errors_ts ON requestDetails(timestamp DESC, id DESC) WHERE status = 'error'",
+				"CREATE INDEX IF NOT EXISTS idx_rd_outcome ON requestDetails(connectionId, provider, model, timestamp DESC, status) WHERE status IN ('success','error')",
 				"CREATE INDEX IF NOT EXISTS idx_rd_provider ON requestDetails(provider)",
 				"CREATE INDEX IF NOT EXISTS idx_rd_model ON requestDetails(model)",
 				"CREATE INDEX IF NOT EXISTS idx_rd_conn ON requestDetails(connectionId)",

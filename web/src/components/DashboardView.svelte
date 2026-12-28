@@ -21,6 +21,25 @@
   let refreshing = $state(false)
   let errorWindow = $state('24h')
   let loadedWindow = $state('24h')
+  let testing = $state('')
+  let testResult = $state<{ id: string; text: string } | null>(null)
+  let probe: AbortController | undefined
+
+  async function testConnection(id: string, label: string) {
+    if (testing || !window.confirm(`Test ${label}? This contacts the provider and may use quota. It does not test the specific model.`)) return
+    testing = id
+    testResult = null
+    probe = new AbortController()
+    try {
+      const result = await api.testConnection(id, 20000, probe.signal)
+      testResult = { id, text: result.valid ? 'Connection test passed' : 'Connection test failed' }
+    } catch {
+      testResult = { id, text: 'Test unavailable. Check the connection settings.' }
+    } finally {
+      testing = ''
+      probe = undefined
+    }
+  }
   let endpoint = $state('')
   let copyStatus = $state('')
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -103,6 +122,7 @@
       disposed = true
       clearTimeout(timer)
       controller?.abort()
+      probe?.abort()
       document.removeEventListener('visibilitychange', visibilityChanged)
     }
   })
@@ -219,7 +239,20 @@
                 </div>
                 <p class="mt-0.5 break-all text-xs text-text-muted">{error.model || 'Model not recorded'}{#if error.connectionName} · {error.connectionName}{/if}</p>
                 <p class="mt-1 text-xs font-medium text-danger">{error.statusCode ? formatDetailStatus({ response: { status: error.statusCode } }) : 'Request failed'}</p>
-                <p class="mt-1 text-xs leading-relaxed text-text-muted">{errorAdvice(error.statusCode)}</p>
+                {#if error.recoveredAt}
+                  <p class="mt-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">Recovered · <time datetime={error.recoveredAt} title={new Date(error.recoveredAt).toLocaleString()}>{timeAgo(error.recoveredAt)}</time></p>
+                {:else}
+                  <p class="mt-1 text-xs font-medium text-text-main">{error.recoveryKnown ? 'No later success recorded' : 'Recovery unknown'}</p>
+                  <p class="mt-1 text-xs leading-relaxed text-text-muted">{errorAdvice(error.statusCode)}</p>
+                {/if}
+                {#if error.testConnectionId}
+                  {@const id = error.testConnectionId}
+                  <button class="mt-2 text-xs text-primary hover:underline disabled:opacity-50" disabled={!!testing}
+                    onclick={() => testConnection(id, [name, error.connectionName].filter(Boolean).join(' · '))}>
+                    {testing === id ? 'Testing…' : 'Test connection'}
+                  </button>
+                  {#if testResult?.id === id}<p role="status" class="mt-1 text-xs text-text-muted">{testResult.text}</p>{/if}
+                {/if}
               </div>
               <div class="flex shrink-0 flex-col items-end gap-2 text-xs">
                 <time class="tabular-nums text-text-subtle" datetime={error.timestamp} title={new Date(error.timestamp).toLocaleString()}>{timeAgo(error.timestamp)}</time>
@@ -231,7 +264,7 @@
           {/each}
         </ul>
       {/if}
-      <p class="mt-2 text-xs leading-relaxed text-text-subtle">Grouped by provider, connection, model and HTTP status. Counts only include retained logs.</p>
+      <p class="mt-2 text-xs leading-relaxed text-text-subtle">Grouped by provider, connection, model and HTTP status. Recovery means the latest recorded request for the same provider, connection and model succeeded after the failure. Manual tests are separate.</p>
     </section>
 
     <section class="min-w-0 rounded-[14px] border border-border bg-surface p-4 sm:p-5">
@@ -243,7 +276,11 @@
       </div>
       <p class="mt-2 min-h-4 text-xs text-text-muted" role="status">{copyStatus}</p>
       <div class="mt-4 space-y-3 border-t border-border pt-4 text-sm">
+        <h3 class="font-semibold text-text-main">Connection health</h3>
+        <p class="text-xs text-text-muted">Saved connection status · no automatic tests</p>
         <div class="flex justify-between gap-3 text-text-muted"><span>Enabled connections</span><span class="tabular-nums text-text-main">{inventory ? `${number.format(inventory.activeConnections)} / ${number.format(inventory.totalConnections)}` : 'Unavailable'}</span></div>
+        <div class="flex justify-between gap-3 text-text-muted"><span>Enabled without recorded errors</span><span class="tabular-nums text-text-main">{formatCount(inventory ? inventory.activeConnections - inventory.failingConnections : null)}</span></div>
+        <div class="flex justify-between gap-3 text-text-muted"><span>Disabled</span><span class="tabular-nums text-text-main">{formatCount(inventory ? inventory.totalConnections - inventory.activeConnections : null)}</span></div>
         <div class="flex justify-between gap-3 text-text-muted"><span>Enabled with recorded errors</span><span class="tabular-nums text-text-main">{formatCount(inventory?.failingConnections)}</span></div>
         <div class="flex flex-wrap gap-x-4 gap-y-2 pt-1">
           <button class="text-primary hover:underline" onclick={() => navigate('connections')}>Manage providers</button>

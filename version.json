@@ -1,4 +1,4 @@
 {
-  "latestVersion": "0.0.0",
-  "releaseNotes": "ZeroRoute has no published release yet."
+  "latestVersion": "1.5.91",
+  "releaseNotes": "ZeroRoute 1.5.91: grouped dashboard errors with provider names, connection labels, HTTP status and links to provider settings and request logs."
 }

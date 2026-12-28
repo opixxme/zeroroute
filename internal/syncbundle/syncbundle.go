@@ -91,7 +91,11 @@ type KeyMeta struct {
 	RateLimitRPM         *int    `json:"rateLimitRpm,omitempty"`
 	RateLimitTPM         *int    `json:"rateLimitTpm,omitempty"`
 	RateLimitConcurrency *int    `json:"rateLimitConcurrency,omitempty"`
+	RateLimitRPH         *int    `json:"rateLimitRph,omitempty"`
+	RateLimitRPD         *int    `json:"rateLimitRpd,omitempty"`
 	TokenQuota           *int    `json:"tokenQuota,omitempty"`
+	RollingTokenQuota    *int    `json:"rollingTokenQuota,omitempty"`
+	RollingTokenWindow   string  `json:"rollingTokenQuotaWindow,omitempty"`
 	QueueTimeoutMs       *int    `json:"queueTimeoutMs,omitempty"`
 	LimitMicros          int64   `json:"limitMicros,omitempty"`
 	LimitTokens          int64   `json:"limitTokens,omitempty"`
@@ -265,7 +269,11 @@ func exportAPIKeys(repo *db.Repo) ([]KeyMeta, error) {
 			RateLimitRPM:         k.RateLimitRPM,
 			RateLimitTPM:         k.RateLimitTPM,
 			RateLimitConcurrency: k.RateLimitConcurrency,
+			RateLimitRPH:         k.RateLimitRPH,
+			RateLimitRPD:         k.RateLimitRPD,
 			TokenQuota:           k.TokenQuota,
+			RollingTokenQuota:    k.RollingTokenQuota,
+			RollingTokenWindow:   k.RollingTokenQuotaWindow,
 			QueueTimeoutMs:       k.QueueTimeoutMs,
 			LimitMicros:          k.LimitMicros,
 			LimitTokens:          k.LimitTokens,

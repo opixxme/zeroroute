@@ -188,12 +188,16 @@ func importAPIKeys(repo *db.Repo, keys []KeyMeta, count *SectionCount) error {
 			}
 		}
 		if err := repo.SetApiKeyRateLimit(k.ID,
-			derefInt(k.RateLimitRPM, 0), derefInt(k.RateLimitTPM, 0), derefInt(k.RateLimitConcurrency, 0)); err != nil {
+			derefInt(k.RateLimitRPM, 0), derefInt(k.RateLimitTPM, 0), derefInt(k.RateLimitConcurrency, 0), derefInt(k.RateLimitRPH, 0), derefInt(k.RateLimitRPD, 0)); err != nil {
 			return fmt.Errorf("syncbundle.Import: api key %s: rate limit: %w", k.ID, err)
 		}
 		if err := repo.SetApiKeyBudget(k.ID,
 			derefInt(k.TokenQuota, 0), derefInt(k.QueueTimeoutMs, 0)); err != nil {
 			return fmt.Errorf("syncbundle.Import: api key %s: budget: %w", k.ID, err)
+		}
+		if err := repo.SetApiKeyRollingQuota(k.ID,
+			derefInt(k.RollingTokenQuota, 0), k.RollingTokenWindow); err != nil {
+			return fmt.Errorf("syncbundle.Import: api key %s: rolling quota: %w", k.ID, err)
 		}
 		if err := repo.SetApiKeyPeriodBudget(k.ID, k.LimitMicros, k.LimitTokens, k.BudgetPeriod, k.AlertPct, k.HardCutoff); err != nil {
 			return fmt.Errorf("syncbundle.Import: api key %s: period budget: %w", k.ID, err)
@@ -271,9 +275,10 @@ func importConnections(repo *db.Repo, conns []ConnectionMeta, count *SectionCoun
 	return nil
 }
 
-// importCombos upserts by id. The bundle's strategy travels as resolved at
-// export; smart match rules travel only when the source combo had them, so a
-// rule-less combo never clears rules the target operator added by hand.
+// importCombos upserts by id. The routing strategy is not on the combo row:
+// it travels in the bundle's settings (comboStrategies), which Import applies
+// before this. Smart match rules travel only when the source combo had them,
+// so a rule-less combo never clears rules the target operator added by hand.
 func importCombos(repo *db.Repo, combos []models.Combo, count *SectionCount) error {
 	for _, c := range combos {
 		if c.ID == "" || c.Name == "" {

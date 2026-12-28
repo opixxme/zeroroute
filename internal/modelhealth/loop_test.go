@@ -467,3 +467,48 @@ func waitFor(t *testing.T, cond func() bool, what string) {
 	}
 	t.Fatalf("timed out waiting for %s", what)
 }
+
+// TestLoopSkipsNotAttemptedVerdict pins the other non-failure: a probe that
+// never reached upstream comes back with no error text.
+func TestLoopSkipsNotAttemptedVerdict(t *testing.T) {
+	store := newFakeStore()
+	loop := newTestLoop(store, func(ctx context.Context, provider, model string) Verdict {
+		return Verdict{}
+	}, []Candidate{{Provider: "vsllm", Model: "m1"}}, Config{Enabled: true, Threshold: 2, Scope: ScopeHistory})
+
+	for range 3 {
+		loop.pass(context.Background())
+	}
+
+	if raw := store.kv[ScopeFailures+"|"+failureKey("vsllm", "m1")]; raw != "" {
+		if f := decodeFailures(raw); f.Count != 0 {
+			t.Errorf("not-attempted verdicts counted %d failures, want 0", f.Count)
+		}
+	}
+	if got := store.disabled["vsllm"]; len(got) != 0 {
+		t.Errorf("a not-attempted probe disabled the model: %v", got)
+	}
+}
+
+// TestLoopDoesNotClaimOperatorDisabledModel pins the ownership mark: a model
+// already switched off by the operator must not be marked as disabled by the
+// scheduler, or auto-enable would later undo the operator's decision.
+func TestLoopDoesNotClaimOperatorDisabledModel(t *testing.T) {
+	store := newFakeStore()
+	store.disabled["vsllm"] = []string{"m1"}
+	loop := newTestLoop(store, func(ctx context.Context, provider, model string) Verdict {
+		return Verdict{Error: "HTTP 502: upstream error"}
+	}, []Candidate{{Provider: "vsllm", Model: "m1"}}, Config{Enabled: true, Threshold: 2, Scope: ScopeHistory})
+
+	for range 3 {
+		loop.pass(context.Background())
+	}
+
+	f := decodeFailures(mustGet(t, store, ScopeFailures, failureKey("vsllm", "m1")))
+	if f.DisabledByScheduler {
+		t.Error("the loop claimed a disable it did not make")
+	}
+	if got := store.disabled["vsllm"]; len(got) != 1 || got[0] != "m1" {
+		t.Errorf("disabled = %v, want the operator's [m1] left alone", got)
+	}
+}

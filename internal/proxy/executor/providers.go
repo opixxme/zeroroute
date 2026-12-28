@@ -126,6 +126,11 @@ func injectCodexPromptCacheKey(body []byte, sessionID string) []byte {
 	if err := json.Unmarshal(body, &envelope); err != nil {
 		return body
 	}
+	// Unmarshalling the JSON literal `null` into a map succeeds and leaves it
+	// nil, so the writes below would panic.
+	if envelope == nil {
+		return body
+	}
 	if pck, ok := envelope["prompt_cache_key"].(string); ok && pck != "" {
 		return body
 	}
@@ -167,6 +172,11 @@ func ForwardIflow(w http.ResponseWriter, req *Request) error {
 	var reqMap map[string]any
 	if err := json.Unmarshal(req.Body, &reqMap); err != nil {
 		return fmt.Errorf("parse body: %w", err)
+	}
+	// The JSON literal `null` unmarshals into a nil map without error, and the
+	// stream rewrite below writes into it.
+	if reqMap == nil {
+		return fmt.Errorf("parse body: empty JSON object")
 	}
 	if req.IsStream {
 		reqMap["stream"] = true
@@ -780,7 +790,10 @@ func ForwardOpencode(w http.ResponseWriter, req *Request) error {
 	// Upstream OpenCode free tier strictly requires stream=true.
 	// Non-streaming calls are blocked with 403 FreeTierError.
 	var reqMap map[string]any
-	if err := json.Unmarshal(body, &reqMap); err == nil {
+	// `err == nil && reqMap != nil`: the JSON literal `null` unmarshals without
+	// error and leaves the map nil, and the rewrites below write into it. A body
+	// this cannot shape is forwarded untouched, as the error path already does.
+	if err := json.Unmarshal(body, &reqMap); err == nil && reqMap != nil {
 		reqMap["stream"] = true
 		if cleanModel != "" {
 			reqMap["model"] = cleanModel
@@ -972,6 +985,12 @@ func ensureMessagesMaxTokens(body []byte, model string) []byte {
 func ensureMessagesFor(body []byte, provider, model string) []byte {
 	var reqMap map[string]any
 	if err := json.Unmarshal(body, &reqMap); err != nil {
+		return body
+	}
+	// Unmarshalling the JSON literal `null` into a map succeeds and leaves it
+	// nil, so the writes below would panic. Treat it like any other body this
+	// function cannot shape and hand it back untouched.
+	if reqMap == nil {
 		return body
 	}
 	if model != "" {
@@ -1725,7 +1744,10 @@ func forwardOpencodeGoFree(w http.ResponseWriter, req *Request, cleanModel strin
 	}
 
 	var reqMap map[string]any
-	if err := json.Unmarshal(body, &reqMap); err == nil {
+	// `err == nil && reqMap != nil`: the JSON literal `null` unmarshals without
+	// error and leaves the map nil, and the rewrites below write into it. A body
+	// this cannot shape is forwarded untouched, as the error path already does.
+	if err := json.Unmarshal(body, &reqMap); err == nil && reqMap != nil {
 		reqMap["stream"] = true
 		if cleanModel != "" {
 			reqMap["model"] = cleanModel

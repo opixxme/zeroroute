@@ -6,7 +6,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"time"
 
 	"zrouterx/proxy/internal/models"
 )
@@ -176,7 +175,7 @@ func (r *Repo) SetComboBudget(id string, limitMicros int64, period string) error
 	if limitMicros <= 0 {
 		limitMicros, period = 0, ""
 	}
-	now := time.Now().UTC().Format(time.RFC3339)
+	now := comboVersionNow()
 	if _, err := r.db.Exec(
 		`UPDATE combos SET budgetLimitMicros = ?, budgetPeriod = ?, updatedAt = ? WHERE id = ?`,
 		limitMicros, period, now, id,

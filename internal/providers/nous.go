@@ -395,6 +395,11 @@ func ApplyNousAttribution(body []byte) []byte {
 	if err := json.Unmarshal(body, &req); err != nil {
 		return body
 	}
+	// The JSON literal `null` unmarshals into a nil map without error, and the
+	// tag write at the end of this function assigns into it.
+	if req == nil {
+		return body
+	}
 
 	if rawTags, exists := req["tags"]; exists && rawTags != nil {
 		if _, ok := rawTags.([]any); !ok {

@@ -32,6 +32,8 @@
   let rateLimitRpm = $state<number | '' | undefined>('')
   let rateLimitTpm = $state<number | '' | undefined>('')
   let rateLimitConcurrency = $state<number | '' | undefined>('')
+  let rateLimitRph = $state<number | '' | undefined>('')
+  let rateLimitRpd = $state<number | '' | undefined>('')
   let queueTimeoutMs = $state<number | '' | undefined>('')
   let limitMicros = $state<number | '' | undefined>('')
   let limitTokens = $state<number | '' | undefined>('')
@@ -58,6 +60,8 @@
       rateLimitRpm = ''
       rateLimitTpm = ''
       rateLimitConcurrency = ''
+      rateLimitRph = ''
+      rateLimitRpd = ''
       queueTimeoutMs = ''
       limitMicros = ''
       limitTokens = ''
@@ -86,6 +90,8 @@
       rateLimitRpm: String(rateLimitRpm ?? ''),
       rateLimitTpm: String(rateLimitTpm ?? ''),
       rateLimitConcurrency: String(rateLimitConcurrency ?? ''),
+      rateLimitRph: String(rateLimitRph ?? ''),
+      rateLimitRpd: String(rateLimitRpd ?? ''),
       queueTimeoutMs: String(queueTimeoutMs ?? ''),
       limitMicros: String(limitMicros ?? ''),
       limitTokens: String(limitTokens ?? ''),
@@ -173,6 +179,14 @@
       <div>
         <label class={labelClass} for="bulk-keys-conc">{t('Concurrency')}</label>
         <input id="bulk-keys-conc" type="number" min="0" step="1" bind:value={rateLimitConcurrency} placeholder={t('Leave unchanged')} class={inputClass} />
+      </div>
+      <div>
+        <label class={labelClass} for="bulk-keys-rph">{t('Rate limit (requests/hour)')}</label>
+        <input id="bulk-keys-rph" type="number" min="0" step="1" bind:value={rateLimitRph} placeholder={t('Leave unchanged')} class={inputClass} />
+      </div>
+      <div>
+        <label class={labelClass} for="bulk-keys-rpd">{t('Rate limit (requests/day)')}</label>
+        <input id="bulk-keys-rpd" type="number" min="0" step="1" bind:value={rateLimitRpd} placeholder={t('Leave unchanged')} class={inputClass} />
       </div>
       <div>
         <label class={labelClass} for="bulk-keys-queue">{t('Queue timeout (ms)')}</label>

@@ -50,10 +50,15 @@ type GatewayTrafficBucket struct {
 // GatewayRecentError deliberately excludes the stored request/response body,
 // connection credentials, and all key identifiers.
 type GatewayRecentError struct {
-	ID        string `json:"id"`
-	Timestamp string `json:"timestamp"`
-	Provider  string `json:"provider"`
-	Model     string `json:"model"`
+	ProviderID     string `json:"providerId,omitempty"`
+	ProviderName   string `json:"providerName,omitempty"`
+	ConnectionName string `json:"connectionName,omitempty"`
+	StatusCode     int    `json:"statusCode,omitempty"`
+	Count          int    `json:"count"`
+	ID             string `json:"id"`
+	Timestamp      string `json:"timestamp"`
+	Provider       string `json:"provider"`
+	Model          string `json:"model"`
 }
 
 type GatewayActivity struct {
@@ -134,16 +139,15 @@ func (r *Repo) GetGatewayActivity(ctx context.Context, now time.Time) (GatewayAc
 	if err != nil {
 		return GatewayActivity{}, err
 	}
-	errors, err := r.db.QueryContext(ctx, `SELECT id, timestamp, COALESCE(provider, ''), COALESCE(model, '')
-		FROM requestDetails WHERE timestamp >= ? AND timestamp < ? AND status = 'error'
-		ORDER BY timestamp DESC LIMIT 5`, floor, end)
+	errors, err := r.db.QueryContext(ctx, recentErrorQuery, floor, end)
 	if err != nil {
 		return GatewayActivity{}, fmt.Errorf("query gateway recent errors: %w", err)
 	}
 	defer errors.Close()
 	for errors.Next() {
 		var row GatewayRecentError
-		if err := errors.Scan(&row.ID, &row.Timestamp, &row.Provider, &row.Model); err != nil {
+		if err := errors.Scan(&row.ID, &row.Timestamp, &row.Provider, &row.Model, &row.ProviderID,
+			&row.ProviderName, &row.ConnectionName, &row.StatusCode, &row.Count); err != nil {
 			return GatewayActivity{}, fmt.Errorf("scan gateway recent error: %w", err)
 		}
 		result.RecentErrors = append(result.RecentErrors, row)

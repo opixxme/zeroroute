@@ -387,9 +387,7 @@ jobs:
   # report names itself in the checks list, and so a flaky assertion and a
   # real race do not hide behind each other in one log.
   #
-  # -count=1 defeats the cache so every PR re-runs it. -timeout 10m matches
-  # the integration job: -race is roughly an order of magnitude slower than an
-  # un-raced build, and internal/handlers/chat alone takes ~50s without it.
+  # -count=1 defeats the cache so every PR re-runs it.
   race:
     name: Race detector
     runs-on: ubuntu-latest
@@ -416,10 +414,9 @@ jobs:
           cache: true
 
       - name: Test with race detector
-        # -timeout 20m: the race build of the chat handler suite brushes the
-        # 10-minute default when a runner is contended, and a timeout panic
-        # reads as a data race to anyone skimming the job list.
-        run: go test -race -count=1 -timeout 20m ./...
+        # Chat and dashboard exceeded 20m per package while still advancing
+        # through tests on the hosted runner. Keep the full race suite.
+        run: go test -race -count=1 -timeout 35m ./...
 
   # Unit tests exercise handlers with a hand-built router, so they cannot see a
   # regression in the wiring that production actually mounts: a route

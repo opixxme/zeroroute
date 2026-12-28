@@ -3,12 +3,14 @@
 package providers
 
 import (
+	"context"
 	json "encoding/json/v2"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"zrouterx/proxy/internal/handlerutil"
@@ -28,6 +30,10 @@ type OAuthConnectionData struct {
 	ExpiresAt    string `json:"expiresAt"` // RFC3339 / ISO 8601
 	ProjectID    string `json:"projectId"`
 }
+
+// oauthTokenBodyLimit bounds the size of one OAuth token refresh response body.
+// A real refresh response is well under 4 KiB.
+const oauthTokenBodyLimit = 4 << 10
 
 // OAuthTokenResponse is the JSON response from a token refresh endpoint.
 type OAuthTokenResponse struct {
@@ -161,6 +167,13 @@ func envOr(key, fallback string) string {
 	return fallback
 }
 
+// oauthHTTPClient bounds the wall-clock time and the body size of a token
+// refresh. http.DefaultClient (via http.PostForm) has no timeout, so a hung
+// token endpoint blocks the caller — typically a chat request handler — with no
+// deadline, and ReadAll with no LimitReader can buffer an arbitrarily large
+// body before it returns.
+var oauthHTTPClient = &http.Client{Timeout: 10 * time.Second}
+
 // RefreshToken performs an OAuth token refresh for the given provider configuration.
 // Returns the new access token and expires_in duration.
 func RefreshToken(cfg OAuthClientConfig, refreshToken string) (*OAuthTokenResponse, error) {
@@ -170,13 +183,18 @@ func RefreshToken(cfg OAuthClientConfig, refreshToken string) (*OAuthTokenRespon
 		"grant_type":    {"refresh_token"},
 		"refresh_token": {refreshToken},
 	}
-	resp, err := http.PostForm(cfg.TokenURL, values)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, cfg.TokenURL, strings.NewReader(values.Encode()))
+	if err != nil {
+		return nil, fmt.Errorf("OAuth refresh request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := oauthHTTPClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("OAuth refresh POST: %w", err)
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, oauthTokenBodyLimit))
 	if err != nil {
 		return nil, fmt.Errorf("read OAuth response: %w", err)
 	}

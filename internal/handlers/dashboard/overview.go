@@ -2,9 +2,11 @@ package dashboard
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/providers"
 )
 
 // HandleGetGatewayOverview returns inventory counts only, never provider
@@ -26,6 +28,15 @@ func (h *DashboardHandler) HandleGetGatewayActivity(w http.ResponseWriter, r *ht
 	if err != nil {
 		handlerutil.WriteJSONError(w, http.StatusInternalServerError, "Gateway activity unavailable: "+err.Error())
 		return
+	}
+	for i := range result.RecentErrors {
+		row := &result.RecentErrors[i]
+		if row.ProviderID != "" {
+			continue
+		}
+		if meta, ok := providers.GetProviderMeta(strings.ToLower(row.Provider)); ok && meta.Category != providers.CategoryCustom {
+			row.ProviderID, row.ProviderName = meta.ID, meta.Name
+		}
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	handlerutil.WriteJSON(w, http.StatusOK, result)

@@ -103,7 +103,7 @@ func TestQuotaAndRPMOrdering(t *testing.T) {
 	if err := repo.CreateApiKey("kord", rawKey, "ord", "m"); err != nil {
 		t.Fatalf("CreateApiKey: %v", err)
 	}
-	if err := repo.SetApiKeyRateLimit("kord", 1, 0, 0); err != nil { // 1 request/min
+	if err := repo.SetApiKeyRateLimit("kord", 1, 0, 0, 0, 0); err != nil { // 1 request/min
 		t.Fatalf("SetApiKeyRateLimit: %v", err)
 	}
 	if err := repo.InsertUsageHistory("openai", "gpt-4o", "c1",

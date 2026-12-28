@@ -24,6 +24,32 @@ type comboModelTestItem struct {
 	LatencyMs int64  `json:"latencyMs"`
 	Error     string `json:"error,omitempty"`
 	Status    int    `json:"status,omitempty"`
+	// The same verdict detail the single-model test returns. A blocked account
+	// or a probe that never reached upstream is not a plain red failure, and
+	// dropping these fields made the combo test paint one.
+	Note         string `json:"note,omitempty"`
+	Blocked      bool   `json:"blocked,omitempty"`
+	ResetAt      string `json:"resetAt,omitempty"`
+	Locked       bool   `json:"locked,omitempty"`
+	LockedUntil  string `json:"lockedUntil,omitempty"`
+	ConnectionID string `json:"connectionId,omitempty"`
+}
+
+// comboItemFromProbe carries one probe verdict into the combo response shape.
+func comboItemFromProbe(model string, res testModelResult) comboModelTestItem {
+	return comboModelTestItem{
+		Model:        model,
+		OK:           res.OK,
+		LatencyMs:    res.LatencyMs,
+		Error:        res.Error,
+		Status:       res.Status,
+		Note:         res.Note,
+		Blocked:      res.Blocked,
+		ResetAt:      res.ResetAt,
+		Locked:       res.Locked,
+		LockedUntil:  res.LockedUntil,
+		ConnectionID: res.ConnectionID,
+	}
 }
 
 type comboTestSummary struct {
@@ -89,6 +115,13 @@ func (h *MediaHandler) HandleComboTestModels(w http.ResponseWriter, r *http.Requ
 		handlerutil.WriteJSONError(w, http.StatusBadRequest, "No models in combo to test")
 		return
 	}
+	// The same whitelist as the single-model test: a kind with no probe lane
+	// would silently ride the chat endpoint and report a verdict for a lane
+	// the model does not serve.
+	if !isProbeKind(kind) {
+		handlerutil.WriteJSONError(w, http.StatusBadRequest, "unsupported model kind: "+kind)
+		return
+	}
 
 	results := make([]comboModelTestItem, 0, len(models))
 	for _, m := range models {
@@ -97,14 +130,7 @@ func (h *MediaHandler) HandleComboTestModels(w http.ResponseWriter, r *http.Requ
 			continue
 		}
 		probeRes := h.probeModel(r, cleanModel, kind)
-		item := comboModelTestItem{
-			Model:     cleanModel,
-			OK:        probeRes.OK,
-			LatencyMs: probeRes.LatencyMs,
-			Error:     probeRes.Error,
-			Status:    probeRes.Status,
-		}
-		results = append(results, item)
+		results = append(results, comboItemFromProbe(cleanModel, probeRes))
 	}
 
 	alive := 0

@@ -18,6 +18,12 @@ import (
 // because a webhook send is not state worth a table row.
 const rateLimitWindow = time.Minute
 
+// lastSentAtCap bounds lastSentAt. The vocabulary is closed in production, but
+// nothing in this file enforces it — one hand-added event string in an
+// operator-configured fan-out (notifications.<category>) is enough to open an
+// unbounded map. The guard keeps it at the cap regardless.
+const lastSentAtCap = 1024
+
 var (
 	rateMu     sync.Mutex
 	lastSentAt = map[string]time.Time{}
@@ -29,6 +35,12 @@ func allowSend(eventType string, now time.Time) bool {
 	defer rateMu.Unlock()
 	if last, ok := lastSentAt[eventType]; ok && now.Sub(last) < rateLimitWindow {
 		return false
+	}
+	// Wholesale rebuild at the cap, the same shape tokenLimitsCache and
+	// dashboard_rbac use: cheap, and the dropped entries are all older than the
+	// window anyway (entries are only appended on a successful send).
+	if len(lastSentAt) >= lastSentAtCap {
+		lastSentAt = make(map[string]time.Time)
 	}
 	lastSentAt[eventType] = now
 	return true

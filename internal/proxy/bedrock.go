@@ -196,6 +196,11 @@ func BedrockRequestBody(body []byte, cfg *providers.ProviderConfig) ([]byte, err
 	if err := json.Unmarshal(body, &parsed); err != nil {
 		return nil, fmt.Errorf("bedrock: parse request body: %w", err)
 	}
+	// The JSON literal `null` unmarshals into a nil map without error, and the
+	// version pin below writes into it.
+	if parsed == nil {
+		return nil, fmt.Errorf("bedrock: parse request body: body is not a JSON object")
+	}
 	delete(parsed, "model")
 	delete(parsed, "stream")
 	if cfg == nil || cfg.Format == "claude" {

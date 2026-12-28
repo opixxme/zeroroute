@@ -129,7 +129,7 @@ func TestRateLimitAndBudgetAreIndependentColumns(t *testing.T) {
 		t.Fatalf("CreateApiKey: %v", err)
 	}
 
-	if err := r.SetApiKeyRateLimit("kind", 11, 22, 33); err != nil {
+	if err := r.SetApiKeyRateLimit("kind", 11, 22, 33, 44, 55); err != nil {
 		t.Fatalf("SetApiKeyRateLimit: %v", err)
 	}
 	if err := r.SetApiKeyBudget("kind", 44, 55); err != nil {
@@ -143,11 +143,13 @@ func TestRateLimitAndBudgetAreIndependentColumns(t *testing.T) {
 	assertIntPtr(t, "RateLimitRPM", got.RateLimitRPM, 11)
 	assertIntPtr(t, "RateLimitTPM", got.RateLimitTPM, 22)
 	assertIntPtr(t, "RateLimitConcurrency", got.RateLimitConcurrency, 33)
+	assertIntPtr(t, "RateLimitRPH", got.RateLimitRPH, 44)
+	assertIntPtr(t, "RateLimitRPD", got.RateLimitRPD, 55)
 	assertIntPtr(t, "TokenQuota", got.TokenQuota, 44)
 	assertIntPtr(t, "QueueTimeoutMs", got.QueueTimeoutMs, 55)
 
 	// Rewriting only the rate limits must leave the budget as set.
-	if err := r.SetApiKeyRateLimit("kind", 1, 2, 3); err != nil {
+	if err := r.SetApiKeyRateLimit("kind", 1, 2, 3, 0, 0); err != nil {
 		t.Fatalf("SetApiKeyRateLimit (second): %v", err)
 	}
 	got, _ = r.GetApiKeyByID("kind")

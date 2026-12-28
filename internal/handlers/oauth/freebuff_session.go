@@ -309,6 +309,12 @@ func updateConnectionFreebuffModel(repo *db.Repo, conn *models.ProviderConnectio
 	if err := json.Unmarshal([]byte(conn.Data), &dataMap); err != nil {
 		dataMap = make(map[string]any)
 	}
+	// conn.Data holding the JSON literal `null` unmarshals without error and leaves
+	// dataMap nil; the writes below would panic. Start from an empty map, exactly as
+	// the unmarshal-error path above already does.
+	if dataMap == nil {
+		dataMap = make(map[string]any)
+	}
 	oldModel, _ := dataMap["freebuffModel"].(string)
 	if oldModel == model && model != "" {
 		return

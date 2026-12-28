@@ -54,6 +54,7 @@ export const COMBO_STRATEGIES = [
   { value: 'sticky', label: 'Sticky — stay until the limit' },
   { value: 'capacity', label: 'Capacity — prefer free tiers' },
   { value: 'smart', label: 'Smart Router — System One' },
+  { value: 'complexity', label: 'Complexity — match request difficulty' },
   { value: 'fusion', label: 'Fusion — panel + judge' },
   { value: 'tokenmaxxing', label: 'Tokenmaxxing — quota-aware' },
   { value: 'cache-optimized', label: 'Cache-optimized — maximize cached tokens' },
@@ -626,6 +627,25 @@ export function sortComboMembers(
     default:
       return out
   }
+}
+
+/**
+ * Move one member to a 1-based position, as typed in the row-number box of
+ * the combo editor. The target is clamped to 1..models.length, so typing
+ * past the end lands on the last row instead of dropping the model. An
+ * out-of-range source, a non-finite target, or a target that is already the
+ * model's position returns the list unchanged (a new array either way, so
+ * callers can always treat the result as the next draft).
+ */
+export function moveModelToPosition(models: string[], fromIdx: number, position: number): string[] {
+  const out = [...models]
+  if (fromIdx < 0 || fromIdx >= out.length) return out
+  if (!Number.isFinite(position)) return out
+  const target = Math.min(Math.max(Math.floor(position), 1), out.length) - 1
+  if (target === fromIdx) return out
+  const [moved] = out.splice(fromIdx, 1)
+  out.splice(target, 0, moved)
+  return out
 }
 
 /**

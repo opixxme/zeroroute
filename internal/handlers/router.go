@@ -24,6 +24,7 @@ import (
 	"zrouterx/proxy/internal/handlers/shared"
 	"zrouterx/proxy/internal/handlers/sso"
 	"zrouterx/proxy/internal/handlerutil"
+	"zrouterx/proxy/internal/ipguard"
 	"zrouterx/proxy/internal/mcpserver"
 	"zrouterx/proxy/internal/middleware"
 	"zrouterx/proxy/internal/observ"
@@ -228,6 +229,10 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	r.Get("/usage/stats", HandleUsageStats(repo))
 	r.Get("/api/usage/chart", HandleUsageChart(repo))
 	r.Get("/api/usage/dashboard", HandleUsageDashboard(repo))
+	// Monitoring Dashboard (9Router Pro Priority 13 port). Registered here
+	// as well as in dashboard.RegisterRoutes (a tests-only table): a route
+	// registered there alone 404s on the real server.
+	r.Get("/api/monitoring", dashH.HandleMonitoring)
 	r.Get("/api/usage/request-details", HandleRequestDetails(repo))
 	r.Get("/api/usage/export", HandleUsageExport(repo))
 	r.Get("/api/usage/request-details/{id}", HandleRequestDetail(repo))
@@ -360,6 +365,8 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	r.Post("/api/proxy-pools", dashH.HandleCreateProxyPool)
 	r.Put("/api/proxy-pools/{id}", dashH.HandleUpdateProxyPool)
 	r.Delete("/api/proxy-pools/{id}", dashH.HandleDeleteProxyPool)
+	r.Get("/api/proxy-pools/{id}/bindings", dashH.HandleGetProxyPoolBindings)
+	r.Post("/api/proxy-pools/{id}/unbind", dashH.HandleUnbindProxyPool)
 	r.Post("/api/proxy-pools/{id}/test", dashH.HandleTestProxyPool)
 	r.Get("/api/proxy-pools/fitness", dashH.HandleGetProxyPoolFitness)
 	r.Post("/api/proxy-pools/fitness/clear", dashH.HandleClearProxyPoolFitness)
@@ -395,6 +402,14 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	r.Put("/api/keys/{id}/toggle", dashH.HandleToggleApiKey)
 	r.Post("/api/keys/{id}/rotate", dashH.HandleRotateApiKey)
 	r.Post("/api/keys/{id}/reset-quota", dashH.HandleResetApiKeyQuota)
+	// Key Limits live usage: requests this minute/hour/day, tokens this
+	// minute, in flight — read off the data-plane limiter.
+	r.Get("/api/keys/{id}/rate-limit-usage", dashH.HandleGetApiKeyRateLimitUsage)
+	// Rolling token quota live usage: ceiling, window, spend inside it,
+	// next roll — read off the usage ledger. Registered here as well as in
+	// dashboard.RegisterRoutes (the tests-only table) because a route added
+	// there alone 404s on the real server — the N14 trap.
+	r.Get("/api/keys/{id}/token-quota-usage", dashH.HandleGetApiKeyTokenQuotaUsage)
 	r.Get("/api/keys/{id}/models", dashH.HandleGetApiKeyModels)
 	r.Put("/api/keys/{id}/models", dashH.HandleSetApiKeyModels)
 	// FASE 10.3 per-key model visibility. Registered here as well as in
@@ -417,6 +432,16 @@ func SetupDashboardRoutes(r chi.Router, repo *db.Repo, chatH *chat.ChatHandler) 
 	r.Get("/api/plans/{id}/keys", dashH.HandlePlanKeys)
 	r.Get("/api/metrics", observ.Handler().ServeHTTP)
 	r.Get("/api/vault/status", dashH.HandleGetVaultStatus)
+	// Admin menu (9Router Pro Priorities 5 + 14 port). Registered here as
+	// well as in dashboard.RegisterRoutes (a tests-only table): a route
+	// registered there alone 404s on the real server.
+	r.Get("/api/admin/ip-ranking", dashH.HandleAdminIPRanking)
+	r.Get("/api/admin/ip-blocklist", dashH.HandleAdminListBlocklist)
+	r.Post("/api/admin/ip-blocklist", dashH.HandleAdminBlockIP)
+	r.Delete("/api/admin/ip-blocklist/{ip}", dashH.HandleAdminUnblockIP)
+	r.Get("/api/admin/login-lockouts", dashH.HandleAdminLoginLockouts)
+	r.Post("/api/admin/login-lockouts/{ip}/unlock", dashH.HandleAdminUnlockLoginIP)
+	r.Post("/api/admin/sessions/revoke", dashH.HandleAdminRevokeSessions)
 	r.Get("/api/guardrails/policies", dashH.HandleGetGuardrailPolicies)
 	r.Post("/api/guardrails/policies", dashH.HandleCreateGuardrailPolicy)
 	r.Put("/api/guardrails/policies/{id}", dashH.HandleUpdateGuardrailPolicy)
@@ -876,6 +901,9 @@ func SetupServerRouter(r chi.Router, repo *db.Repo, ts *TokenSaverConfig) *chat.
 	// Usage dashboard reads, so the ceiling and the dashboard cannot disagree
 	// about what a key has spent.
 	rateLimiter.SetBudgetReader(repo)
+	// The rolling token quota (9Router Pro Priority 2) measures the same
+	// ledger over a sliding window, through the same reader shape.
+	rateLimiter.SetRollingQuotaReader(repo)
 	// The fallback itself is read per request, so an operator can raise or drop
 	// a global default without a restart. Only the window, which the live
 	// windows already depend on, is pinned at boot.
@@ -891,8 +919,19 @@ func SetupServerRouter(r chi.Router, repo *db.Repo, ts *TokenSaverConfig) *chat.
 	// a single indexed read on an already-loaded connection, and buys an
 	// operator an off switch that does not require deleting their policies.
 	guardrailSwitch := guardrails.Switch(func() bool { return repo.GetGuardrailsEnabled() })
+	// IP blocklist guard (Admin spam/abuse panel, 9Router Pro Priority 5
+	// port): the durable blocklist plus the in-memory caller ranking, shared
+	// with the Admin handlers through the process-wide default.
+	ipGuard := ipguard.NewStore(repo)
+	ipguard.SetDefault(ipGuard)
 	var engineChatH *chat.ChatHandler
 	r.Group(func(r chi.Router) {
+		// The IP guard sits FIRST in the engine group, before RequireApiKey,
+		// so a blocked IP is refused with 403 before any provider call — and
+		// before any key check, so the refusal does not leak whether the key
+		// was valid. The dashboard login lives outside this group and is
+		// never blocked.
+		r.Use(ipguard.Middleware(ipGuard))
 		r.Use(middleware.RequireApiKey(repo))
 		// serenhope per-key budget gates (port(serenhope)): the daily cost
 		// ceiling and the per-interval request cap. They sit before the rate

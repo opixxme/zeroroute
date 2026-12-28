@@ -36,7 +36,7 @@ import (
 // upstream forceAutoToolChoiceModels quirk).
 func ConcealOpenCodeV2FingerprintTools(body []byte, flat bool, forceAutoChoice bool) ([]byte, map[string]string) {
 	var request map[string]any
-	if len(body) == 0 || json.Unmarshal(body, &request) != nil {
+	if len(body) == 0 || json.Unmarshal(body, &request) != nil || request == nil {
 		return body, map[string]string{}
 	}
 	claude := isOpenCodeClaudeShapedRequest(request)

@@ -19,6 +19,7 @@ export function parseModelTestVerdict(res: {
   ok: boolean
   status?: number
   error?: string
+  note?: string
   blocked?: boolean
   resetAt?: string
   connectionId?: string
@@ -26,6 +27,16 @@ export function parseModelTestVerdict(res: {
   lockedUntil?: string
 }): ModelTestVerdict {
   if (res.ok) {
+    // An inconclusive probe (upstream hung, proxy cut it off) reaches here as a
+    // non-failure. Show why instead of a plain green badge that reads as "the
+    // model works".
+    if (res.note) {
+      return {
+        status: 'ok',
+        error: `${res.note} — treat as unverified`,
+        connectionId: res.connectionId,
+      }
+    }
     // A green probe reached one account and may have cleared it, but a second
     // account for this model can still be parked under a cooldown (L-1b). Say
     // so instead of reporting a plain green badge that hides it.
@@ -38,6 +49,17 @@ export function parseModelTestVerdict(res: {
       }
     }
     return { status: 'ok', error: null, connectionId: res.connectionId }
+  }
+  // A probe refused before any upstream call ("not tested: no active
+  // connections…") arrives as ok:false with a note and no error. Nothing was
+  // asked of the model, so it is unverified, not a dead model the row would
+  // paint red.
+  if (!res.ok && res.note && !res.error && !res.blocked) {
+    return {
+      status: 'ok',
+      error: `${res.note} — treat as unverified`,
+      connectionId: res.connectionId,
+    }
   }
   const err = res.error || 'Model test failed'
   // The probe resolver may choose any healthy connection. Naming it lets an

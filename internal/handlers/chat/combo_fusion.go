@@ -239,6 +239,10 @@ func appendUserTurn(body []byte, content string) []byte {
 	if err := json.Unmarshal(body, &m); err != nil {
 		return body
 	}
+	// `null` unmarshals without error and leaves m nil; the writes below would panic.
+	if m == nil {
+		return body
+	}
 
 	userMsg := map[string]any{"role": "user", "content": content}
 

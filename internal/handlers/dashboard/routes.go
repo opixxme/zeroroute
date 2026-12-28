@@ -44,6 +44,8 @@ type DashboardHandler struct {
 	// library. Nil means the production importer; a test points it at an
 	// httptest server.
 	jailbreakImport *jailbreakImporter
+	// Tests can run audit writes inline before closing their temporary database.
+	runAudit func(func())
 	// ModelHealth is the automatic model-health loop. It is optional for the
 	// same reason Limiter is: a handler built outside a boot has none, and the
 	// operator-action recording the disabled-models write performs is skipped
@@ -172,6 +174,8 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		r.Post("/proxy-pools", h.HandleCreateProxyPool)
 		r.Put("/proxy-pools/{id}", h.HandleUpdateProxyPool)
 		r.Delete("/proxy-pools/{id}", h.HandleDeleteProxyPool)
+		r.Get("/proxy-pools/{id}/bindings", h.HandleGetProxyPoolBindings)
+		r.Post("/proxy-pools/{id}/unbind", h.HandleUnbindProxyPool)
 		r.Post("/proxy-pools/{id}/test", h.HandleTestProxyPool)
 		r.Get("/proxy-pools/fitness", h.HandleGetProxyPoolFitness)
 		r.Post("/proxy-pools/fitness/clear", h.HandleClearProxyPoolFitness)
@@ -212,6 +216,11 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		// internal/handlers/router.go (the real server): the tests-only
 		// table alone would 404 the handler in tests.
 		r.Post("/keys/{id}/reset-quota", h.HandleResetApiKeyQuota)
+		// Key Limits live usage (mirrored in the real router above).
+		r.Get("/keys/{id}/rate-limit-usage", h.HandleGetApiKeyRateLimitUsage)
+		// Rolling token quota live usage (mirrored in the real router
+		// above): ceiling, window, spend inside it, next roll.
+		r.Get("/keys/{id}/token-quota-usage", h.HandleGetApiKeyTokenQuotaUsage)
 		r.Get("/keys/{id}/models", h.HandleGetApiKeyModels)
 		r.Put("/keys/{id}/models", h.HandleSetApiKeyModels)
 		// FASE 10.3 model visibility: the per-key hide list. One segment beside
@@ -249,6 +258,18 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		// F-5 Credential vault: status and master-key rotation.
 		r.Get("/vault/status", h.HandleGetVaultStatus)
 		r.Post("/vault/rotate", h.HandleRotateVault)
+
+		// Admin menu (9Router Pro Priorities 5 + 14 port): spam/abuse ranking
+		// and IP blocklist, login lockouts, session revoke. Registered here
+		// as well as in internal/handlers/router.go (the real server): the
+		// tests-only table alone would 404 the handlers in production.
+		r.Get("/admin/ip-ranking", h.HandleAdminIPRanking)
+		r.Get("/admin/ip-blocklist", h.HandleAdminListBlocklist)
+		r.Post("/admin/ip-blocklist", h.HandleAdminBlockIP)
+		r.Delete("/admin/ip-blocklist/{ip}", h.HandleAdminUnblockIP)
+		r.Get("/admin/login-lockouts", h.HandleAdminLoginLockouts)
+		r.Post("/admin/login-lockouts/{ip}/unlock", h.HandleAdminUnlockLoginIP)
+		r.Post("/admin/sessions/revoke", h.HandleAdminRevokeSessions)
 
 		// FASE 10.0 Web executor session pool: per-provider status, switch and
 		// manual health pass for the four web-session executors.
@@ -342,6 +363,10 @@ func RegisterRoutes(r chi.Router, h *DashboardHandler) {
 		// Usage & Quotas
 		r.Get("/usage/providers", h.HandleGetUsageProviders)
 		r.Get("/usage/{connectionId}", h.HandleGetConnectionUsage)
+		// Monitoring Dashboard (9Router Pro Priority 13 port). Registered
+		// here as well as in internal/handlers/router.go (the real server):
+		// the tests-only table alone would 404 the handler in production.
+		r.Get("/monitoring", h.HandleMonitoring)
 		// Per-account health monitor (last 100 chat outcomes per connection).
 		r.Get("/quota/health", h.HandleGetAccountHealth)
 		// Codex reset credits. These sit one segment deeper than the

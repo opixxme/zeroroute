@@ -4,6 +4,7 @@ package chat
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"zrouterx/proxy/internal/db"
@@ -176,4 +177,140 @@ func connID(c *models.ProviderConnection) string {
 		return "<nil>"
 	}
 	return c.ID
+}
+
+// TestApplyConnectionStrategy_RotationWindowKeepsTail pins that ROTATION_WINDOW
+// only narrows WHICH connection is picked, not which ones the caller may fail
+// over to. The window used to slice the candidate list itself, so everything
+// past the window became unreachable for the whole request.
+func TestApplyConnectionStrategy_RotationWindowKeepsTail(t *testing.T) {
+	t.Setenv("ROTATION_WINDOW", "2")
+	h := NewChatHandler(nil)
+	got := h.applyConnectionStrategy(rrTestConnections(), db.ProviderStrategy{RotateStrategy: "round-robin", StickyLimit: 1})
+	if len(got) != 3 {
+		t.Fatalf("got %d candidates, want all 3: the window must not drop the tail", len(got))
+	}
+	seen := map[string]bool{}
+	for _, c := range got {
+		seen[c.ID] = true
+	}
+	if !seen["conn-c"] {
+		t.Errorf("conn-c was dropped by the rotation window: %v", got)
+	}
+}
+
+// TestSelectByRecency_EqualStampKeepsListOrder pins the tie-break comment: with
+// equal stamps the FIRST row (priority order) keeps serving, not the last.
+func TestSelectByRecency_EqualStampKeepsListOrder(t *testing.T) {
+	h := NewChatHandler(nil)
+	stamp := "2026-01-01T00:00:03Z"
+	count := 0
+	a := &models.ProviderConnection{ID: "a", LastUsedAt: &stamp, ConsecutiveUseCount: &count}
+	b := &models.ProviderConnection{ID: "b", LastUsedAt: &stamp, ConsecutiveUseCount: &count}
+	got := h.selectByRecency([]*models.ProviderConnection{a, b}, 5, 0)
+	if got[0].ID != "a" {
+		t.Errorf("equal stamps selected %s, want the first row (a)", got[0].ID)
+	}
+}
+
+// TestGetBestConnection_PreFiltersCoolingBeforeRotation pins that a parked
+// account is not handed to the rotation selector: the selector stamps its
+// winner, and stamping an account that the loop then skips both burns a
+// rotation slot and pollutes that account's counter.
+func TestGetBestConnection_PreFiltersCoolingBeforeRotation(t *testing.T) {
+	database, cleanup := setupChatTestDB(t)
+	t.Cleanup(cleanup)
+	dropSeededConn(t, database)
+	_, _ = database.Exec(`DELETE FROM providerConnections`)
+	repo := db.NewRepo(database)
+	h := NewChatHandler(repo)
+	oldStamp := "2026-01-01T00:00:01Z"
+	coldData, _ := json.Marshal(map[string]any{
+		"apiKey":           "sk-cold",
+		"baseUrl":          "http://127.0.0.1:1",
+		"rateLimitedUntil": "2099-01-01T00:00:00Z",
+	})
+	if _, err := database.Exec(`INSERT INTO providerConnections (id, provider, authType, name, priority, isActive, data, lastUsedAt, consecutiveUseCount, createdAt, updatedAt) VALUES ('conn-cold','deepseek','apikey','cold',1,1,?,?,0,'2026-07-18T00:00:00Z','2026-07-18T00:00:00Z')`, string(coldData), oldStamp); err != nil {
+		t.Fatalf("seed cold conn: %v", err)
+	}
+	hotData, _ := json.Marshal(map[string]any{"apiKey": "sk-hot", "baseUrl": "http://127.0.0.1:1"})
+	if _, err := database.Exec(`INSERT INTO providerConnections (id, provider, authType, name, priority, isActive, data, lastUsedAt, consecutiveUseCount, createdAt, updatedAt) VALUES ('conn-hot','deepseek','apikey','hot',2,1,?,'2026-01-01T00:00:09Z',1,'2026-07-18T00:00:00Z','2026-07-18T00:00:00Z')`, string(hotData)); err != nil {
+		t.Fatalf("seed hot conn: %v", err)
+	}
+	if err := repo.SetProviderStrategy("deepseek", db.ProviderStrategy{RotateStrategy: "round-robin", StickyLimit: 1}); err != nil {
+		t.Fatalf("SetProviderStrategy: %v", err)
+	}
+	conn, _, err := h.getBestConnectionWithContext(context.Background(), "deepseek", "", nil, "deepseek-chat")
+	if err != nil {
+		t.Fatalf("getBestConnectionWithContext: %v", err)
+	}
+	if conn == nil || conn.ID != "conn-hot" {
+		t.Fatalf("selected %v, want the healthy conn-hot", connID(conn))
+	}
+	var stamp string
+	if err := database.QueryRow(`SELECT lastUsedAt FROM providerConnections WHERE id='conn-cold'`).Scan(&stamp); err != nil {
+		t.Fatalf("read cold stamp: %v", err)
+	}
+	if stamp != oldStamp {
+		t.Errorf("the cooling account was stamped by the selector: %q -> %q", oldStamp, stamp)
+	}
+}
+
+// TestSelectByRecencyRotatesAcrossMoreThanThree pins that a provider with four
+// accounts still rotates through all of them: nothing in the window/tie-break
+// or cooldown work may leave the fourth account unreachable.
+func TestSelectByRecencyRotatesAcrossMoreThanThree(t *testing.T) {
+	h := NewChatHandler(nil)
+	mk := func(id string) *models.ProviderConnection {
+		count := 0
+		return &models.ProviderConnection{ID: id, ConsecutiveUseCount: &count}
+	}
+	conns := []*models.ProviderConnection{mk("a"), mk("b"), mk("c"), mk("d")}
+	seen := map[string]int{}
+	for range 4 {
+		conns = h.selectByRecency(conns, 1, 0)
+		seen[conns[0].ID]++
+	}
+	if len(seen) != 4 {
+		t.Fatalf("only %d of 4 accounts served: %v", len(seen), seen)
+	}
+	for id, n := range seen {
+		if n != 1 {
+			t.Errorf("%s served %d times in 4 picks, want 1: %v", id, n, seen)
+		}
+	}
+}
+
+// TestSelectByRecencyRotatesAcrossFiftyAndHundred pins that the selector keeps
+// cycling through a large pool: with 50 or 100 accounts and stickyLimit 1, one
+// full round serves every account exactly once. The selection is O(n) per pick
+// and the rotation stamp is persisted per winner, so the pool size alone must
+// not skip or repeat an account.
+func TestSelectByRecencyRotatesAcrossFiftyAndHundred(t *testing.T) {
+	for _, size := range []int{50, 100} {
+		t.Run(fmt.Sprint(size), func(t *testing.T) {
+			h := NewChatHandler(nil)
+			conns := make([]*models.ProviderConnection, 0, size)
+			for i := range size {
+				count := 0
+				conns = append(conns, &models.ProviderConnection{
+					ID:                  fmt.Sprintf("conn-%03d", i),
+					ConsecutiveUseCount: &count,
+				})
+			}
+			seen := map[string]int{}
+			for range size {
+				conns = h.selectByRecency(conns, 1, 0)
+				seen[conns[0].ID]++
+			}
+			if len(seen) != size {
+				t.Fatalf("%d accounts: only %d were ever served", size, len(seen))
+			}
+			for id, n := range seen {
+				if n != 1 {
+					t.Errorf("%s served %d times in one round, want 1", id, n)
+				}
+			}
+		})
+	}
 }

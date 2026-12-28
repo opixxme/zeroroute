@@ -44,6 +44,7 @@ const maxBulkEditKeys = 200
 // `permissions` (the permission map, excluded above).
 var bulkAPIKeyPatchFields = map[string]bool{
 	"rateLimitRpm": true, "rateLimitTpm": true, "rateLimitConcurrency": true,
+	"rateLimitRph": true, "rateLimitRpd": true,
 	"tokenQuota": true, "queueTimeoutMs": true,
 	"limitMicros": true, "limitTokens": true, "budgetPeriod": true,
 	"alertPct": true, "hardCutoff": true,
@@ -76,6 +77,7 @@ func validateBulkAPIKeyPatch(patch apiKeyUpdateRequest) error {
 	for field, v := range map[string]*int{
 		"rateLimitRpm": patch.RateLimitRPM, "rateLimitTpm": patch.RateLimitTPM,
 		"rateLimitConcurrency": patch.RateLimitConcurrency, "tokenQuota": patch.TokenQuota,
+		"rateLimitRph": patch.RateLimitRPH, "rateLimitRpd": patch.RateLimitRPD,
 		"queueTimeoutMs": patch.QueueTimeoutMs, "alertPct": patch.AlertPct,
 		"requestResetInterval": patch.RequestResetInterval,
 	} {

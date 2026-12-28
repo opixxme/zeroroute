@@ -153,6 +153,11 @@ func ConcealFingerprintTools(body []byte) ([]byte, map[string]string) {
 
 	// A body with no tools array still has to receive the required tool: the
 	// gate rejects tool-less requests too (measured 403, 2026-09-18).
+	if m == nil {
+		// "null" unmarshals into a nil map without error; the writes below
+		// would panic on it.
+		return body, noop
+	}
 	var tools []any
 	if raw, ok := m["tools"].([]any); ok {
 		tools = raw

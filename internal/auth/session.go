@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -421,6 +422,58 @@ func loginEntryLocked(ip string) *loginAttempt {
 		return nil
 	}
 	return e
+}
+
+// LoginLockout is one client bucket the Admin security center shows: the IP,
+// its failure count in the current window, and when its lock (if any) lifts.
+// Fails reads 0 while a lock is active: the counter resets when the lock
+// engages, so it counts failures since the last lock, not a lifetime total.
+type LoginLockout struct {
+	IP        string    `json:"ip"`
+	Fails     int       `json:"fails"`
+	Locked    bool      `json:"locked"`
+	LockUntil time.Time `json:"lockUntil"`
+	LockLevel int       `json:"lockLevel"`
+	LastFail  time.Time `json:"lastFail"`
+}
+
+// ListLoginLockouts returns every live login bucket, most recently failed
+// first. Buckets silent for a full window are pruned on the way, so the list
+// never shows entries the limiter itself has already forgotten.
+func ListLoginLockouts() []LoginLockout {
+	loginMu.Lock()
+	defer loginMu.Unlock()
+	now := time.Now()
+	out := []LoginLockout{}
+	for ip, e := range loginAttempts {
+		if !e.lastFail.IsZero() && now.Sub(e.lastFail) > loginFailWindow &&
+			(now.After(e.lockUntil) || e.lockUntil.IsZero()) {
+			delete(loginAttempts, ip)
+			continue
+		}
+		out = append(out, LoginLockout{
+			IP:        ip,
+			Fails:     e.fails,
+			Locked:    !e.lockUntil.IsZero() && now.Before(e.lockUntil),
+			LockUntil: e.lockUntil,
+			LockLevel: e.lockLevel,
+			LastFail:  e.lastFail,
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].LastFail.After(out[j].LastFail) })
+	return out
+}
+
+// UnlockLoginIP drops one client bucket, lifting its lock immediately. It
+// reports whether a bucket existed. The Admin security center calls it; the
+// login path itself never does, so a lockout can only be lifted by an
+// operator who is already inside the dashboard.
+func UnlockLoginIP(ip string) bool {
+	loginMu.Lock()
+	defer loginMu.Unlock()
+	_, ok := loginAttempts[ip]
+	delete(loginAttempts, ip)
+	return ok
 }
 
 // ParseCIDRList parses comma-separated CIDR strings or single IPs (/32 or /128).

@@ -68,12 +68,31 @@ type APIKey struct {
 	RateLimitRPM         *int `json:"rateLimitRpm,omitempty"`
 	RateLimitTPM         *int `json:"rateLimitTpm,omitempty"`
 	RateLimitConcurrency *int `json:"rateLimitConcurrency,omitempty"`
+	// Key Limits (per-key rate limits for reselling): requests per hour and
+	// per day, enforced by the same in-memory sliding windows as RPM. 0/nil
+	// = unlimited. These are SPEED limits, not budgets: they are enforced
+	// independently of LimitKind (see policy.Resolve), so a key measured by
+	// cost still cannot burst past its requests/hour cap.
+	RateLimitRPH *int `json:"rateLimitRph,omitempty"`
+	RateLimitRPD *int `json:"rateLimitRpd,omitempty"`
 	// F-1b Budget & queue. TokenQuota caps the key's cumulative
 	// prompt+completion tokens across its lifetime (0 = unlimited).
 	// QueueTimeoutMs is how long a request waits for a free concurrency slot
 	// before it is refused; 0 falls back to the server default.
 	TokenQuota     *int `json:"tokenQuota,omitempty"`
 	QueueTimeoutMs *int `json:"queueTimeoutMs,omitempty"`
+	// Rolling token quota (9Router Pro Priority 2): a token budget over a
+	// SLIDING window — "24h" | "7d" | "30d" | "all" — measured from the
+	// usageHistory ledger like tokenQuota, but bounded by now-window
+	// instead of by lifetime. "all" is the All-time window: the same
+	// measurement as tokenQuota under its own reset mark
+	// (rollingQuotaResetId), so resetting it never forgives the lifetime
+	// quota. 0 / "" means "not set". When both this and tokenQuota are
+	// set, the stricter one wins: the lifetime gate runs first (403) and
+	// this gate second (429). Enforced only when the key's effective
+	// limitKind enforces tokens, like tokenQuota.
+	RollingTokenQuota       *int   `json:"rollingTokenQuota,omitempty"`
+	RollingTokenQuotaWindow string `json:"rollingTokenQuotaWindow,omitempty"`
 	// F-6 Argon2id hashing
 	KeyHash    *string `json:"keyHash,omitempty"`
 	LookupHash *string `json:"lookupHash,omitempty"`

@@ -72,14 +72,19 @@ func (h *DashboardHandler) recordAudit(r *http.Request, action, target string, b
 		AfterJSON:  auditJSON(after),
 		IP:         auth.LoginClientIP(r),
 	}
-	go func() {
+	write := func() {
 		ctx, cancel := context.WithTimeout(context.Background(), auditWriteTimeout)
 		defer cancel()
 		// The chained insert reads the previous entry's hash, so every audit
 		// write is bound to its predecessor. The goroutine still drops errors:
 		// an audit gap must never fail the mutation it trails.
 		_ = h.Repo.RecordAuditChainEntry(ctx, entry)
-	}()
+	}
+	if h.runAudit != nil {
+		h.runAudit(write)
+		return
+	}
+	go write()
 }
 
 // auditJSON marshals an audit payload, mapping nil (and anything that will not

@@ -931,3 +931,79 @@ func setupComboFlagRepo(t *testing.T) (*db.Repo, func()) {
 	}
 	return db.NewRepo(database), cleanup
 }
+
+// TestApplyComboStrategy_capacityPrefersFreeTiers pins F8: capacity is not a
+// no-op. The partition is stable, so the operator's order survives in each
+// group (the pre-existing no-free-members test still sees the exact input).
+func TestApplyComboStrategy_capacityPrefersFreeTiers(t *testing.T) {
+	h := NewChatHandler(nil)
+	models := []string{"paid/big", "free/small:free", "paid/small", "free/tiny/free"}
+	got := h.ApplyComboStrategy("capacity", models, "", 1)
+	want := []string{"free/small:free", "free/tiny/free", "paid/big", "paid/small"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("capacity = %v, want %v", got, want)
+	}
+}
+
+// TestRouteComboModelsRespectsStoredOrderForEveryRotationStrategy pins F8: the
+// flag is documented as exempting only smart and tokenmaxxing, but the check
+// used to sit after the early returns of every omniroute strategy.
+func TestRouteComboModelsRespectsStoredOrderForEveryRotationStrategy(t *testing.T) {
+	repo, cleanup := setupComboFlagRepo(t)
+	defer cleanup()
+	if err := repo.UpdateSettingsRaw(map[string]any{
+		"comboStrategies": map[string]any{
+			"ordered": map[string]any{"strategy": "round-robin", "respectStoredOrder": true},
+			"unset":   map[string]any{"strategy": "round-robin"},
+		},
+	}); err != nil {
+		t.Fatalf("settings: %v", err)
+	}
+	h := NewChatHandler(repo)
+	body := []byte(`{"model":"m","messages":[{"role":"user","content":"hi"}]}`)
+	models := []string{"a", "b", "c"}
+
+	// Advance the rotation so the unset combo provably rotates.
+	h.applyComboStrategy("round-robin", models, "unset", 1, true)
+	_, rotated := h.routeComboModels(context.Background(), body, models, "round-robin", "unset", 1)
+	if reflect.DeepEqual(rotated, models) {
+		t.Fatalf("round-robin without the flag = %v, want a rotation (the check must be meaningful)", rotated)
+	}
+
+	// The flag wins even after the rotation moved.
+	h.applyComboStrategy("round-robin", models, "ordered", 1, true)
+	_, ordered := h.routeComboModels(context.Background(), body, models, "round-robin", "ordered", 1)
+	if !reflect.DeepEqual(ordered, models) {
+		t.Fatalf("respectStoredOrder = %v, want the stored order %v", ordered, models)
+	}
+}
+
+// TestStickyStrategyHonorsTTL pins F8: a combo's stickyMode/stickyTTLSeconds
+// used to be parsed and saved but never read, so ttl behaved exactly like count.
+func TestStickyStrategyHonorsTTL(t *testing.T) {
+	repo, cleanup := setupComboFlagRepo(t)
+	defer cleanup()
+	if err := repo.UpdateSettingsRaw(map[string]any{
+		"comboStrategies": map[string]any{
+			"ttl-combo": map[string]any{"stickyMode": "ttl", "stickyTTLSeconds": 60},
+		},
+	}); err != nil {
+		t.Fatalf("settings: %v", err)
+	}
+	h := NewChatHandler(repo)
+	models := []string{"a", "b", "c"}
+
+	// A high count limit keeps the pin on the first model while the TTL holds.
+	if got := h.applyComboStrategy("sticky", models, "ttl-combo", 100, true); got[0] != "a" {
+		t.Fatalf("first turn = %v, want a", got)
+	}
+	if got := h.applyComboStrategy("sticky", models, "ttl-combo", 100, true); got[0] != "a" {
+		t.Fatalf("fresh TTL = %v, want the pin to hold a", got)
+	}
+	h.stickyMu.Lock()
+	h.stickyState["ttl-combo"].LastUsed = time.Now().Add(-2 * time.Minute)
+	h.stickyMu.Unlock()
+	if got := h.applyComboStrategy("sticky", models, "ttl-combo", 100, true); got[0] != "b" {
+		t.Fatalf("expired TTL = %v, want the pin to rotate to b", got)
+	}
+}

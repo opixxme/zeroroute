@@ -14,6 +14,8 @@ function form(over: Partial<BulkKeysForm> = {}): BulkKeysForm {
     rateLimitRpm: '',
     rateLimitTpm: '',
     rateLimitConcurrency: '',
+    rateLimitRph: '',
+    rateLimitRpd: '',
     queueTimeoutMs: '',
     limitMicros: '',
     limitTokens: '',
@@ -54,6 +56,12 @@ describe('buildApiKeyBulkPatch', () => {
   test('limitKind empty choice clears the kind; hardCutoff is tri-state', () => {
     const { patch } = buildApiKeyBulkPatch(form({ limitKind: '', hardCutoff: 'off' }))
     deepStrictEqual(patch, { limitKind: '', hardCutoff: false })
+  })
+
+  test('Key Limits hour/day caps apply together', () => {
+    const { patch, error } = buildApiKeyBulkPatch(form({ rateLimitRph: '100', rateLimitRpd: '1000' }))
+    deepStrictEqual(patch, { rateLimitRph: 100, rateLimitRpd: 1000 })
+    strictEqual(error, undefined)
   })
 
   test('a JSON list must parse as an array', () => {

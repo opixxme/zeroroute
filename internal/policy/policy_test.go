@@ -174,3 +174,47 @@ func TestResolvePlanIDWhitespaceIsTrimmed(t *testing.T) {
 		t.Errorf("Resolve() = %+v, want the pro plan (RPM 10)", got)
 	}
 }
+
+// TestResolve_KeyLimitsIndependentOfLimitKind pins the Key Limits contract:
+// requests/hour and requests/day are SPEED limits, not the budget LimitKind
+// selects, so a key measured by cost (or tokens, or requests) keeps its
+// hour/day caps — choosing a budget kind must never silently lift them.
+func TestResolve_KeyLimitsIndependentOfLimitKind(t *testing.T) {
+	for _, kind := range []models.LimitKind{models.LimitKindCost, models.LimitKindTokens, models.LimitKindRequests, ""} {
+		key := &models.APIKey{
+			LimitKind:    kind,
+			RateLimitRPH: new(100),
+			RateLimitRPD: new(1000),
+		}
+		got := Resolve(nil, key)
+		if got.RPH != 100 || got.RPD != 1000 {
+			t.Errorf("Resolve(limitKind=%q) = RPH %d RPD %d, want 100/1000", kind, got.RPH, got.RPD)
+		}
+	}
+	// Unset stays unset for every kind: a key that never configured an
+	// hour/day cap must not gain one from the resolution.
+	got := Resolve(nil, &models.APIKey{LimitKind: models.LimitKindCost})
+	if got.RPH != 0 || got.RPD != 0 {
+		t.Errorf("Resolve(unset) = RPH %d RPD %d, want 0/0", got.RPH, got.RPD)
+	}
+}
+
+// TestResolve_RollingQuotaNeedsBothHalves proves the rolling quota resolves
+// only when the key carries both a ceiling and a window: a quota without a
+// window (or the reverse) is "not set", so a half-configured axis can never
+// refuse traffic. The window itself is key-only — no plan layer carries
+// one — and it round-trips exactly as stored.
+func TestResolve_RollingQuotaNeedsBothHalves(t *testing.T) {
+	got := Resolve(nil, &models.APIKey{RollingTokenQuota: new(5000), RollingTokenQuotaWindow: "7d"})
+	if got.RollingTokenQuota != 5000 || got.RollingTokenQuotaWindow != "7d" {
+		t.Errorf("Resolve(quota+window) = %d/%q, want 5000/7d", got.RollingTokenQuota, got.RollingTokenQuotaWindow)
+	}
+	got = Resolve(nil, &models.APIKey{RollingTokenQuota: new(5000)})
+	if got.RollingTokenQuota != 0 || got.RollingTokenQuotaWindow != "" {
+		t.Errorf("Resolve(quota without window) = %d/%q, want 0/\"\"", got.RollingTokenQuota, got.RollingTokenQuotaWindow)
+	}
+	got = Resolve(nil, &models.APIKey{RollingTokenQuotaWindow: "24h"})
+	if got.RollingTokenQuota != 0 || got.RollingTokenQuotaWindow != "" {
+		t.Errorf("Resolve(window without quota) = %d/%q, want 0/\"\"", got.RollingTokenQuota, got.RollingTokenQuotaWindow)
+	}
+}

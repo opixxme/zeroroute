@@ -95,6 +95,16 @@ func (h *DashboardHandler) HandleGetApiKeys(w http.ResponseWriter, r *http.Reque
 		usage = map[string]int{}
 	}
 
+	// The spend a rolling token quota is measured against, one statement
+	// for the whole page like the lifetime read above: same N+1 rule, same
+	// zero-on-failure rule — the bar is informational, the limiter
+	// enforces from the same repository read on the request path.
+	rollingUsage, rollingUsageErr := h.Repo.GetRollingTokenUsageForKeys(r.Context(), keys)
+	if rollingUsageErr != nil {
+		log.Warn("apikeys", "rolling usage read for the key list failed; reporting zero spend", "error", rollingUsageErr)
+		rollingUsage = map[string]int{}
+	}
+
 	sanitized := make([]map[string]any, 0, len(keys))
 	for _, k := range keys {
 		if k == nil {
@@ -134,8 +144,22 @@ func (h *DashboardHandler) HandleGetApiKeys(w http.ResponseWriter, r *http.Reque
 			"rateLimitRpm":         intOrZero(k.RateLimitRPM),
 			"rateLimitTpm":         intOrZero(k.RateLimitTPM),
 			"rateLimitConcurrency": intOrZero(k.RateLimitConcurrency),
-			"tokenQuota":           intOrZero(k.TokenQuota),
-			"queueTimeoutMs":       intOrZero(k.QueueTimeoutMs),
+			"rateLimitRph":         intOrZero(k.RateLimitRPH),
+			"rateLimitRpd":         intOrZero(k.RateLimitRPD),
+			// Live usage, read off the same limiter the data plane enforces
+			// (nil outside a boot → zeros, never invented): requests in the
+			// current minute/hour/day windows, TPM-charged tokens this
+			// minute, and requests in flight right now.
+			"rateLimitUsage": rateLimitUsageFor(h.Limiter, k.ID),
+			"tokenQuota":     intOrZero(k.TokenQuota),
+			// Rolling token quota (9Router Pro Priority 2): ceiling and
+			// sliding window, plus the spend inside that window right now
+			// — the bar the Endpoint page renders beside the lifetime one.
+			// A key with no rolling quota reads 0 / "" and no bar.
+			"rollingTokenQuota":       intOrZero(k.RollingTokenQuota),
+			"rollingTokenQuotaWindow": k.RollingTokenQuotaWindow,
+			"rollingQuotaUsage":       rollingUsage[k.ID],
+			"queueTimeoutMs":          intOrZero(k.QueueTimeoutMs),
 			// F-2 per-period budget. They travel with the row for the same
 			// reason the rate limits do: a key with a ceiling configured has to
 			// be distinguishable from one without at a glance, and omitting
@@ -443,8 +467,12 @@ func (h *DashboardHandler) HandleRotateApiKey(w http.ResponseWriter, r *http.Req
 // The optional body selects which window resets (port of n9router's
 // per-window usage reset): {"window": "tokens"} is the default and the old
 // behavior; "requests" zeroes the per-interval request counter and restarts
-// its window now; "all" does both. Every reset is written to the security
-// log, which is the reset history the dashboard's Security panel shows.
+// its window now; "rolling" clears the rolling token quota window
+// (9Router Pro Priority 2: the 24h/7d/30d/All-time spend starts over from
+// the current end of history, while the lifetime quota's mark is untouched);
+// "all" does tokens, requests and rolling together. Every reset is written
+// to the security log, which is the reset history the dashboard's Security
+// panel shows.
 func (h *DashboardHandler) HandleResetApiKeyQuota(w http.ResponseWriter, r *http.Request) {
 	id := getURLParam(r, "id")
 	if id == "" {
@@ -465,9 +493,9 @@ func (h *DashboardHandler) HandleResetApiKeyQuota(w http.ResponseWriter, r *http
 		}
 	}
 	switch window {
-	case "tokens", "requests", "all":
+	case "tokens", "requests", "rolling", "all":
 	default:
-		handlerutil.WriteJSONError(w, http.StatusBadRequest, "unknown window: use tokens, requests or all")
+		handlerutil.WriteJSONError(w, http.StatusBadRequest, "unknown window: use tokens, requests, rolling or all")
 		return
 	}
 	existing, err := h.Repo.GetApiKeyByID(id)
@@ -496,6 +524,24 @@ func (h *DashboardHandler) HandleResetApiKeyQuota(w http.ResponseWriter, r *http
 			return
 		}
 	}
+	// The rolling window has its own reset mark: clearing it must not
+	// forgive the lifetime quota, so it is a separate write from the
+	// tokens reset above, and "all" performs both.
+	rollingMark := 0
+	if window == "rolling" || window == "all" {
+		rollingMark, err = h.Repo.ResetApiKeyRollingQuota(r.Context(), id)
+		if err != nil {
+			log.Error("apikeys", "rolling quota reset failed", "error", err, "apiKeyId", id)
+			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	// F-R1: the limiter holds an in-process reservation taken against the OLD
+	// spend. A reset rewinds the cached spend to 0 — the same figure the
+	// reservation was admitted against — so the limiter's own reconciliation
+	// cannot tell a reset from a still-open admission and would keep refusing.
+	// Drop the reservation explicitly so the key is genuinely reopened.
+	middleware.ClearQuotaReservation(id)
 
 	used, err := h.Repo.GetApiKeyTokenUsageByID(r.Context(), id)
 	if err != nil {
@@ -507,6 +553,11 @@ func (h *DashboardHandler) HandleResetApiKeyQuota(w http.ResponseWriter, r *http
 	usedRequests := int64(0)
 	if after, err := h.Repo.GetApiKeyByID(id); err == nil && after != nil {
 		usedRequests = after.UsedRequests
+	}
+	rollingUsed, err := h.Repo.GetRollingTokenUsageByID(r.Context(), id)
+	if err != nil {
+		log.Warn("apikeys", "quota reset: rolling usage read failed", "error", err, "apiKeyId", id)
+		rollingUsed = 0
 	}
 
 	// Reset history: one security-log entry per reset, naming the window, so
@@ -528,16 +579,18 @@ func (h *DashboardHandler) HandleResetApiKeyQuota(w http.ResponseWriter, r *http
 	})
 
 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
-		"status":       "ok",
-		"id":           id,
-		"window":       window,
-		"usedTokens":   used,
-		"usedRequests": usedRequests,
-		"tokenQuota":   intOrZero(existing.TokenQuota),
+		"status":            "ok",
+		"id":                id,
+		"window":            window,
+		"usedTokens":        used,
+		"usedRequests":      usedRequests,
+		"tokenQuota":        intOrZero(existing.TokenQuota),
+		"rollingQuotaUsage": rollingUsed,
 		// The mark is a usageHistory row id, so it is reported as one: a
 		// timestamp here would invite callers to compare it with the
 		// second-precision stamp in the history and get the boundary wrong.
-		"quotaResetId": mark,
+		"quotaResetId":        mark,
+		"rollingQuotaResetId": rollingMark,
 	})
 }
 

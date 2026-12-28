@@ -13,6 +13,7 @@ import (
 	"zrouterx/proxy/internal/handlerutil"
 	"zrouterx/proxy/internal/keikey"
 	"zrouterx/proxy/internal/models"
+	quotaengine "zrouterx/proxy/internal/quota"
 )
 
 // HandleUpdateApiKey handles PUT /api/keys/{id}.
@@ -40,8 +41,18 @@ type apiKeyUpdateRequest struct {
 	RateLimitRPM         *int `json:"rateLimitRpm"`
 	RateLimitTPM         *int `json:"rateLimitTpm"`
 	RateLimitConcurrency *int `json:"rateLimitConcurrency"`
-	TokenQuota           *int `json:"tokenQuota"`
-	QueueTimeoutMs       *int `json:"queueTimeoutMs"`
+	// Key Limits: requests per hour / per day. Same pointer rule as the
+	// other caps: omitted leaves the stored value alone, an explicit 0
+	// disables the axis.
+	RateLimitRPH *int `json:"rateLimitRph"`
+	RateLimitRPD *int `json:"rateLimitRpd"`
+	TokenQuota   *int `json:"tokenQuota"`
+	// Rolling token quota (9Router Pro Priority 2): a token budget over a
+	// sliding window. Pointers like every field above: omitted leaves the
+	// stored value alone, an explicit 0 / "" disables the axis.
+	RollingTokenQuota       *int    `json:"rollingTokenQuota"`
+	RollingTokenQuotaWindow *string `json:"rollingTokenQuotaWindow"`
+	QueueTimeoutMs          *int    `json:"queueTimeoutMs"`
 	// F-2 per-period budget. Pointers so an omitted field leaves the
 	// stored value alone; an explicit 0 / "" is a deliberate "disable this
 	// axis", which is what the dashboard sends when the operator blanks
@@ -96,7 +107,11 @@ type apiKeyUpdateOutcome struct {
 	RPM            int
 	TPM            int
 	Concurrency    int
+	RPH            int
+	RPD            int
 	TokenQuota     int
+	RollingQuota   int
+	RollingWindow  string
 	QueueTimeoutMs int
 }
 
@@ -143,13 +158,15 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 		return
 	}
 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
-		"status":    "ok",
-		"id":        id,
-		"planId":    outcome.PlanID,
-		"limitKind": outcome.LimitKind,
+		"status":                  "ok",
+		"id":                      id,
+		"planId":                  outcome.PlanID,
+		"limitKind":               outcome.LimitKind,
+		"rollingTokenQuotaWindow": outcome.RollingWindow,
 		"limits": map[string]int{
 			"rpm": outcome.RPM, "tpm": outcome.TPM, "concurrency": outcome.Concurrency,
-			"tokenQuota": outcome.TokenQuota, "queueTimeoutMs": outcome.QueueTimeoutMs,
+			"rph": outcome.RPH, "rpd": outcome.RPD,
+			"tokenQuota": outcome.TokenQuota, "rollingTokenQuota": outcome.RollingQuota, "queueTimeoutMs": outcome.QueueTimeoutMs,
 		},
 	})
 }
@@ -180,9 +197,35 @@ func (h *DashboardHandler) applyApiKeyUpdate(r *http.Request, id string, req api
 	if err != nil {
 		return nil, http.StatusBadRequest, errors.New("rateLimitConcurrency: " + err.Error())
 	}
+	rph, err := mergeLimit(req.RateLimitRPH, existing.RateLimitRPH)
+	if err != nil {
+		return nil, http.StatusBadRequest, errors.New("rateLimitRph: " + err.Error())
+	}
+	rpd, err := mergeLimit(req.RateLimitRPD, existing.RateLimitRPD)
+	if err != nil {
+		return nil, http.StatusBadRequest, errors.New("rateLimitRpd: " + err.Error())
+	}
 	quota, err := mergeLimit(req.TokenQuota, existing.TokenQuota)
 	if err != nil {
 		return nil, http.StatusBadRequest, errors.New("tokenQuota: " + err.Error())
+	}
+	// Rolling token quota (9Router Pro Priority 2). The same merge rule as
+	// the rate limits: an omitted field keeps what is stored, an explicit
+	// zero clears the ceiling. The window is validated against the four
+	// windows the engine resolves, so a typo cannot silently fail-open —
+	// the engine would otherwise read a misconfigured key as unmetered.
+	// A quota without a window (or the reverse) resolves to "not set" in
+	// policy.Resolve, so a half-configured axis can never refuse traffic.
+	rollingQuota, err := mergeLimit(req.RollingTokenQuota, existing.RollingTokenQuota)
+	if err != nil {
+		return nil, http.StatusBadRequest, errors.New("rollingTokenQuota: " + err.Error())
+	}
+	rollingWindow := existing.RollingTokenQuotaWindow
+	if req.RollingTokenQuotaWindow != nil {
+		rollingWindow = strings.TrimSpace(*req.RollingTokenQuotaWindow)
+		if rollingWindow != "" && !quotaengine.IsValidWindow(rollingWindow) {
+			return nil, http.StatusBadRequest, errors.New("rollingTokenQuotaWindow: must be 24h, 7d, 30d or all")
+		}
 	}
 	queueMs, err := mergeLimit(req.QueueTimeoutMs, existing.QueueTimeoutMs)
 	if err != nil {
@@ -357,7 +400,8 @@ func (h *DashboardHandler) applyApiKeyUpdate(r *http.Request, id string, req api
 	// as "cleared". No secret enters the log.
 	after := map[string]any{
 		"rateLimitRpm": rpm, "rateLimitTpm": tpm, "rateLimitConcurrency": conc,
-		"tokenQuota": quota, "queueTimeoutMs": queueMs,
+		"rateLimitRph": rph, "rateLimitRpd": rpd,
+		"tokenQuota": quota, "rollingTokenQuota": rollingQuota, "rollingTokenQuotaWindow": rollingWindow, "queueTimeoutMs": queueMs,
 		"limitMicros": budgetMicros, "limitTokens": budgetTokens,
 		"budgetPeriod": budgetPeriod, "alertPct": alertPct, "hardCutoff": hardCutoff,
 	}
@@ -390,10 +434,16 @@ func (h *DashboardHandler) applyApiKeyUpdate(r *http.Request, id string, req api
 	}
 	h.recordAudit(r, AuditActionUpdateKey, id, apiKeyAuditState(existing), after)
 
-	if err := h.Repo.SetApiKeyRateLimit(id, rpm, tpm, conc); err != nil {
+	if err := h.Repo.SetApiKeyRateLimit(id, rpm, tpm, conc, rph, rpd); err != nil {
 		return nil, http.StatusInternalServerError, errors.New(err.Error())
 	}
 	if err := h.Repo.SetApiKeyBudget(id, quota, queueMs); err != nil {
+		return nil, http.StatusInternalServerError, errors.New(err.Error())
+	}
+	// The rolling quota writes unconditionally, like the rate limits
+	// above: the handler already holds the merged ceiling and window, and
+	// a conditional write would leave a cleared axis stale.
+	if err := h.Repo.SetApiKeyRollingQuota(id, rollingQuota, rollingWindow); err != nil {
 		return nil, http.StatusInternalServerError, errors.New(err.Error())
 	}
 	// The per-period budget is written unconditionally, like the rate limits
@@ -486,7 +536,7 @@ func (h *DashboardHandler) applyApiKeyUpdate(r *http.Request, id string, req api
 	// expired, newly limited, or re-planned key must not keep working until its
 	// TTL lapses.
 	keikey.DefaultAuthCache().InvalidateByID(id)
-	return &apiKeyUpdateOutcome{PlanID: planID, LimitKind: string(limitKind), RPM: rpm, TPM: tpm, Concurrency: conc, TokenQuota: quota, QueueTimeoutMs: queueMs}, http.StatusOK, nil
+	return &apiKeyUpdateOutcome{PlanID: planID, LimitKind: string(limitKind), RPM: rpm, TPM: tpm, Concurrency: conc, RPH: rph, RPD: rpd, TokenQuota: quota, RollingQuota: rollingQuota, RollingWindow: rollingWindow, QueueTimeoutMs: queueMs}, http.StatusOK, nil
 }
 
 // mergeLimit resolves an optional field against the stored value.

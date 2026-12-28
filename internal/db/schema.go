@@ -76,6 +76,7 @@ func coreSchema() []tableDef {
 			},
 			indexes: []string{
 				"CREATE INDEX IF NOT EXISTS idx_pn_type ON providerNodes(type)",
+				"CREATE INDEX IF NOT EXISTS idx_pn_folded_id ON providerNodes(id COLLATE NOCASE)",
 			},
 		},
 		{
@@ -237,6 +238,7 @@ func coreSchema() []tableDef {
 			},
 			indexes: []string{
 				"CREATE INDEX IF NOT EXISTS idx_rd_ts ON requestDetails(timestamp DESC)",
+				"CREATE INDEX IF NOT EXISTS idx_rd_errors_ts ON requestDetails(timestamp DESC, id DESC) WHERE status = 'error'",
 				"CREATE INDEX IF NOT EXISTS idx_rd_provider ON requestDetails(provider)",
 				"CREATE INDEX IF NOT EXISTS idx_rd_model ON requestDetails(model)",
 				"CREATE INDEX IF NOT EXISTS idx_rd_conn ON requestDetails(connectionId)",
@@ -354,6 +356,19 @@ func coreSchema() []tableDef {
 				"CREATE INDEX IF NOT EXISTS idx_batches_input_file ON batches(input_file_id)",
 			},
 		},
+		{
+			// ipBlacklist holds the operator-managed IP blocklist for the
+			// Admin spam/abuse panel (9Router Pro Priority 5 port). Blocked
+			// IPs are refused with 403 on every public LLM endpoint before
+			// any provider call; the dashboard login is never gated by it.
+			name: "ipBlacklist",
+			columns: [][2]string{
+				{"ip", "TEXT PRIMARY KEY"},
+				{"reason", "TEXT NOT NULL DEFAULT ''"},
+				{"createdAt", "TEXT NOT NULL"},
+				{"createdBy", "TEXT NOT NULL DEFAULT ''"},
+			},
+		},
 	}
 }
 
@@ -382,6 +397,20 @@ var goOnlyColumns = [][3]string{
 	{"apiKeys", "rateLimitRPM", "INTEGER DEFAULT 0"},
 	{"apiKeys", "rateLimitTPM", "INTEGER DEFAULT 0"},
 	{"apiKeys", "rateLimitConcurrency", "INTEGER DEFAULT 0"},
+	// Key Limits: requests per hour / per day (same 0 = unlimited
+	// convention as the F-1 columns above).
+	{"apiKeys", "rateLimitRPH", "INTEGER DEFAULT 0"},
+	{"apiKeys", "rateLimitRPD", "INTEGER DEFAULT 0"},
+	// Rolling token quota (9Router Pro Priority 2): a token budget over a
+	// sliding window. rollingTokenQuota is the ceiling (0 = unset),
+	// rollingTokenQuotaWindow is "24h" | "7d" | "30d" | "all", and
+	// rollingQuotaResetId is the usageHistory row id the window is measured
+	// from — the same row-id mark quotaResetId is for the lifetime quota,
+	// so a reset in the same second as the spend that exhausted the key
+	// still takes effect.
+	{"apiKeys", "rollingTokenQuota", "INTEGER DEFAULT 0"},
+	{"apiKeys", "rollingTokenQuotaWindow", "TEXT DEFAULT ''"},
+	{"apiKeys", "rollingQuotaResetId", "INTEGER DEFAULT 0"},
 	// F-1b Budget & queue: cumulative token quota and how long a request may
 	// wait for a concurrency slot before it is refused.
 	{"apiKeys", "tokenQuota", "INTEGER DEFAULT 0"},
@@ -916,6 +945,10 @@ var deferredIndexes = []string{
 	// comboName column is Go-only and does not exist when the table is first
 	// ensured.
 	"CREATE INDEX IF NOT EXISTS idx_uh_combo_ts ON usageHistory(comboName, timestamp)",
+	// Rotation picks read MAX(lastUsedAt) over providerConnections on every
+	// stamped request; without an index that is a full table scan. Deferred
+	// because lastUsedAt is a Go-only column on existing databases.
+	"CREATE INDEX IF NOT EXISTS idx_pc_last_used ON providerConnections(lastUsedAt)",
 }
 
 // EnsureCoreSchema creates the upstream core tables/indexes when absent,

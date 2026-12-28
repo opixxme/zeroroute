@@ -12,6 +12,39 @@ import (
 	"zrouterx/proxy/internal/handlerutil"
 )
 
+// TestHandleTestModelRefusesOversizedBody pins the cap on the Test button's
+// body: past 1 MB it is not a probe and must not be read into memory.
+func TestHandleTestModelRefusesOversizedBody(t *testing.T) {
+	h := &MediaHandler{}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/models/test", strings.NewReader(strings.Repeat(" ", probeRequestLimit+1)))
+	h.HandleTestModel(rec, req)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d, want 413 (body was %d bytes)", rec.Code, probeRequestLimit+1)
+	}
+}
+
+// TestHasVideoJobRejectsFailedStatus pins that a job reporting its own failure
+// is not a live job: any status string used to count as alive.
+func TestHasVideoJobRejectsFailedStatus(t *testing.T) {
+	cases := []struct {
+		body string
+		want bool
+	}{
+		{`{"id":"job-1","status":"failed"}`, false},
+		{`{"status":"error"}`, false},
+		{`{"status":"cancelled"}`, false},
+		{`{"id":"job-2","status":"queued"}`, true},
+		{`{"id":"job-3"}`, true},
+		{`{"video_url":"https://x/v.mp4"}`, true},
+	}
+	for _, c := range cases {
+		if got := parseProbeBody([]byte(c.body)).hasVideoJob(); got != c.want {
+			t.Errorf("hasVideoJob(%s) = %v, want %v", c.body, got, c.want)
+		}
+	}
+}
+
 func TestProbeContextFlag(t *testing.T) {
 	bg := context.Background()
 	if handlerutil.IsProbeContext(bg) {
@@ -21,6 +54,23 @@ func TestProbeContextFlag(t *testing.T) {
 	probeCtx := handlerutil.WithProbeContext(bg)
 	if !handlerutil.IsProbeContext(probeCtx) {
 		t.Error("expected probe context to report true")
+	}
+}
+
+// TestIsProbeKindAcceptsCatalogKinds pins the vocabulary the dashboard sends.
+// ModelItem.kind comes from getModelKind, whose fallback is "llm" (and some
+// rows say "chat"), so those two must map onto the chat probe instead of being
+// refused with 400 "unsupported model kind".
+func TestIsProbeKindAcceptsCatalogKinds(t *testing.T) {
+	for _, kind := range []string{"", "llm", "chat", "embedding", "image", "tts", "stt", "video", "systemone"} {
+		if !isProbeKind(kind) {
+			t.Errorf("isProbeKind(%q) = false, want true", kind)
+		}
+	}
+	for _, kind := range []string{"webSearch", "webFetch", "nope"} {
+		if isProbeKind(kind) {
+			t.Errorf("isProbeKind(%q) = true, want false", kind)
+		}
 	}
 }
 
@@ -89,17 +139,21 @@ func TestReadProbeResult_MidStreamTimeoutInconclusive(t *testing.T) {
 		t.Errorf("Note = %q, want %q", res1.Note, "inconclusive (first token received)")
 	}
 
-	// 2. Probe that never receives an answer within the window -> ok = false with empty error string (inconclusive)
+	// 2. Probe that never receives an answer within the window -> inconclusive:
+	// ok = true with a note, not a hard error the UI would paint red.
 	rec2 := httptest.NewRecorder()
 	rec2.WriteHeader(499)
 	rec2.Write([]byte(``))
 
 	res2 := readProbeResult(rec2, "")
-	if res2.OK {
-		t.Error("expected OK=false for empty aborted probe")
+	if !res2.OK {
+		t.Errorf("expected OK=true for an inconclusive empty aborted probe, got OK=false, error=%q", res2.Error)
+	}
+	if res2.Note != "inconclusive (no response body)" {
+		t.Errorf("expected an inconclusive note for an empty aborted probe, got %q", res2.Note)
 	}
 	if res2.Error != "" {
-		t.Errorf("expected empty error string for inconclusive probe, got %q", res2.Error)
+		t.Errorf("expected no hard error for an inconclusive probe, got %q", res2.Error)
 	}
 }
 
@@ -151,17 +205,17 @@ func TestReadProbeResult_ReviewerFindingsAndRequirements(t *testing.T) {
 		}
 	})
 
-	t.Run("mid-stream timeout stays inconclusive with ok false and empty err", func(t *testing.T) {
+	t.Run("mid-stream timeout stays inconclusive (ok true, note set)", func(t *testing.T) {
 		rec := httptest.NewRecorder()
 		rec.WriteHeader(499)
 		rec.Write([]byte(``))
 
 		res := readProbeResult(rec, "")
-		if res.OK {
-			t.Error("expected OK to be false")
+		if !res.OK {
+			t.Error("expected OK to be true for an inconclusive probe")
 		}
-		if res.Error != "" {
-			t.Errorf("expected empty error, got %q", res.Error)
+		if res.Note == "" {
+			t.Error("expected a non-empty inconclusive note")
 		}
 	})
 

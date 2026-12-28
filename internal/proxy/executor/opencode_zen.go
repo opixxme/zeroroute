@@ -488,6 +488,11 @@ func normalizeZenResponsesBody(body []byte, cleanModel string) ([]byte, error) {
 	if err := json.Unmarshal(body, &m); err != nil {
 		return body, nil
 	}
+	// Unmarshalling the JSON literal `null` into a map succeeds and leaves it
+	// nil, so the writes below would panic. Hand it back untouched.
+	if m == nil {
+		return body, nil
+	}
 	if out, ok := m["max_output_tokens"]; !ok || out == nil {
 		if v := firstNonNil(m["max_completion_tokens"], m["max_tokens"]); v != nil {
 			m["max_output_tokens"] = v
@@ -574,6 +579,11 @@ func applyZenResponsesReasoning(m map[string]any) {
 func withJSONFields(body []byte, fields map[string]any) []byte {
 	var m map[string]any
 	if err := json.Unmarshal(body, &m); err != nil {
+		return body
+	}
+	// Unmarshalling the JSON literal `null` into a map succeeds and leaves it
+	// nil, so the writes below would panic. Hand it back untouched.
+	if m == nil {
 		return body
 	}
 	for k, v := range fields {

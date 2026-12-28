@@ -35,6 +35,11 @@ export interface GatewayTrafficBucket {
 }
 
 export interface GatewayRecentError {
+  providerId?: string
+  providerName?: string
+  connectionName?: string
+  statusCode?: number
+  count: number
   id: string
   timestamp: string
   provider: string
@@ -317,10 +322,26 @@ export interface APIKey {
   rateLimitRpm?: number
   rateLimitTpm?: number
   rateLimitConcurrency?: number
+  /** Key Limits: requests per hour / per day. 0 means unlimited. */
+  rateLimitRph?: number
+  rateLimitRpd?: number
+  /** Live usage off the data-plane limiter (GET /api/keys): requests in the
+      current minute/hour/day windows, TPM-charged tokens this minute, and
+      requests in flight. Absent when the listing was read without a limiter. */
+  rateLimitUsage?: KeyRateLimitUsage
   /** Lifetime prompt+completion token budget. 0 means unlimited. */
   tokenQuota?: number
   /** Spend recorded against tokenQuota since the budget was last reset (#365). */
   usedTokens?: number
+  /** Rolling token quota (9Router Pro Priority 2): prompt+completion tokens
+      over a sliding window. 0 means unlimited. */
+  rollingTokenQuota?: number
+  /** Sliding window the rolling quota is measured over: '24h' | '7d' |
+      '30d' | 'all' (All-time). Empty means no rolling quota. */
+  rollingTokenQuotaWindow?: string
+  /** Spend recorded against the rolling quota inside its window right now
+      (GET /api/keys). */
+  rollingQuotaUsage?: number
   /** How long a request waits for a free concurrency slot, in ms. 0 uses the server default. */
   queueTimeoutMs?: number
   /** RFC3339 UTC. Empty means the key never expires. */
@@ -362,12 +383,29 @@ export interface APIKey {
   limitKind?: string
 }
 
+export interface KeyRateLimitUsage {
+  requestsMinute: number
+  requestsHour: number
+  requestsDay: number
+  tokensMinute: number
+  inFlight: number
+}
+
 export interface APIKeyPolicy {
   rateLimitRpm?: number
   rateLimitTpm?: number
   rateLimitConcurrency?: number
+  /** Key Limits: requests per hour / per day. 0 means unlimited. */
+  rateLimitRph?: number
+  rateLimitRpd?: number
   /** Lifetime token budget. 0 means unlimited. */
   tokenQuota?: number
+  /** Rolling token quota (9Router Pro Priority 2): prompt+completion tokens
+      over a sliding window. 0 means unlimited. */
+  rollingTokenQuota?: number
+  /** Sliding window for the rolling quota: '24h' | '7d' | '30d' | 'all'.
+      Empty clears the axis. */
+  rollingTokenQuotaWindow?: string
   /** Concurrency queue timeout in ms. 0 uses the server default. */
   queueTimeoutMs?: number
   /** Per-period budget (F-2). 0 / "" means "not set", which leaves the plan's
@@ -944,6 +982,34 @@ export interface ProxyPool {
   [key: string]: unknown
 }
 
+export interface ProxyPoolBindingConnection {
+  id: string
+  provider: string
+  name: string
+  isActive: boolean
+  /** Data-JSON location the pin was read from. */
+  source: 'proxyPoolId' | 'providerSpecificData.proxyPoolId' | string
+}
+
+export interface ProxyPoolRotatingProvider {
+  provider: string
+  strategy: string
+}
+
+export interface ProxyPoolBindings {
+  pool: { id: string; name: string }
+  connections: ProxyPoolBindingConnection[]
+  strategies: string[]
+  rotatingProviders: ProxyPoolRotatingProvider[]
+  boundConnectionCount: number
+}
+
+export interface ProxyPoolUnbindResult {
+  unbound: number
+  unboundIds: string[]
+  boundConnectionCount: number
+}
+
 /** Payload accepted by POST /api/connections (upstream POST /api/providers). */
 export interface CreateConnectionPayload {
   id?: string
@@ -1209,6 +1275,86 @@ export interface UsageDashboardResponse {
   nodes: UsageNodeHealth[]
   models: UsageNodeHealth[]
   lifetime: UsageLifetime | null
+}
+
+// Monitoring Dashboard (9Router Pro Priority 13 port). Every number comes
+// from the live ledger, the live tables, or the live host; an empty window
+// reads as zeros and empty lists.
+export interface MonitoringCounts {
+  providers: number
+  proxyPools: number
+  combos: number
+  apiKeys: number
+}
+export interface MonitoringServer {
+  cpuCores: number
+  goVersion: string
+  memAllocMB: number
+  memSysMB: number
+  diskTotalGB: number
+  diskFreeGB: number
+  diskPath: string
+  uptimeSeconds: number
+}
+export interface MonitoringProviderRow {
+  provider: string
+  requests: number
+  errors: number
+  tokens: number
+  cost: number
+}
+export interface MonitoringModelRow {
+  provider: string
+  model: string
+  requests: number
+  tokens: number
+  cost: number
+}
+export interface MonitoringFastestRow {
+  provider: string
+  avgMs: number
+  avgTtftMs: number
+  samples: number
+}
+export interface MonitoringKeyRow {
+  clientKey: string
+  name: string
+  requests: number
+  tokens: number
+}
+export interface MonitoringResponse {
+  period: string
+  counts: MonitoringCounts
+  server: MonitoringServer
+  topProviders: MonitoringProviderRow[]
+  topModels: MonitoringModelRow[]
+  fastestProviders: MonitoringFastestRow[]
+  topKeys: MonitoringKeyRow[]
+}
+
+// Admin menu (9Router Pro Priorities 5 + 14 port).
+export interface IPRanking {
+  ip: string
+  requests: number
+  errors: number
+  rateLimited: number
+  lastSeen: string
+  keys: string[]
+  blocked: boolean
+}
+export interface BlockedIP {
+  ip: string
+  reason: string
+  createdAt: string
+  createdBy: string
+}
+export interface LoginLockout {
+  ip: string
+  fails: number
+  locked: boolean
+  lockUntil: string
+  lockLevel: number
+  lastFail: string
 }
 
 // Codex reset credits. `selectionToken` is the field the dashboard selects
@@ -2251,7 +2397,7 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   updateCombo: (id: string, payload: Partial<Combo> | any) =>
-    request<{ success: boolean }>(`/api/combos/${encodeURIComponent(id)}`, {
+    request<{ success: boolean; updatedAt?: string }>(`/api/combos/${encodeURIComponent(id)}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),
@@ -2336,9 +2482,11 @@ export const api = {
    * intact, and the response carries the spend it now has (0).
    * The optional window selects which budget is cleared (port of n9router's
    * per-window usage reset): 'tokens' (default), 'requests' (per-interval
-   * request counter), or 'all' (both). No window means no body, the old call.
+   * request counter), 'rolling' (rolling token quota window), or 'all'
+   * (tokens, requests and rolling together). No window means no body, the
+   * old call.
    */
-  resetApiKeyQuota: (id: string, window?: 'tokens' | 'requests' | 'all') =>
+  resetApiKeyQuota: (id: string, window?: 'tokens' | 'requests' | 'rolling' | 'all') =>
     request<{
       status: string
       id: string
@@ -2346,7 +2494,9 @@ export const api = {
       usedTokens: number
       usedRequests?: number
       tokenQuota: number
+      rollingQuotaUsage?: number
       quotaResetId: number
+      rollingQuotaResetId?: number
     }>(`/api/keys/${encodeURIComponent(id)}/reset-quota`, {
       method: 'POST',
       body: window ? JSON.stringify({ window }) : undefined,
@@ -2364,6 +2514,26 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(policy),
     }),
+  // Key Limits live usage for one key (GET /api/keys/{id}/rate-limit-usage).
+  getApiKeyRateLimitUsage: (id: string) =>
+    request<{
+      id: string
+      rateLimitRpm: number
+      rateLimitTpm: number
+      rateLimitConcurrency: number
+      rateLimitRph: number
+      rateLimitRpd: number
+      usage: KeyRateLimitUsage
+    }>(`/api/keys/${encodeURIComponent(id)}/rate-limit-usage`),
+  // Rolling token quota live usage for one key (GET /api/keys/{id}/token-quota-usage).
+  getApiKeyTokenQuotaUsage: (id: string) =>
+    request<{
+      id: string
+      rollingTokenQuota: number
+      rollingTokenQuotaWindow: string
+      usage: number
+      resetAt: string
+    }>(`/api/keys/${encodeURIComponent(id)}/token-quota-usage`),
   getApiKeyModels: (id: string) =>
     request<{ id: string; models: string[] }>(`/api/keys/${encodeURIComponent(id)}/models`),
   setApiKeyModels: (id: string, models: string[]) =>
@@ -2726,7 +2896,7 @@ export const api = {
    * for a plain LLM model.
    */
   testModel: (model: string, kind?: string) =>
-    request<{ ok: boolean; error?: string; note?: string; latencyMs?: number; status?: number; blocked?: boolean; resetAt?: string; connectionId?: string }>('/api/models/test', {
+    request<{ ok: boolean; error?: string; note?: string; latencyMs?: number; status?: number; blocked?: boolean; resetAt?: string; connectionId?: string; locked?: boolean; lockedUntil?: string }>('/api/models/test', {
       method: 'POST',
       body: JSON.stringify({ model, kind }),
     }, 'dashboard'),
@@ -3116,6 +3286,33 @@ export const api = {
     ),
   /** Details-section dashboard payload: heatmap days, lifetime cards, node health. */
   getUsageDashboard: () => request<UsageDashboardResponse>('/api/usage/dashboard'),
+  /** Monitoring Dashboard payload: counts, server specs, rankings for a window. */
+  getMonitoring: (period = '30d') =>
+    request<MonitoringResponse>(`/api/monitoring?period=${encodeURIComponent(period)}`),
+
+  // Admin menu (9Router Pro Priorities 5 + 14 port): spam/abuse ranking and
+  // IP blocklist, login lockouts, session revoke.
+  getIPRanking: () => request<IPRanking[]>('/api/admin/ip-ranking'),
+  getIPBlocklist: () => request<BlockedIP[]>('/api/admin/ip-blocklist'),
+  blockIP: (ip: string, reason?: string) =>
+    request<BlockedIP>('/api/admin/ip-blocklist', {
+      method: 'POST',
+      body: JSON.stringify({ ip, reason: reason ?? '' }),
+    }),
+  unblockIP: (ip: string) =>
+    request<{ success: boolean; ip: string }>(`/api/admin/ip-blocklist/${encodeURIComponent(ip)}`, {
+      method: 'DELETE',
+    }),
+  getLoginLockouts: () => request<LoginLockout[]>('/api/admin/login-lockouts'),
+  unlockLoginIP: (ip: string) =>
+    request<{ success: boolean; ip: string }>(
+      `/api/admin/login-lockouts/${encodeURIComponent(ip)}/unlock`,
+      { method: 'POST' }
+    ),
+  revokeSessions: () =>
+    request<{ success: boolean; revokedBefore: number }>('/api/admin/sessions/revoke', {
+      method: 'POST',
+    }),
   /** Paged request rows; period windows the server query (?period=<preset|n>d|n>h). */
   getRequestDetails: (limit = 50, offset = 0, period = '', signal?: AbortSignal) =>
     request<any>(
@@ -3373,6 +3570,15 @@ export const api = {
       `/api/proxy-pools/${encodeURIComponent(id)}/test`,
       { method: 'POST' }
     ),
+  // Pool bindings: who still points at a pool, so the operator can unbind
+  // exactly those accounts instead of the provider-wide "None (unbind all)".
+  getProxyPoolBindings: (id: string) =>
+    request<ProxyPoolBindings>(`/api/proxy-pools/${encodeURIComponent(id)}/bindings`),
+  unbindProxyPool: (id: string, connectionIds?: string[]) =>
+    request<ProxyPoolUnbindResult>(`/api/proxy-pools/${encodeURIComponent(id)}/unbind`, {
+      method: 'POST',
+      body: JSON.stringify(connectionIds?.length ? { connectionIds } : {}),
+    }),
   // Proxy-pool fitness: in-memory egress-block marks (MIBP port). A pool
   // marked unfit for a provider::model scope is skipped by the picker until
   // the mark expires (5-minute cooldown).

@@ -42,12 +42,28 @@ type EffectivePolicy struct {
 	TPM    int
 	// Concurrency caps how many requests the key may have in flight.
 	Concurrency int
+	// RPH/RPD cap requests per hour / per day (Key Limits). They are
+	// key-only: a plan template carries no hour/day columns, so there is
+	// no plan layer to resolve them from — applyKeyOverrides is the only
+	// source. Like RPM they are SPEED limits, enforced independently of
+	// LimitKind: LimitKind picks which BUDGET (tokens/cost/requests) the
+	// key is measured by, and a speed cap is not a budget, so choosing
+	// "cost" never switches an RPH/RPD cap off.
+	RPH int
+	RPD int
 	// QueueTimeoutMs is a per-key wait budget for a free concurrency slot.
 	QueueTimeoutMs int
 	// TokenQuota caps the key's cumulative prompt+completion tokens across
 	// its lifetime. It is never inherited from a plan: a plan's LimitTokens
 	// is a per-period budget, which is a different guarantee.
 	TokenQuota int
+	// RollingTokenQuota / RollingTokenQuotaWindow cap the key's
+	// prompt+completion tokens over a SLIDING window ("24h" | "7d" |
+	// "30d" | "all"). Key-only like TokenQuota: no plan layer carries a
+	// rolling window, and a plan's per-period (calendar) budget is a
+	// different guarantee. 0 / "" means "not set".
+	RollingTokenQuota       int
+	RollingTokenQuotaWindow string
 	// LimitMicros is the per-period spend ceiling in USD micros (integer, so
 	// no float rounding can let a key overdraw).
 	LimitMicros int64
@@ -123,11 +139,29 @@ func applyKeyOverrides(out *EffectivePolicy, key *models.APIKey) {
 	if v := derefInt(key.RateLimitConcurrency); v > 0 {
 		out.Concurrency = v
 	}
+	// Key Limits (requests/hour, requests/day): speed limits, resolved
+	// here like RPM — a positive key column wins, 0 means "not set".
+	// They deliberately ignore LimitKind (see the EffectivePolicy field
+	// comment): a budget choice must never silently lift a speed cap.
+	if v := derefInt(key.RateLimitRPH); v > 0 {
+		out.RPH = v
+	}
+	if v := derefInt(key.RateLimitRPD); v > 0 {
+		out.RPD = v
+	}
 	if v := derefInt(key.QueueTimeoutMs); v > 0 {
 		out.QueueTimeoutMs = v
 	}
 	if v := derefInt(key.TokenQuota); v > 0 {
 		out.TokenQuota = v
+	}
+	// Rolling token quota: a token budget over a sliding window, key-only
+	// like the lifetime quota. A window without a quota (or the reverse)
+	// resolves to "not set" — the engine needs both to enforce anything,
+	// so a half-configured axis can never refuse traffic.
+	if v := derefInt(key.RollingTokenQuota); v > 0 && key.RollingTokenQuotaWindow != "" {
+		out.RollingTokenQuota = v
+		out.RollingTokenQuotaWindow = key.RollingTokenQuotaWindow
 	}
 	if key.LimitMicros > 0 {
 		out.LimitMicros = key.LimitMicros

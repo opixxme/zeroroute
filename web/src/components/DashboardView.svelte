@@ -3,7 +3,9 @@
   import { Activity, ArrowRight, CircleAlert, Coins, Copy, RefreshCw, Server } from 'lucide-svelte'
   import { api, type GatewayActivity, type GatewayOverview } from '../api/client'
   import { copyToClipboard } from '../lib/clipboard'
-  import type { ActiveTab } from '../lib/router'
+  import { providerPath, TAB_ROUTES, type ActiveTab } from '../lib/router'
+  import { isPanelVisible } from '../lib/usagePanel.svelte'
+  import { formatDetailStatus, timeAgo } from './analytics/types'
 
   interface Props {
     navigate: (tab: ActiveTab) => void
@@ -175,9 +177,9 @@
     <section class="min-w-0 rounded-[14px] border border-border bg-surface p-4 sm:p-5">
       <div class="flex items-center justify-between gap-3">
         <h2 class="font-semibold text-text-main">Recent errors</h2>
-        <button class="inline-flex items-center gap-1 text-sm text-primary hover:underline" onclick={() => navigate('analytics')}>Usage <ArrowRight size={14} /></button>
+        <a class="inline-flex items-center gap-1 text-sm text-primary hover:underline" href="{TAB_ROUTES.analytics}?section=details">Usage <ArrowRight size={14} /></a>
       </div>
-      <p class="mt-1 text-xs text-text-muted">Latest recorded failures · last 24 hours</p>
+      <p class="mt-1 text-xs text-text-muted">5 latest groups · up to 100 failures in the last 24 hours</p>
       {#if !activity}
         <p class="py-8 text-center text-sm text-text-muted">{refreshing ? 'Loading errors…' : 'Error history unavailable'}</p>
       {:else if activity.recentErrors.length === 0}
@@ -185,18 +187,34 @@
       {:else}
         <ul class="mt-3 divide-y divide-border">
           {#each activity.recentErrors as error (error.id)}
+            {@const name = error.providerName || error.provider || 'Unknown provider'}
             <li class="flex items-start gap-3 py-3">
               <CircleAlert size={16} class="mt-0.5 shrink-0 text-red-500" />
               <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-medium text-text-main" title={error.provider}>{error.provider || 'Unknown provider'}</p>
-                <p class="truncate text-xs text-text-muted" title={error.model}>{error.model || 'Model not recorded'}</p>
+                <div class="flex items-center gap-2 text-sm font-semibold">
+                  {#if error.providerId}
+                    <a class="inline-flex min-w-0 items-center gap-1 text-primary hover:underline" title={`${name} · ${error.providerId}`} href={providerPath(error.providerId)}>
+                      <span class="truncate">{name}</span><ArrowRight size={13} class="shrink-0" />
+                    </a>
+                  {:else}
+                    <span class="truncate text-text-main" title={name}>{name}</span>
+                  {/if}
+                  {#if error.count > 1}<span class="shrink-0 rounded-md bg-surface-3 px-1.5 text-xs text-text-muted" title="Failures in this group">×{error.count}</span>{/if}
+                </div>
+                <p class="mt-0.5 break-all text-xs text-text-muted">{error.model || 'Model not recorded'}{#if error.connectionName} · {error.connectionName}{/if}</p>
+                <p class="mt-1 text-xs font-medium text-danger">{error.statusCode ? formatDetailStatus({ response: { status: error.statusCode } }) : 'Request failed'}</p>
               </div>
-              <time class="shrink-0 text-xs tabular-nums text-text-subtle" datetime={error.timestamp} title={new Date(error.timestamp).toLocaleString()}>{formatTime(error.timestamp)}</time>
+              <div class="flex shrink-0 flex-col items-end gap-2 text-xs">
+                <time class="tabular-nums text-text-subtle" datetime={error.timestamp} title={new Date(error.timestamp).toLocaleString()}>{timeAgo(error.timestamp)}</time>
+                {#if isPanelVisible('details.requests') && isPanelVisible('details.payload')}
+                  <a class="text-primary hover:underline" aria-label={`View latest log for ${name}`} href={`${TAB_ROUTES.analytics}?section=details&requestId=${encodeURIComponent(error.id)}`}>View log</a>
+                {/if}
+              </div>
             </li>
           {/each}
         </ul>
       {/if}
-      <p class="mt-2 text-xs leading-relaxed text-text-subtle">Failures reflect retained request logs. Disabled logging or expired logs can omit failures. Open Usage for details.</p>
+      <p class="mt-2 text-xs leading-relaxed text-text-subtle">Grouped by provider, connection, model and HTTP status. Counts only include retained logs.</p>
     </section>
 
     <section class="min-w-0 rounded-[14px] border border-border bg-surface p-4 sm:p-5">

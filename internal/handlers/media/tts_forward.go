@@ -4,11 +4,14 @@ package media
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	json "encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -140,7 +143,35 @@ func (h *MediaHandler) writeTTSResponse(w http.ResponseWriter, r *http.Request, 
 	_, _ = w.Write(audio)
 }
 
+func nvidiaTTSTimeout() time.Duration {
+	seconds, err := strconv.ParseUint(strings.TrimSpace(os.Getenv("ZROUTERX_NVIDIA_TTS_TIMEOUT")), 10, 32)
+	if err != nil || seconds == 0 {
+		return 120 * time.Second
+	}
+	return time.Duration(seconds) * time.Second
+}
+
+func writeNvidiaFailure(w http.ResponseWriter, r *http.Request, status int, message string) {
+	switch r.Context().Err() {
+	case context.Canceled:
+		handlerutil.WriteJSONError(w, chat.StatusClientClosedRequest, "client closed request")
+	case context.DeadlineExceeded:
+		handlerutil.WriteJSONError(w, http.StatusGatewayTimeout, "nvidia tts request timed out")
+	default:
+		if !handlerutil.IsProbeContext(r.Context()) {
+			if status < 500 {
+				status = http.StatusBadGateway
+			}
+			message = http.StatusText(status)
+		}
+		handlerutil.WriteJSONError(w, status, message)
+	}
+}
+
 func (h *MediaHandler) forwardNvidiaTTS(w http.ResponseWriter, r *http.Request, body []byte, modelInfo *chat.ModelInfo, input, voice, respFmt string) {
+	ctx, cancel := context.WithTimeout(r.Context(), nvidiaTTSTimeout())
+	defer cancel()
+	r = r.WithContext(ctx)
 	preferredConnID := r.Header.Get("x-connection-id")
 	if preferredConnID == "" {
 		preferredConnID = r.Header.Get("x-provider-connection-id")
@@ -155,23 +186,26 @@ func (h *MediaHandler) forwardNvidiaTTS(w http.ResponseWriter, r *http.Request, 
 	var lastMsg string
 	for {
 		conn, connData, err := h.ChatH.GetBestConnectionWithContext(r.Context(), "nvidia", preferredConnID, excludeIDs, modelInfo.Model)
+		if ctx.Err() != nil {
+			writeNvidiaFailure(w, r, http.StatusBadGateway, "connection selection interrupted")
+			return
+		}
 		if err != nil || connData == nil {
 			if lastMsg != "" {
-				handlerutil.WriteJSONError(w, lastStatus, lastMsg)
+				writeNvidiaFailure(w, r, lastStatus, lastMsg)
 				return
 			}
 			handlerutil.WriteJSONError(w, http.StatusNotFound, "no active connections for provider: nvidia")
 			return
 		}
 		status, msg, done := h.tryNvidiaTTSConn(w, r, body, modelInfo, input, voice, respFmt, conn, connData)
-		if done {
+		if done || usePinned || ctx.Err() != nil {
+			if status != 0 {
+				writeNvidiaFailure(w, r, status, msg)
+			}
 			return
 		}
 		lastStatus, lastMsg = status, msg
-		if usePinned {
-			handlerutil.WriteJSONError(w, status, msg)
-			return
-		}
 		excludeIDs = append(excludeIDs, conn.ID)
 	}
 }
@@ -224,7 +258,13 @@ func (h *MediaHandler) tryNvidiaTTSConn(w http.ResponseWriter, r *http.Request, 
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		errBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		errBytes, readErr := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		if errors.Is(readErr, context.DeadlineExceeded) {
+			return http.StatusGatewayTimeout, "nvidia tts request timed out", true
+		}
+		if readErr != nil || r.Context().Err() != nil {
+			return http.StatusBadGateway, "failed to read nvidia tts error", true
+		}
 		errText := strings.TrimSpace(string(errBytes))
 		if errText == "" {
 			errText = resp.Status

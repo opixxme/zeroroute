@@ -56,7 +56,22 @@ const apiKeyColumnsPerKey = apiKeyColumns + `,
 	requestLimit, usedRequests, requestResetInterval, requestResetAt,
 	limitKind`
 
-// apiKeySchemaLevel names how much of the apiKeys governance column set the
+// apiKeyColumnsKeyLimits is the full read plus the Key Limits columns
+// (requests/hour, requests/day). It is a fourth schema level, not part of
+// the per-key set: a database written before this feature has the per-key
+// columns but not these two, and the shared read must degrade to the
+// columns the table actually has rather than failing every listing.
+const apiKeyColumnsKeyLimits = apiKeyColumnsPerKey + `,
+	rateLimitRPH, rateLimitRPD`
+
+// apiKeyColumnsRollingQuota is the full read plus the rolling token quota
+// columns (ceiling, window, reset mark). It is a fifth schema level, not
+// part of the Key Limits set: a database written before this feature has the
+// hour/day columns but not these three, and the shared read must degrade to
+// the columns the table actually has rather than failing every listing.
+const apiKeyColumnsRollingQuota = apiKeyColumnsKeyLimits + `,
+	rollingTokenQuota, rollingTokenQuotaWindow`
+
 // table in hand carries. The levels stack: a table that answers the per-key
 // read also carries the budget columns, and a budget table also carries the
 // base ones. The level exists because the gateway runs against databases it
@@ -66,9 +81,11 @@ const apiKeyColumnsPerKey = apiKeyColumns + `,
 type apiKeySchemaLevel int
 
 const (
-	apiKeySchemaLegacy apiKeySchemaLevel = iota // pre-F-2 columns only
-	apiKeySchemaBudget                          // + F-2 budget columns
-	apiKeySchemaPerKey                          // + serenhope per-key columns
+	apiKeySchemaLegacy       apiKeySchemaLevel = iota // pre-F-2 columns only
+	apiKeySchemaBudget                                // + F-2 budget columns
+	apiKeySchemaPerKey                                // + serenhope per-key columns
+	apiKeySchemaKeyLimits                             // + Key Limits hour/day columns
+	apiKeySchemaRollingQuota                          // + rolling token quota columns
 )
 
 // perKeyColumnsPresent reports whether the apiKeys table carries the serenhope
@@ -104,6 +121,70 @@ func (r *Repo) perKeyColumnsPresent() bool {
 		_ = rows.Err()
 	})
 	return r.perKeyCols
+}
+
+// keyLimitsColumnsPresent reports whether the apiKeys table carries the Key
+// Limits columns (rateLimitRPH/rateLimitRPD). Probed and cached like its
+// per-key sibling: a database written before this feature reads its hour/day
+// caps as zero rather than failing the listing.
+func (r *Repo) keyLimitsColumnsPresent() bool {
+	if r == nil || r.db == nil {
+		return false
+	}
+	r.keyLimitsColsOnce.Do(func() {
+		rows, err := r.db.QueryContext(context.Background(), `PRAGMA table_info(apiKeys)`)
+		if err != nil {
+			return
+		}
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var cid int
+			var name, ctype string
+			var notNull, pk int
+			var dflt sql.NullString
+			if err := rows.Scan(&cid, &name, &ctype, &notNull, &dflt, &pk); err != nil {
+				return
+			}
+			if name == "rateLimitRPH" {
+				r.keyLimitsCols = true
+				return
+			}
+		}
+		_ = rows.Err()
+	})
+	return r.keyLimitsCols
+}
+
+// rollingQuotaColumnsPresent reports whether the apiKeys table carries the
+// rolling token quota columns (rollingTokenQuota and friends). Probed and
+// cached like its Key Limits sibling: a database written before this feature
+// reads its rolling quota as unset rather than failing the listing.
+func (r *Repo) rollingQuotaColumnsPresent() bool {
+	if r == nil || r.db == nil {
+		return false
+	}
+	r.rollingQuotaColsOnce.Do(func() {
+		rows, err := r.db.QueryContext(context.Background(), `PRAGMA table_info(apiKeys)`)
+		if err != nil {
+			return
+		}
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var cid int
+			var name, ctype string
+			var notNull, pk int
+			var dflt sql.NullString
+			if err := rows.Scan(&cid, &name, &ctype, &notNull, &dflt, &pk); err != nil {
+				return
+			}
+			if name == "rollingTokenQuota" {
+				r.rollingQuotaCols = true
+				return
+			}
+		}
+		_ = rows.Err()
+	})
+	return r.rollingQuotaCols
 }
 
 // usageTeamColumnPresent reports whether usageHistory carries the tenant
@@ -177,9 +258,17 @@ func (r *Repo) budgetColumnsPresent() bool {
 }
 
 // apiKeySchema resolves the level the apiKeys table in hand supports: the
-// per-key read when the serenhope columns exist, otherwise the budget read
-// when the F-2 columns exist, otherwise the pre-F-2 read.
+// rolling-quota read when the rolling columns exist, otherwise the Key
+// Limits read when the hour/day columns exist, otherwise the per-key read
+// when the serenhope columns exist, otherwise the budget read when the F-2
+// columns exist, otherwise the pre-F-2 read.
 func (r *Repo) apiKeySchema() apiKeySchemaLevel {
+	if r.rollingQuotaColumnsPresent() {
+		return apiKeySchemaRollingQuota
+	}
+	if r.keyLimitsColumnsPresent() {
+		return apiKeySchemaKeyLimits
+	}
 	if r.perKeyColumnsPresent() {
 		return apiKeySchemaPerKey
 	}
@@ -195,6 +284,10 @@ func (r *Repo) apiKeySchema() apiKeySchemaLevel {
 // gets.
 func (r *Repo) apiKeyColumnsFor() string {
 	switch r.apiKeySchema() {
+	case apiKeySchemaRollingQuota:
+		return apiKeyColumnsRollingQuota
+	case apiKeySchemaKeyLimits:
+		return apiKeyColumnsKeyLimits
 	case apiKeySchemaPerKey:
 		return apiKeyColumnsPerKey
 	case apiKeySchemaBudget:
@@ -207,13 +300,13 @@ func (r *Repo) apiKeyColumnsFor() string {
 // apiKeyScan returns the Scan destinations for the key read plus an applier
 // that must run after Scan has filled the nullable columns.
 //
-// level selects between the three reads, so the destination count always
+// level selects between the four reads, so the destination count always
 // matches the column count of the query that produced the row. Passing the
 // full destinations against a narrower row is a scan error, not a zero —
 // which is how the legacy-schema test caught this.
 func apiKeyScan(k *models.APIKey, level apiKeySchemaLevel) (dest []any, apply func()) {
 	var nameVal, machineVal sql.NullString
-	var rateRPM, rateTPM, rateConc sql.NullInt64
+	var rateRPM, rateTPM, rateConc, rateRPH, rateRPD sql.NullInt64
 	var tokenQuota, queueTimeout sql.NullInt64
 	var keyHash, lookupHash, keyDisplay sql.NullString
 	var expiresAt, lastUsedAt, metadata sql.NullString
@@ -235,6 +328,14 @@ func apiKeyScan(k *models.APIKey, level apiKeySchemaLevel) (dest []any, apply fu
 	var requestResetInterval int
 	var requestResetAt string
 	var limitKind string
+	// Key Limits hour/day caps (declared with the other rate columns above).
+	// The applier below passes them unconditionally; they stay invalid (and
+	// the fields stay nil) on a table below the Key Limits level, where the
+	// destination is never appended.
+	// Rolling token quota (ceiling + window). Same rule: invalid on a table
+	// below the rolling level, where the destination is never appended.
+	var rollingQuota sql.NullInt64
+	var rollingWindow sql.NullString
 	dest = []any{&k.ID, &k.Key, &nameVal, &machineVal, &k.IsActive, &k.CreatedAt,
 		&rateRPM, &rateTPM, &rateConc, &tokenQuota, &queueTimeout, &keyHash, &lookupHash, &keyDisplay,
 		&expiresAt, &lastUsedAt, &usedCount, &metadata, &planID}
@@ -248,9 +349,22 @@ func apiKeyScan(k *models.APIKey, level apiKeySchemaLevel) (dest []any, apply fu
 			&requestLimit, &usedRequests, &requestResetInterval, &requestResetAt,
 			&limitKind)
 	}
+	if level >= apiKeySchemaKeyLimits {
+		dest = append(dest, &rateRPH, &rateRPD)
+	}
+	if level >= apiKeySchemaRollingQuota {
+		dest = append(dest, &rollingQuota, &rollingWindow)
+	}
 	apply = func() {
-		applyApiKeyNulls(k, nameVal, machineVal, rateRPM, rateTPM, rateConc, tokenQuota, queueTimeout, usedCount,
+		applyApiKeyNulls(k, nameVal, machineVal, rateRPM, rateTPM, rateConc, rateRPH, rateRPD, tokenQuota, queueTimeout, usedCount,
 			keyHash, lookupHash, keyDisplay, expiresAt, lastUsedAt, metadata, planID)
+		if level >= apiKeySchemaRollingQuota {
+			if rollingQuota.Valid && rollingQuota.Int64 > 0 {
+				v := int(rollingQuota.Int64)
+				k.RollingTokenQuota = &v
+			}
+			k.RollingTokenQuotaWindow = rollingWindow.String
+		}
 		if level >= apiKeySchemaBudget {
 			k.LimitMicros = limitMicros
 			k.LimitTokens = limitTokens
@@ -284,7 +398,7 @@ func apiKeyScan(k *models.APIKey, level apiKeySchemaLevel) (dest []any, apply fu
 
 // applyApiKeyNulls copies the scanned nullable columns onto the model.
 func applyApiKeyNulls(k *models.APIKey, nameVal, machineVal sql.NullString,
-	rateRPM, rateTPM, rateConc, tokenQuota, queueTimeout, usedCount sql.NullInt64,
+	rateRPM, rateTPM, rateConc, rateRPH, rateRPD, tokenQuota, queueTimeout, usedCount sql.NullInt64,
 	keyHash, lookupHash, keyDisplay sql.NullString,
 	expiresAt, lastUsedAt, metadata, planID sql.NullString) {
 	if nameVal.Valid {
@@ -304,6 +418,14 @@ func applyApiKeyNulls(k *models.APIKey, nameVal, machineVal sql.NullString,
 	if rateConc.Valid {
 		v := int(rateConc.Int64)
 		k.RateLimitConcurrency = &v
+	}
+	if rateRPH.Valid {
+		v := int(rateRPH.Int64)
+		k.RateLimitRPH = &v
+	}
+	if rateRPD.Valid {
+		v := int(rateRPD.Int64)
+		k.RateLimitRPD = &v
 	}
 	if tokenQuota.Valid {
 		v := int(tokenQuota.Int64)

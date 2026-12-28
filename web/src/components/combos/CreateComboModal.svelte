@@ -31,7 +31,8 @@
     parseSmartRules,
     SMART_RULE_MODES,
     smartRuleSummary,
-    sortComboMembers
+    sortComboMembers,
+    moveModelToPosition
   } from './types'
   import type { ComboSortKey, ComboModelTestResults, ModelMetaMap } from './types'
 
@@ -111,6 +112,17 @@
   }: Props = $props()
 
   let modalName = $state(editingCombo?.name || '')
+  // Member search: filters only what is displayed; order, positions and the
+  // saved list are untouched (each row keeps its original index).
+  let memberSearch = $state('')
+  let visibleModels = $derived(
+    models
+      .map((model, idx) => ({ model, idx }))
+      .filter(({ model }) => {
+        const q = memberSearch.trim().toLowerCase()
+        return !q || model.toLowerCase().includes(q)
+      })
+  )
   let modalNameError = $state('')
   // Seeded once per open: the modal is remounted by the {#key} in CombosView.
   let timeoutInput = $state<string | number | null>(String(timeoutMsToSeconds(responseTimeoutMs) || ''))
@@ -141,6 +153,11 @@
   )
   let editingIdx = $state<number | null>(null)
   let editDraft = $state('')
+  // Click-to-edit row number: the operator types a 1-based position and the
+  // model jumps there, so moving a model from the bottom of a 90-model
+  // combo to the top is one keystroke instead of 89 arrow clicks.
+  let editingPosIdx = $state<number | null>(null)
+  let posDraft = $state('')
   let draggedIdx = $state<number | null>(null)
   let dragOverIdx = $state<number | null>(null)
 
@@ -325,6 +342,9 @@
 
   function handleDrop(e: DragEvent, targetIdx: number) {
     e.preventDefault()
+    // A drag rewrites the indices, so an open position box would point at
+    // the wrong row afterwards — close it instead of guessing.
+    editingPosIdx = null
     if (draggedIdx === null || draggedIdx === targetIdx) {
       draggedIdx = null
       dragOverIdx = null
@@ -341,6 +361,7 @@
   function handleDragEnd() {
     draggedIdx = null
     dragOverIdx = null
+    editingPosIdx = null
   }
   const VALID_NAME_REGEX = /^[a-zA-Z0-9_.-]+$/
 
@@ -377,6 +398,9 @@
   function removeModel(idx: number) {
     onUpdateModels(models.filter((_, i) => i !== idx))
     if (editingIdx === idx) editingIdx = null
+    // Any removal shifts the rows below it, so an open position box would
+    // point at the wrong row afterwards.
+    editingPosIdx = null
   }
 
   function startEdit(idx: number, model: string) {
@@ -392,6 +416,29 @@
       onUpdateModels(arr)
     }
     editingIdx = null
+  }
+
+  function startPosEdit(idx: number) {
+    editingPosIdx = idx
+    posDraft = String(idx + 1)
+  }
+
+  function commitPosEdit(idx: number) {
+    // Guard against the double commit: Enter commits and unmounts the
+    // input, and removing the focused input fires blur, which would commit
+    // the same keystroke a second time against the already-reordered list
+    // and move a different model. Only the still-open edit may commit.
+    if (editingPosIdx !== idx) return
+    const raw = posDraft.trim()
+    editingPosIdx = null
+    // Empty or non-numeric input changes nothing — the row just shows its
+    // number again. The clamp to 1..models.length lives in
+    // moveModelToPosition, so typing past the end lands on the last row.
+    if (raw === '') return
+    const n = Number(raw)
+    if (!Number.isFinite(n)) return
+    const moved = moveModelToPosition(models, idx, n)
+    if (moved.some((m, i) => m !== models[i])) onUpdateModels(moved)
   }
 </script>
 
@@ -702,6 +749,13 @@
             <Plus class="w-3 h-3 shrink-0" />
             <span>{t('Add Models Manually')}</span>
           </button>
+          <input
+            type="search"
+            bind:value={memberSearch}
+            placeholder={t('Search models in this combo')}
+            aria-label={t('Search models in this combo')}
+            class="w-36 rounded border border-border bg-surface px-2 py-0.5 text-[11px] text-text-main focus:outline-none focus:border-brand-500 shrink-0"
+          />
           <!-- Test Models: dead/alive check for the models already in this
                combo. Restored to the edit modal header; the model picker has
                its own button writing to the same shared results. -->
@@ -765,9 +819,13 @@
           <Layers class="w-6 h-6 text-text-muted mx-auto mb-1 opacity-50" />
           <p class="text-xs text-text-muted">{t('No models added yet')}</p>
         </div>
+      {:else if visibleModels.length === 0}
+        <div class="text-center py-4 border border-dashed border-black/10 dark:border-white/10 rounded-lg bg-black/[0.01] dark:bg-white/[0.01]">
+          <p class="text-xs text-text-muted">{t('No models match your search')}</p>
+        </div>
       {:else}
         <div class="flex flex-col gap-1 max-h-[55vh] overflow-y-auto sm:max-h-[350px]">
-          {#each models as model, idx}
+          {#each visibleModels as { model, idx } (idx)}
             {@const caps = getModelCaps(model)}
             <div
               class="group flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 transition-colors {draggedIdx === idx ? 'opacity-40 bg-brand-500/10' : dragOverIdx === idx ? 'border-2 border-brand-500 bg-brand-500/5' : 'bg-black/[0.02] hover:bg-black/[0.04] dark:bg-white/[0.02] dark:hover:bg-white/[0.04]'}"
@@ -779,7 +837,37 @@
               ondragend={handleDragEnd}
             >
               <GripVertical class="w-3.5 h-3.5 text-text-muted cursor-grab active:cursor-grabbing shrink-0" />
-              <span class="text-[10px] font-medium text-text-muted w-3 text-center shrink-0">{idx + 1}</span>
+              {#if editingPosIdx === idx}
+                <input
+                  autofocus
+                  type="text"
+                  inputmode="numeric"
+                  bind:value={posDraft}
+                  onfocus={(e) => e.currentTarget.select()}
+                  onblur={() => commitPosEdit(idx)}
+                  onkeydown={(e) => {
+                    if (e.key === 'Enter') commitPosEdit(idx)
+                    // Escape cancels only this edit: without stopPropagation
+                    // the key reaches the modal's Escape stack and closes
+                    // the whole dialog instead.
+                    if (e.key === 'Escape') {
+                      e.stopPropagation()
+                      editingPosIdx = null
+                    }
+                  }}
+                  title={t('Type a position, Enter to move')}
+                  class="w-8 shrink-0 rounded border border-brand-500/40 bg-white px-1 py-0.5 text-center font-mono text-[10px] font-medium text-text-main outline-none dark:bg-black/20"
+                />
+              {:else}
+                <span
+                  class="w-6 shrink-0 cursor-pointer rounded px-0.5 text-center text-[10px] font-medium text-text-muted hover:bg-black/5 hover:text-text-main dark:hover:bg-white/5"
+                  onclick={() => startPosEdit(idx)}
+                  onkeydown={(e) => e.key === 'Enter' && startPosEdit(idx)}
+                  role="button"
+                  tabindex="0"
+                  title={t('Click to move to a position')}
+                >{idx + 1}</span>
+              {/if}
               {#if editingIdx === idx}
                 <input
                   autofocus

@@ -85,7 +85,12 @@
     if (!managingCombo || !manageName.trim()) return
     isSubmitting = true
     try {
-      await api.updateCombo(managingCombo.id, { name: manageName.trim(), models: manageModels, kind: managingCombo.kind })
+      await api.updateCombo(managingCombo.id, {
+        name: manageName.trim(),
+        models: manageModels,
+        kind: managingCombo.kind,
+        updatedAt: managingCombo.updatedAt
+      })
       managingCombo = null
       onRefresh()
     } catch (err) {

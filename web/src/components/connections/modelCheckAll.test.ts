@@ -193,6 +193,27 @@ describe('getBlockedModelIds', () => {
   })
 })
 
+// A probe refused before any upstream call ("not tested: no active
+// connections…") comes back ok:false with a note and no error. Nothing was
+// asked of the model, so the row must not paint it red as a dead model.
+describe('parseModelTestVerdict not-attempted note', () => {
+  test('a not-attempted verdict is unverified, not a hard failure', () => {
+    const v = parseModelTestVerdict({
+      ok: false,
+      note: 'not tested: no active connections for provider deepseek',
+      connectionId: 'c9',
+    })
+    assert.notStrictEqual(v.status, 'error')
+    assert.match(v.error ?? '', /not tested/)
+    assert.strictEqual(v.connectionId, 'c9')
+  })
+  test('a real failure with an error keeps the error', () => {
+    const v = parseModelTestVerdict({ ok: false, error: 'HTTP 500: boom', note: 'ignored' })
+    assert.strictEqual(v.status, 'error')
+    assert.strictEqual(v.error, 'HTTP 500: boom')
+  })
+})
+
 // L-1b: a passing probe that reports another account for the model still parked
 // must not render as a plain green badge. The backend sets locked+lockedUntil;
 // the SPA has to surface it on the verdict so the operator sees the cooldown.
@@ -209,6 +230,24 @@ describe('parseModelTestVerdict locked sibling', () => {
   })
   test('stays a plain green badge with no locked sibling', () => {
     const v = parseModelTestVerdict({ ok: true, connectionId: 'conn-ok' })
+    assert.strictEqual(v.status, 'ok')
+    assert.strictEqual(v.error, null)
+  })
+})
+
+// A 499/504 with an empty body is inconclusive (the upstream hung, the proxy cut
+// it off), not a hard model failure. The backend reports it as ok+note; the SPA
+// must surface the note so the operator sees "unverified" instead of a plain
+// green badge.
+describe('parseModelTestVerdict inconclusive note', () => {
+  test('surfaces an inconclusive note on an ok verdict', () => {
+    const v = parseModelTestVerdict({ ok: true, note: 'inconclusive (no response body)' })
+    assert.strictEqual(v.status, 'ok')
+    assert.match(v.error ?? '', /inconclusive/)
+    assert.match(v.error ?? '', /unverified/)
+  })
+  test('a plain ok with no note stays a clean green badge', () => {
+    const v = parseModelTestVerdict({ ok: true })
     assert.strictEqual(v.status, 'ok')
     assert.strictEqual(v.error, null)
   })

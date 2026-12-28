@@ -5,13 +5,15 @@
 // disables a model that has failed often enough to be considered dead — then
 // re-enables it once a probe succeeds again.
 //
-// The loop is deliberately narrow about what it touches. It probes only models
-// that already have a history (a manual probe verdict, or a previous failure),
-// so a fresh install with a hundred-model provider costs nothing until the
-// operator asks about a model. It disables only on repeated failure, so one
-// transient 502 does not take a working model off the listing. And it
-// re-enables only what it disabled itself, never what an operator switched off
-// by hand — an operator's decision outranks the scheduler's.
+// The loop is deliberately narrow about what it touches. Its candidate list is
+// what keeps it cheap: the caller lists only models an operator imported or
+// pinned, never the whole static catalogue, so a fresh install probes nothing
+// on a provider nobody configured. ScopeHistory probes that whole candidate
+// list; ScopeFailed narrows it to rows already carrying a failure or a block.
+// It disables only on repeated failure, so one transient 502 does not take a
+// working model off the listing. And it re-enables only what it disabled
+// itself, never what an operator switched off by hand — an operator's decision
+// outranks the scheduler's.
 package modelhealth
 
 import (
@@ -25,14 +27,14 @@ import (
 type Scope string
 
 const (
-	// ScopeHistory probes models that already carry a verdict — the ones a
-	// manual Test button or an earlier pass has looked at. This is the
-	// default: it costs nothing on a fresh install and covers everything the
-	// operator has shown interest in.
+	// ScopeHistory probes every model the candidate lister returns. This is
+	// the default: the lister already limits the set to models an operator
+	// imported or pinned, so there is nothing to watch beyond it.
 	ScopeHistory Scope = "history"
 	// ScopeFailed probes only models whose last verdict was a failure or a
 	// block. Cheaper than ScopeHistory and re-enables sooner, but a model
-	// nobody has probed yet is never watched.
+	// nobody has probed yet is let through once so it can acquire a first
+	// verdict.
 	ScopeFailed Scope = "failed"
 )
 
@@ -106,7 +108,7 @@ func (c Config) Interval() time.Duration {
 }
 
 // FailureThreshold returns the configured threshold, clamped into range. A
-// stored 1 is raised to the minimum rather than honoured: the point of the
+// stored 1 is raised to the default rather than honoured: the point of the
 // threshold is that one error is not enough.
 func (c Config) FailureThreshold() int {
 	if c.Threshold < MinThreshold {
@@ -237,9 +239,10 @@ type Failures struct {
 	// guessing.
 	ResetAt string `json:"resetAt,omitempty"`
 	// EverProbed records that this model has been probed at least once, by
-	// the scheduler or by a manual Test. It is what makes the "failed" scope
-	// reachable: a row that has never been probed is let through once, so it
-	// can acquire the first failure that puts it on the watch list.
+	// the scheduler. It is what makes the "failed" scope reachable: a row that
+	// has never been probed is let through once, so it can acquire the first
+	// failure that puts it on the watch list. A manual dashboard Test does not
+	// write this row (it runs outside this package), so it does not seed it.
 	EverProbed bool `json:"everProbed,omitempty"`
 }
 

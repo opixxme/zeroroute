@@ -26,9 +26,35 @@ func (r *Repo) updateSettings(merge func(existing map[string]any) error) error {
 	settingsWriteMu.Lock()
 	defer settingsWriteMu.Unlock()
 
-	existing, err := r.GetSettingsRaw()
+	before, after, err := r.commitSettings(merge)
 	if err != nil {
-		return fmt.Errorf("update settings: %w", err)
+		return err
+	}
+	// History uses the pool too. Return the dedicated connection first.
+	r.recordSettingsHistoryDiff(before, after)
+	return nil
+}
+
+func (r *Repo) commitSettings(merge func(map[string]any) error) (map[string]any, map[string]any, error) {
+	ctx := context.Background()
+	conn, err := r.db.Conn(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("update settings: %w", err)
+	}
+	defer func() { _ = conn.Close() }()
+	// Reserve SQLite's writer lock before reading, including across CLI processes.
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return nil, nil, fmt.Errorf("begin settings write: %w", err)
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_, _ = conn.ExecContext(ctx, "ROLLBACK")
+		}
+	}()
+	existing, err := readSettingsRow(conn.QueryRowContext(ctx, `SELECT data FROM settings WHERE id = 1`))
+	if err != nil {
+		return nil, nil, fmt.Errorf("update settings: %w", err)
 	}
 	// Settings history (E3): snapshot the pre-merge state BEFORE the merge
 	// mutates it, so the diff lands per changed key.
@@ -38,25 +64,28 @@ func (r *Repo) updateSettings(merge func(existing map[string]any) error) error {
 	}
 
 	if err := merge(existing); err != nil {
-		return err
+		return nil, nil, err
 	}
 
 	b, err := json.Marshal(existing)
 	if err != nil {
-		return fmt.Errorf("marshal settings data: %w", err)
+		return nil, nil, fmt.Errorf("marshal settings data: %w", err)
 	}
-	r.recordSettingsHistoryDiff(before, existing)
 	// The write carries no request context: a settings save that is cancelled
 	// with the caller leaves the operator with a half-applied change, and the
 	// statement itself is atomic.
-	if _, err := r.db.ExecContext(
-		context.Background(),
+	if _, err := conn.ExecContext(
+		ctx,
 		`INSERT INTO settings (id, data) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data`,
 		string(b),
 	); err != nil {
-		return fmt.Errorf("update settings raw: %w", err)
+		return nil, nil, fmt.Errorf("update settings raw: %w", err)
 	}
-	return nil
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+		return nil, nil, fmt.Errorf("commit settings write: %w", err)
+	}
+	committed = true
+	return before, existing, nil
 }
 
 // SetAutoUpdate updates the autoUpdate flag in the settings table.
@@ -102,6 +131,68 @@ func (r *Repo) SetProviderStrategy(provider string, strat ProviderStrategy) erro
 
 		currentMap[provider] = entry
 		existing["providerStrategies"] = currentMap
+		return nil
+	})
+}
+
+// DeleteComboStrategy removes one combo's strategy entry. It is the cleanup a
+// rename or delete owes: the map is keyed by combo NAME, so an entry left
+// behind is inherited by the next combo that takes the old name.
+func (r *Repo) DeleteComboStrategy(comboName string) error {
+	if comboName == "" {
+		return nil
+	}
+	return r.updateSettings(func(existing map[string]any) error {
+		currentMap, _ := existing["comboStrategies"].(map[string]any)
+		if currentMap == nil {
+			return nil
+		}
+		delete(currentMap, comboName)
+		existing["comboStrategies"] = currentMap
+		return nil
+	})
+}
+
+// UpdateSettingsRawMergingComboStrategies is UpdateSettingsRaw except that a
+// comboStrategies value is merged per combo into the stored map instead of
+// replacing it. A null (or empty object) entry removes that combo's entry, so
+// deletion stays expressible while two tabs editing different combos no longer
+// overwrite each other. Every other key behaves exactly like UpdateSettingsRaw.
+func (r *Repo) UpdateSettingsRawMergingComboStrategies(updates map[string]any) error {
+	return r.updateSettings(func(existing map[string]any) error {
+		patch, hasStrategies := updates["comboStrategies"]
+		for k, v := range updates {
+			if k == "comboStrategies" {
+				continue
+			}
+			existing[k] = v
+		}
+		if !hasStrategies {
+			return nil
+		}
+		incoming, ok := patch.(map[string]any)
+		if !ok {
+			// Not a map: keep the historical replace semantics for a shape the
+			// merge cannot read rather than silently dropping the write.
+			existing["comboStrategies"] = patch
+			return nil
+		}
+		current, _ := existing["comboStrategies"].(map[string]any)
+		if current == nil {
+			current = make(map[string]any)
+		}
+		for name, entry := range incoming {
+			if entry == nil {
+				delete(current, name)
+				continue
+			}
+			if m, isMap := entry.(map[string]any); isMap && len(m) == 0 {
+				delete(current, name)
+				continue
+			}
+			current[name] = entry
+		}
+		existing["comboStrategies"] = current
 		return nil
 	})
 }

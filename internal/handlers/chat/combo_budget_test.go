@@ -137,3 +137,58 @@ func TestComboBudgetGateNilRepo(t *testing.T) {
 		t.Errorf("nil repo intervened: blocked=%v got=%v", blocked, got)
 	}
 }
+
+// TestNormalizeComboName pins C1: a "(level)" suffix and a "[1m]" context
+// marker are request overrides, not part of the combo's name.
+func TestNormalizeComboName(t *testing.T) {
+	cases := map[string]string{
+		"mycombo":           "mycombo",
+		"mycombo(high)":     "mycombo",
+		"mycombo[1m]":       "mycombo",
+		"mycombo(high)[1m]": "mycombo",
+	}
+	for in, want := range cases {
+		if got := normalizeComboName(in); got != want {
+			t.Errorf("normalizeComboName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestComboBudgetGateAppliesToSuffixedComboName pins the consequence: a
+// breached combo must still answer 402 when the client addressed it with a
+// thinking suffix, because the budget lookup is keyed by the resolved name.
+func TestComboBudgetGateAppliesToSuffixedComboName(t *testing.T) {
+	repo := comboBudgetTestSetup(t, 1_000_000, budget.PeriodTotal)
+	stampComboSpend(t, repo, "n3-budgeted", 2.0)
+	h := &ChatHandler{Repo: repo}
+	rec := httptest.NewRecorder()
+	h.handleComboFallback(context.Background(), rec,
+		[]byte(`{"model":"n3-budgeted(high)","messages":[{"role":"user","content":"hi"}]}`),
+		[]string{"openai/gpt-4o-mini"}, "fallback", false, false, "n3-budgeted(high)", 1)
+	if rec.Code != 402 {
+		t.Fatalf("status = %d, want 402 (budget scored on the resolved combo name)", rec.Code)
+	}
+}
+
+// TestResolveComboRoutingKeepsGlobalLimitForPartialEntry pins C6: an entry that
+// sets only (say) a judge model must not reset the sticky limit to the
+// hardcoded 1 and shadow the global value.
+func TestResolveComboRoutingKeepsGlobalLimitForPartialEntry(t *testing.T) {
+	database, cleanup := setupChatTestDB(t)
+	t.Cleanup(cleanup)
+	repo := db.NewRepo(database)
+	if err := repo.UpdateSettingsRaw(map[string]any{
+		"comboStrategies":            map[string]any{"c1": map[string]any{"judgeModel": "j1"}},
+		"comboStickyRoundRobinLimit": 5,
+	}); err != nil {
+		t.Fatalf("UpdateSettingsRaw: %v", err)
+	}
+	h := NewChatHandler(repo)
+	strategy, sticky, judge := h.resolveComboRouting("c1", "fallback")
+	if sticky != 5 {
+		t.Errorf("stickyLimit = %d, want the global 5", sticky)
+	}
+	if strategy != "fallback" || judge != "j1" {
+		t.Errorf("strategy/judge = %q/%q, want fallback/j1", strategy, judge)
+	}
+}

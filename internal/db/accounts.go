@@ -252,6 +252,12 @@ func (r *Repo) ResetConnectionHealthState(connID string) error {
 	if err := json.Unmarshal([]byte(rawData), &dataMap); err != nil {
 		return err
 	}
+	// A `data` column holding the JSON literal `null` unmarshals without error
+	// and leaves the map nil, so the reset writes below would panic. Report it
+	// like any other unreadable blob rather than inventing a data object.
+	if dataMap == nil {
+		return fmt.Errorf("reset connection health state %s: data is not a JSON object", connID)
+	}
 
 	dataMap["errorCode"] = nil
 	dataMap["rateLimitedUntil"] = nil

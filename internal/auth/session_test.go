@@ -106,6 +106,50 @@ func TestLoginLimiterLocksAfterFiveFails(t *testing.T) {
 	}
 }
 
+// TestListAndUnlockLoginLockouts proves the Admin security center's lockout
+// view: locked buckets are listed with their lock state, and UnlockLoginIP
+// lifts the lock immediately.
+func TestListAndUnlockLoginLockouts(t *testing.T) {
+	ResetLoginLimiter()
+	const ip = "lockout-list-test"
+	for range 5 {
+		RecordLoginFail(ip)
+	}
+	locked, _ := LoginLocked(ip)
+	if !locked {
+		t.Fatal("bucket must be locked before the list check")
+	}
+	found := false
+	for _, l := range ListLoginLockouts() {
+		if l.IP == ip {
+			found = true
+			// Fails reads 0 here by design: RecordLoginFail resets the
+			// counter when the lock engages.
+			if !l.Locked || l.Fails != 0 || l.LockLevel == 0 {
+				t.Errorf("lockout row = %+v, want locked with 0 fails (counter reset) and a lock level", l)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("locked bucket missing from ListLoginLockouts")
+	}
+	if !UnlockLoginIP(ip) {
+		t.Fatal("UnlockLoginIP must report the bucket existed")
+	}
+	if locked, _ := LoginLocked(ip); locked {
+		t.Fatal("bucket must be unlocked after UnlockLoginIP")
+	}
+	if UnlockLoginIP(ip) {
+		t.Error("second UnlockLoginIP must report no bucket existed")
+	}
+	for _, l := range ListLoginLockouts() {
+		if l.IP == ip {
+			t.Errorf("unlocked bucket still listed: %+v", l)
+		}
+	}
+	ResetLoginLimiter()
+}
+
 func TestLoginClientIPIgnoresSpoofedHeaders(t *testing.T) {
 	ResetLoginLimiter()
 	req := httptest.NewRequest(http.MethodPost, "/api/auth/login", nil)

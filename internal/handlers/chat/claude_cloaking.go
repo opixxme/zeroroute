@@ -164,6 +164,10 @@ func applyClaudeCloaking(body []byte, apiKey, sessionID string) []byte {
 	if err := json.Unmarshal(body, &req); err != nil {
 		return body
 	}
+	// `null` unmarshals without error and leaves req nil; the writes below would panic.
+	if req == nil {
+		return body
+	}
 
 	// cch: first 5 hex chars of sha256 over the pre-injection body.
 	cchSum := sha256.Sum256(body)

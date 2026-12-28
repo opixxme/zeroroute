@@ -260,6 +260,12 @@ func (r *Repo) ListProxyPools() ([]map[string]any, error) {
 		if err := json.Unmarshal([]byte(dataStr), &poolData); err != nil {
 			poolData = make(map[string]any)
 		}
+		// A `data` column holding the JSON literal `null` unmarshals without
+		// error and leaves the map nil, so the fields below would panic. Start
+		// from an empty map, exactly as the unmarshal-error path above does.
+		if poolData == nil {
+			poolData = make(map[string]any)
+		}
 		poolData["id"] = id
 		poolData["isActive"] = (isActiveInt == 1)
 		poolData["testStatus"] = testStatus.String

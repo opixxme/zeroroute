@@ -36,7 +36,9 @@ func TestApiKeyPagePreservesLegacySanitizationAndPolicy(t *testing.T) {
 	if rec := doJSON(t, router, http.MethodPut, "/api/keys/"+hashedID, planBody(map[string]any{"planId": planID})); rec.Code != http.StatusOK {
 		t.Fatalf("assign plan: %d: %s", rec.Code, rec.Body.String())
 	}
-	if _, err := repo.RawDB().Exec(`UPDATE apiKeys SET rateLimitRpm = 17, tokenQuota = 1000, requestLimit = 5, permissions = '{"chat":true}' WHERE id = ?`, hashedID); err != nil {
+	if _, err := repo.RawDB().Exec(`UPDATE apiKeys SET rateLimitRpm = 17, tokenQuota = 1000, requestLimit = 5,
+		rateLimitRPH = 42, rateLimitRPD = 91, rollingTokenQuota = 700, rollingTokenQuotaWindow = '7d',
+		permissions = '{"chat":true}' WHERE id = ?`, hashedID); err != nil {
 		t.Fatal(err)
 	}
 	for _, privileged := range []bool{true, false} {
@@ -90,6 +92,14 @@ func TestApiKeyPagePreservesLegacySanitizationAndPolicy(t *testing.T) {
 				}
 			}
 			access, ok := byID[hashedID]["access"].(map[string]any)
+			for field, want := range map[string]any{
+				"rateLimitRph": float64(42), "rateLimitRpd": float64(91),
+				"rollingTokenQuota": float64(700), "rollingTokenQuotaWindow": "7d",
+			} {
+				if got := byID[hashedID][field]; got != want {
+					t.Errorf("%s = %v, want %v", field, got, want)
+				}
+			}
 			if !ok || access["restricted"] != true || len(access["allow"].([]any)) != 2 {
 				t.Errorf("effective own/plan union = %v", access)
 			}

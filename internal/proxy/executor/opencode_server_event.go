@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"zrouterx/proxy/internal/proxy"
 )
@@ -41,6 +42,9 @@ type opencodeServerBus struct {
 	subs      map[chan opencodeServerEvent]struct{}
 	err       error
 	readyOnce sync.Once
+	// dropped counts events shed because a subscriber's buffer was full. A
+	// slow dashboard reader is the intended degradation, not a bus-wide stall.
+	dropped atomic.Uint64
 }
 
 var (
@@ -175,11 +179,24 @@ func (b *opencodeServerBus) fanout(event opencodeServerEvent) {
 		select {
 		case ch <- event:
 		default:
+			// Subscriber buffer is full: drop the oldest queued event to make
+			// room, and count the drop. The previous shape retried a blocking
+			// send while holding b.mu, so one stalled consumer would wedge the
+			// bus (and every other subscriber's fanout) for the process
+			// lifetime. A slow dashboard reader is exactly the case the buffer
+			// exists to absorb; losing the oldest event is the correct
+			// degradation rather than a bus-wide stall.
 			select {
 			case <-ch:
+				b.dropped.Add(1)
 			default:
 			}
-			ch <- event
+			select {
+			case ch <- event:
+			default:
+				// Still full (a racing reader): drop the newest too and count it.
+				b.dropped.Add(1)
+			}
 		}
 	}
 }

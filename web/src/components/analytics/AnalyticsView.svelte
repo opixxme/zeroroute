@@ -55,8 +55,9 @@
   // The initial value is read once, on purpose: `tab` is the tab the router
   // resolved on mount, and re-reading it later would yank the user off a
   // section they picked after a browser-back navigation restored the old path.
+  const linkedDetails = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('section') === 'details'
   // svelte-ignore state_referenced_locally
-  let section = $state<UsageSection>(USAGE_SECTION_BY_TAB[tab] ?? 'overview')
+  let section = $state<UsageSection>(tab === 'analytics' && linkedDetails ? 'details' : USAGE_SECTION_BY_TAB[tab] ?? 'overview')
   let period = $state<Period>(storedPeriod('usage', 'today'))
   $effect(() => rememberPeriod('usage', period))
   // R5: a week-or-longer period polls slower. The derived is a string so the

@@ -492,7 +492,14 @@ func buildPlan(models []string, rules []Rule, candidates []Candidate) (*plan, er
 		capped := false
 		if r.MaxMembers > 0 && len(desired) > r.MaxMembers {
 			kept := make([]string, 0, r.MaxMembers)
+			// The cap is a hard bound, including when the combo already holds
+			// more matches than it: the first loop keeps present members ahead
+			// of new ones but must still stop at the cap, or a combo that grew
+			// past it before the rule was tightened never shrinks.
 			for _, id := range desired {
+				if len(kept) >= r.MaxMembers {
+					break
+				}
 				if presentCanonical[id] {
 					kept = append(kept, id)
 				}

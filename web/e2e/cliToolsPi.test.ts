@@ -29,7 +29,7 @@ import { startDashboard, type Dashboard } from './harness'
  * not readable from the dashboard. */
 const AGENTS = [
   { card: 'Pi', id: 'pi', configPath: '.pi/agent/models.json', credentialLine: '<your-zeroroute-api-key>' },
-  { card: 'Oh My Pi', id: 'omp', configPath: '.omp/agent/models.yml', credentialLine: 'ZROUTERX_API_KEY' },
+  { card: 'Oh My Pi', id: 'omp', configPath: '.omp/agent/models.yml', credentialLine: 'ZEROROUTE_API_KEY' },
 ] as const
 
 let app: Dashboard

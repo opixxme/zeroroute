@@ -95,7 +95,7 @@ const gatewayActivityQuery = `SELECT
 // request/failure counters use the durable UTC daily rollup, which is updated
 // even when request-detail logging is off. The trend and recent errors use the
 // retained logs and may omit failures when logging is off or retention expires.
-func (r *Repo) GetGatewayActivity(ctx context.Context, now time.Time) (GatewayActivity, error) {
+func (r *Repo) GetGatewayActivity(ctx context.Context, now time.Time, errorWindow time.Duration) (GatewayActivity, error) {
 	now = now.UTC().Truncate(time.Second)
 	start := now.Add(-24 * time.Hour)
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).Format(gatewayTimestampLayout)
@@ -139,7 +139,8 @@ func (r *Repo) GetGatewayActivity(ctx context.Context, now time.Time) (GatewayAc
 	if err != nil {
 		return GatewayActivity{}, err
 	}
-	errors, err := r.db.QueryContext(ctx, recentErrorQuery, floor, end)
+	errorFloor := now.Add(-errorWindow).Format(gatewayTimestampLayout)
+	errors, err := r.db.QueryContext(ctx, recentErrorQuery, errorFloor, end)
 	if err != nil {
 		return GatewayActivity{}, fmt.Errorf("query gateway recent errors: %w", err)
 	}

@@ -198,6 +198,14 @@ jobs:
       - name: Build all platforms
         run: make cross
 
+      - name: Verify portable Linux amd64 binary before publication
+        run: |
+          set -euo pipefail
+          metadata=$(go version -m ./zrouterx-linux-amd64)
+          grep -Eq 'build[[:space:]]+CGO_ENABLED=0$' <<< "$metadata"
+          grep -Eq 'build[[:space:]]+GOAMD64=v1$' <<< "$metadata"
+          ./zrouterx-linux-amd64 --help >/dev/null
+
       - name: Generate changelog
         run: |
           set -euo pipefail

@@ -231,7 +231,7 @@ endif
 CROSS_BIN := zrouterx
 
 cross-linux-amd64:
-	@$(MAKE) --no-print-directory cross-one CROSS_OS=linux CROSS_ARCH=amd64 OUT=$(CROSS_BIN)-linux-amd64
+	@$(MAKE) --no-print-directory cross-one CGO_ENABLED=0 GOAMD64=v1 CROSS_OS=linux CROSS_ARCH=amd64 OUT=$(CROSS_BIN)-linux-amd64
 
 cross-linux-arm64:
 	@$(MAKE) --no-print-directory cross-one CROSS_OS=linux CROSS_ARCH=arm64 OUT=$(CROSS_BIN)-linux-arm64

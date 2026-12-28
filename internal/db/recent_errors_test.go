@@ -22,7 +22,7 @@ func TestGatewayRecentErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	activity, err := r.GetGatewayActivity(t.Context(), time.Date(2026, 12, 27, 13, 0, 0, 0, time.UTC))
+	activity, err := r.GetGatewayActivity(t.Context(), time.Date(2026, 12, 27, 13, 0, 0, 0, time.UTC), 24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,6 +33,24 @@ func TestGatewayRecentErrors(t *testing.T) {
 	b, err := json.Marshal(rows)
 	if err != nil || strings.Contains(string(b), "SECRET") {
 		t.Fatal("unexpected error payload")
+	}
+}
+
+func TestGatewayRecentErrorsWindow(t *testing.T) {
+	r := openEphemeralSchemaDB(t)
+	now := time.Date(2026, 12, 27, 13, 0, 0, 0, time.UTC)
+	for _, age := range []int{0, 15, 16, 60, 360, 1440, 1441} {
+		stamp := now.Add(-time.Duration(age) * time.Minute).Format(gatewayTimestampLayout)
+		if _, err := r.db.Exec(`INSERT INTO requestDetails(id,timestamp,provider,model,connectionId,status,data)
+		 VALUES(?,?,'p','m','c','error','{}')`, stamp, stamp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for minutes, want := range map[int]int{15: 1, 60: 3, 360: 4, 1440: 5} {
+		a, err := r.GetGatewayActivity(t.Context(), now, time.Duration(minutes)*time.Minute)
+		if err != nil || len(a.RecentErrors) != 1 || a.RecentErrors[0].Count != want || len(a.Traffic) != 24 {
+			t.Fatalf("%dm: expected %d grouped failures, got %+v (%v)", minutes, want, a.RecentErrors, err)
+		}
 	}
 }
 
@@ -58,7 +76,7 @@ func TestGatewayRecentErrorsSample(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	activity, err := r.GetGatewayActivity(t.Context(), time.Date(2026, 12, 27, 13, 0, 0, 0, time.UTC))
+	activity, err := r.GetGatewayActivity(t.Context(), time.Date(2026, 12, 27, 13, 0, 0, 0, time.UTC), 24*time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}

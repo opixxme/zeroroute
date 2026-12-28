@@ -30,8 +30,8 @@ func TestDetectChannel_Matrix(t *testing.T) {
 		whyContain string
 	}{
 		{"packaged release binary", "1.9.16", okExec, false, ChannelBinary, "packaged"},
-		{"npm marker wins over everything", "1.9.16", okExec, true, ChannelNpm, "ZROUTERX_NPM_INSTALL"},
-		{"npm marker wins over a dev version", "", goRunExec, true, ChannelNpm, "ZROUTERX_NPM_INSTALL"},
+		{"npm marker wins over everything", "1.9.16", okExec, true, ChannelNpm, "ZEROROUTE_NPM_INSTALL"},
+		{"npm marker wins over a dev version", "", goRunExec, true, ChannelNpm, "ZEROROUTE_NPM_INSTALL"},
 		{"empty version means no version metadata", "", okExec, false, ChannelDev, "version metadata"},
 		{"-dev suffix means source build", "1.9.17-dev", okExec, false, ChannelDev, "-dev"},
 		{"go run executable is a source build", "1.9.16", goRunExec, false, ChannelDev, "go run"},

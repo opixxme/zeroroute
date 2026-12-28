@@ -91,11 +91,11 @@ The banner shows the asset the operator's browser should download, from
 
 | User-Agent platform | Asset name |
 |---|---|
-| Windows | `zrouterx-windows-amd64.exe` |
-| macOS (`Macintosh`/`Mac OS X`) | `zrouterx-darwin-arm64` |
-| everything else (Linux/Android/X11, unknown) | `zrouterx-linux-amd64` |
+| Windows | `zeroroute-windows-amd64.exe` |
+| macOS (`Macintosh`/`Mac OS X`) | `zeroroute-darwin-arm64` |
+| everything else (Linux/Android/X11, unknown) | `zeroroute-linux-amd64` |
 
-Convention: `zrouterx-{goos}-{goarch}` + `.exe` on Windows. These are raw
+Convention: `zeroroute-{goos}-{goarch}` + `.exe` on Windows. Identical legacy assets remain available for older installers. These are raw
 executables, not tarballs. The names match `make cross`, `install.sh`,
 `install.ps1`, and `.github/workflows/release.yml`; the dashboard test checks
 every advertised name against the workflow's upload list. The server-side
@@ -123,7 +123,7 @@ auto-apply cycle (`StartBackgroundCheck`), both writing the same cache.
 
 `updater.DetectDistChannel()` classifies the build (first match wins):
 
-1. `ZROUTERX_NPM_INSTALL=1` in the environment → **npm**. Bagian B's npm
+1. `ZEROROUTE_NPM_INSTALL=1` (legacy alias `ZROUTERX_NPM_INSTALL`) in the environment → **npm**. Bagian B's npm
    package bin wrapper must export this before exec'ing the Go binary.
 2. `CurrentVersion` empty or `-dev`-suffixed → **dev** (no version metadata).
 3. Executable path inside the Go build cache (`go run`) → **dev**.
@@ -133,7 +133,7 @@ Banner behavior per channel (`web/src/components/UpdateBanner.svelte`):
 
 - **binary** — "Update now" opens `releaseUrl` (only if trusted, §1) and the
   banner shows the per-OS asset name + `sha256` when present. No
-  auto-download; `zrouterx update` remains the install path.
+  auto-download; `zeroroute update` remains the install path.
 - **npm** — static monospace command `npm i -g @opixxme/zeroroute@latest` + copy
   button. The package name **`@opixxme/zeroroute`** is fixed in
   `updateBanner.ts` (`NPM_PACKAGE_CMD`); the release workflow publishes it
@@ -170,7 +170,7 @@ gh release delete vX.Y.Z --repo opixxme/zeroroute --cleanup-tag --yes
 desired "no update offered" state.
 
 **2. Rewind the manifest** (`version.json` on `main` is what
-`zrouterx update` and the banner poll first — deleting the release does not
+`zeroroute update` and the banner poll first — deleting the release does not
 touch it):
 
 ```sh
@@ -181,7 +181,7 @@ Until this is pushed, every install still sees the bad version as "latest"
 from raw.githubusercontent.com even though its release page is gone — never
 skip this step.
 
-**3. npm** (wrapper `@opixxme/zeroroute`, installing the `zrouterx` executable, + platform packages
+**3. npm** (wrapper `@opixxme/zeroroute`, exposing `zeroroute` and its legacy alias, + platform packages
 `@opixxme/zeroroute-<os>-<arch>`):
 
 - Within 72h of publish: `npm unpublish --force <pkg>@<version>` per package.
@@ -208,5 +208,5 @@ manifest untouched (test versions never enter `version.json`).
 *Bagian A (this repo): channel detection, check scheduler, banner UI, debug
 endpoint, tests, screenshots (`audit-screens-updater/`, local-only). Bagian B
 owns: creating the GitHub repo + version.json + releases with the asset names
-above, the npm package + wrapper that sets `ZROUTERX_NPM_INSTALL=1`, and any
+above, the npm package + wrapper that sets `ZEROROUTE_NPM_INSTALL=1`, and any
 release automation.*

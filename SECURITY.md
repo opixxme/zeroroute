@@ -15,7 +15,7 @@ API, or the updater are treated as security issues.
 
 Please include, when possible:
 
-- Affected version (`zrouterx version`) and platform.
+- Affected version (`zeroroute version`) and platform.
 - A minimal reproduction (curl command, config, or dashboard flow).
 - Impact assessment — what an attacker gains (auth bypass, credential
   extraction, SSRF, RCE, …).
@@ -56,7 +56,7 @@ the latest stable release.
   guard, CVE-2026-56679).
 - Login rate limiting: 5 failed attempts lock the source; forwarded client-IP
   headers are only trusted from `TRUST_PROXY` / `TRUSTED_PROXIES` ranges (or a
-  `ZROUTERX_PEER_TOKEN`-presenting front proxy).
+  `ZEROROUTE_PEER_TOKEN`-presenting front proxy).
 - Provider URLs on loopback/private ranges are rejected unless
   `ALLOW_PRIVATE_PROVIDER_URLS` is set; web-session executors are gated behind
   `ENABLE_WEB_EXECUTORS=true` (off by default).

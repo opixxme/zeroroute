@@ -129,7 +129,7 @@ func (h *DashboardHandler) HandleListAuditLogs(w http.ResponseWriter, r *http.Re
 	if strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("format")), "csv") {
 		stamp := time.Now().UTC().Format("2006-01-02")
 		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="zrouterx-audit-%s.csv"`, stamp))
+		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="zeroroute-audit-%s.csv"`, stamp))
 		writeAuditCSV(w, entries)
 		return
 	}

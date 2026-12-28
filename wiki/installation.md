@@ -6,11 +6,6 @@ section: Getting Started
 
 # Installation
 
-> **Not published yet.** No ZeroRoute release has been published. The npm and
-> script-installer sections below are **future, post-publication** install
-> paths — they do not work until the release workflow publishes fork binaries
-> and their SHA-256 checksums. **Build from source** to install today.
-
 ## Build from source (current)
 
 Prerequisites: Go 1.27 and Bun 1.x (the dashboard is embedded into the binary, so build web first).
@@ -22,7 +17,7 @@ make web-build   # bun install --frozen-lockfile && bun run build
 make build       # embeds VERSION into the Go binary
 ```
 
-## npm (future, after first release)
+## npm (only if the package is published)
 
 ```bash
 npm install -g @opixxme/zeroroute
@@ -30,7 +25,7 @@ npm install -g @opixxme/zeroroute
 
 The launcher installs the right binary for your OS automatically (Windows, macOS Intel/Apple Silicon, Linux x64/ARM64). Requires Node.js **>= 18**; the gateway binary itself is a single Go executable with no runtime dependencies.
 
-## Alternative — script installer (future, after first release; same binaries)
+## Alternative — script installer (same binaries)
 
 ```bash
 # macOS / Linux
@@ -57,28 +52,28 @@ No flags required:
 ## Running
 
 ```bash
-zrouterx              # run in the foreground
+zeroroute              # run in the foreground
 curl http://localhost:20128/health
-zrouterx version
+zeroroute version
 ```
 
 Override only when you need something different (`PORT`, `DATA_DIR`/`DB_PATH` — there are no `--port` flags):
 
 ```bash
-PORT=20129 zrouterx
-DATA_DIR=/srv/9router zrouterx
-DB_PATH=/srv/9router/data.sqlite zrouterx
-HOST=127.0.0.1 zrouterx
+PORT=20129 zeroroute
+DATA_DIR=/srv/9router zeroroute
+DB_PATH=/srv/9router/data.sqlite zeroroute
+HOST=127.0.0.1 zeroroute
 ```
 
 ## Background mode
 
 ```bash
-zrouterx start          # same as: zrouterx --background   (or -d)
-zrouterx status         # pid, dashboard, log
-zrouterx restart
-zrouterx logs -n 100
-zrouterx stop
+zeroroute start          # same as: zeroroute --background   (or -d)
+zeroroute status         # pid, dashboard, log
+zeroroute restart
+zeroroute logs -n 100
+zeroroute stop
 ```
 
 The detached process records itself in `DATA_DIR/run/gateway.pid` and writes its
@@ -87,17 +82,17 @@ refuses instead of fighting over the port.
 
 > Windows stops the process with `TerminateProcess` instead of `SIGTERM`, so
 > `stop` skips the graceful drain; use the dashboard's Shutdown button or
-> `zrouterx restart` when you want in-flight streams to finish first.
+> `zeroroute restart` when you want in-flight streams to finish first.
 
 ## Start on boot
 
 ```bash
-zrouterx service install     # systemd user unit, launchd agent, OpenRC/runit service, cron @reboot, or Windows logon task
-zrouterx service status
-zrouterx service start
-zrouterx service restart
-zrouterx service stop
-zrouterx service uninstall
+zeroroute service install     # systemd user unit, launchd agent, OpenRC/runit service, cron @reboot, or Windows logon task
+zeroroute service status
+zeroroute service start
+zeroroute service restart
+zeroroute service stop
+zeroroute service uninstall
 ```
 
 `install` picks the native backend for the host. systemd, launchd, and cron all
@@ -109,16 +104,12 @@ pick `--backend cron`), and on Windows install registers a scheduled task via
 
 ## Docker
 
-> **Not published yet.** The `ghcr.io/opixxme/zeroroute:latest` and `:exp` tags
-> are **future, post-publication**. Build from source until the first container
-> release is published.
-
 For container port publishing, explicitly set `HOST=0.0.0.0` inside the
 container; the default loopback listener is not reachable through a published
 port. Require strong dashboard authentication before allowing network access.
 
 ```bash
-docker run -d --name zrouterx --restart unless-stopped \
+docker run -d --name zeroroute --restart unless-stopped \
   -p 20128:20128 -v "$HOME/.9router:/data" \
   -e PORT=20128 -e DATA_DIR=/data -e HOST=0.0.0.0 \
   -e INITIAL_PASSWORD=your-secure-password \
@@ -138,7 +129,7 @@ containers, separate from `latest`.
   password. Either:
   1. Set `INITIAL_PASSWORD` on launch (recommended):
      ```bash
-     INITIAL_PASSWORD="your-secure-password" zrouterx
+     INITIAL_PASSWORD="your-secure-password" zeroroute
      ```
   2. Or access via SSH port-forwarding first:
      ```bash

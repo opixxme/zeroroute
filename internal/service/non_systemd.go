@@ -33,11 +33,11 @@ var (
 )
 
 // renderOpenRCScript renders the OpenRC service script. It supervises the
-// gateway directly instead of forking a `zrouterx start` daemon, so there
+// gateway directly instead of forking a `zeroroute start` daemon, so there
 // is exactly one supervisor and one pid file owner.
 func renderOpenRCScript(exe string, args []string) string {
 	return "#!/sbin/openrc-run\n" +
-		"# ZeroRoute gateway — managed by `zrouterx service install/uninstall`.\n" +
+		"# ZeroRoute gateway — managed by `zeroroute service install/uninstall`.\n" +
 		"description=\"ZeroRoute AI API proxy gateway\"\n" +
 		"command=" + quoteArg(exe) + "\n" +
 		"command_args=\"" + openRCArgs(args) + "\"\n" +
@@ -127,7 +127,7 @@ func runitTarget() string {
 // process in the foreground.
 func renderRunitRun(exe string, args []string) string {
 	return "#!/bin/sh\n" +
-		"# ZeroRoute gateway — managed by `zrouterx service install/uninstall`.\n" +
+		"# ZeroRoute gateway — managed by `zeroroute service install/uninstall`.\n" +
 		"exec " + commandLine(exe, args) + "\n"
 }
 

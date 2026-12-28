@@ -102,7 +102,7 @@ docker_image="${DOCKER_IMAGE:-ghcr.io/opixxme/zeroroute}"
 # A prerelease must not read like a stable install: it is absent from `latest`,
 # so anyone pulling `latest` still gets the previous version.
 if echo "$TAG" | grep -q -- '-'; then
-  headline="🧪 Experimental build — not on latest, and 'zrouterx update' will not offer it to a stable install."
+  headline="🧪 Experimental build — not on latest, and 'zeroroute update' will not offer it to a stable install."
 else
   headline="✅ Stable release"
 fi

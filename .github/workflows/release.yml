@@ -107,7 +107,7 @@ jobs:
             *-*)
               CHANNEL=experimental
               PRERELEASE=true
-              # version.json is the manifest `zrouterx update` polls from the
+              # version.json is the manifest `zeroroute update` polls from the
               # main branch, and checkManifest offers whatever it names. An
               # experimental version sitting in it is pushed to every install,
               # so this has to fail the release rather than warn.
@@ -198,13 +198,22 @@ jobs:
       - name: Build all platforms
         run: make cross
 
+      - name: Publish ZeroRoute names alongside legacy installer assets
+        run: |
+          set -euo pipefail
+          for asset in zrouterx-{linux,darwin}-{amd64,arm64} zrouterx-{,tray-}windows-amd64.exe; do
+            cp "$asset" "zeroroute-${asset#zrouterx-}"
+          done
+          sha256sum zeroroute-* >> SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+
       - name: Verify portable Linux amd64 binary before publication
         run: |
           set -euo pipefail
-          metadata=$(go version -m ./zrouterx-linux-amd64)
+          metadata=$(go version -m ./zeroroute-linux-amd64)
           grep -Eq 'build[[:space:]]+CGO_ENABLED=0$' <<< "$metadata"
           grep -Eq 'build[[:space:]]+GOAMD64=v1$' <<< "$metadata"
-          ./zrouterx-linux-amd64 --help >/dev/null
+          ./zeroroute-linux-amd64 --help >/dev/null
 
       - name: Generate changelog
         run: |
@@ -284,7 +293,7 @@ jobs:
             # the whole script. The heredoc terminator only looks unindented
             # after GitHub removes the common prefix.
             cat > /tmp/notes.md <<BANNER
-          > **Experimental build.** Not published to \`latest\`, and \`zrouterx update\`
+          > **Experimental build.** Not published to \`latest\`, and \`zeroroute update\`
           > will not offer it to an install running a stable release. Track it
           > explicitly:
           >
@@ -322,7 +331,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-      # Publish raw zrouterx-* executables: `make cross`, both installers,
+      # Publish raw zeroroute-* executables: `make cross`, both installers,
       # the updater, and the dashboard must all use these exact asset names.
       - name: Upload binaries to release
         # Manual dispatches from main have no tag: skip the release upload
@@ -336,6 +345,12 @@ jobs:
           # string output of the channel job.
           prerelease: ${{ needs.channel.outputs.prerelease == 'true' }}
           files: |
+            zeroroute-linux-amd64
+            zeroroute-linux-arm64
+            zeroroute-darwin-amd64
+            zeroroute-darwin-arm64
+            zeroroute-windows-amd64.exe
+            zeroroute-tray-windows-amd64.exe
             zrouterx-linux-amd64
             zrouterx-linux-arm64
             zrouterx-darwin-amd64
@@ -386,11 +401,11 @@ jobs:
             digest="${line%%  *}"
             name="${line##*  }"
             case "$name" in
-              zrouterx-linux-amd64)       key="linux_amd64" ;;
-              zrouterx-linux-arm64)       key="linux_arm64" ;;
-              zrouterx-darwin-amd64)      key="darwin_amd64" ;;
-              zrouterx-darwin-arm64)      key="darwin_arm64" ;;
-              zrouterx-windows-amd64.exe) key="windows_amd64" ;;
+              zeroroute-linux-amd64)       key="linux_amd64" ;;
+              zeroroute-linux-arm64)       key="linux_arm64" ;;
+              zeroroute-darwin-amd64)      key="darwin_amd64" ;;
+              zeroroute-darwin-arm64)      key="darwin_arm64" ;;
+              zeroroute-windows-amd64.exe) key="windows_amd64" ;;
               *) continue ;;
             esac
             # The manifest digest is what PerformSelfUpdate verifies the
@@ -412,11 +427,11 @@ jobs:
           # up (checkManifest), so a manifest install downloads the real asset
           # instead of the releases/latest page the flat downloadUrl holds.
           DOWNLOAD_URLS_JSON=$(jq -n --arg base "$ASSET_BASE" '{
-            linux_amd64:   ($base + "zrouterx-linux-amd64"),
-            linux_arm64:   ($base + "zrouterx-linux-arm64"),
-            darwin_amd64:  ($base + "zrouterx-darwin-amd64"),
-            darwin_arm64:  ($base + "zrouterx-darwin-arm64"),
-            windows_amd64: ($base + "zrouterx-windows-amd64.exe")
+            linux_amd64:   ($base + "zeroroute-linux-amd64"),
+            linux_arm64:   ($base + "zeroroute-linux-arm64"),
+            darwin_amd64:  ($base + "zeroroute-darwin-amd64"),
+            darwin_arm64:  ($base + "zeroroute-darwin-arm64"),
+            windows_amd64: ($base + "zeroroute-windows-amd64.exe")
           }')
 
           jq -n \

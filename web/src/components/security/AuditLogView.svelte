@@ -84,7 +84,7 @@
       const url = URL.createObjectURL(await res.blob())
       const a = document.createElement('a')
       a.href = url
-      a.download = `zrouterx-audit-${new Date().toISOString().slice(0, 10)}.csv`
+      a.download = `zeroroute-audit-${new Date().toISOString().slice(0, 10)}.csv`
       a.click()
       URL.revokeObjectURL(url)
     } catch (err) {

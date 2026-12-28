@@ -375,11 +375,11 @@ export function applyModelFilters(models: CatalogModel[], selection: ModelSelect
 }
 
 // ---------------------------------------------------------------------------
-// zrouterx:// scheme
+// zeroroute:// scheme
 // ---------------------------------------------------------------------------
 
 /**
- * The scheme form: `zrouterx://<base64url JSON>`.
+ * The scheme form: `zeroroute://<base64url JSON>`.
  *
  * The same payload as `set=`, without the `#`-fragment wrapping. It exists
  * because a query-string URL grows past what a chat client or an SMS will
@@ -390,12 +390,12 @@ export function applyModelFilters(models: CatalogModel[], selection: ModelSelect
  * URL form holds, because an explicit scheme makes the link look ordinary
  * enough to be pasted somewhere it will be logged. Identity and models only.
  */
-export const SHARE_SCHEME = 'zrouterx://'
-const IMPORT_SHARE_SCHEMES = [SHARE_SCHEME, '9routerx://'] as const
+export const SHARE_SCHEME = 'zeroroute://'
+const IMPORT_SHARE_SCHEMES = [SHARE_SCHEME, 'zrouterx://', '9routerx://'] as const
 /** Max decoded payload, mirroring SET_CAPS so both forms refuse the same input. */
 export const SCHEME_CAPS = { maxEntries: 8, maxChars: 4000 } as const
 
-/** A `.zrouterx.json` file: the same array, on disk. */
+/** A `.zeroroute.json` file: the same array, on disk. */
 export interface ShareFile {
   version: 1
   links: ProviderShareLink[]
@@ -417,41 +417,41 @@ export function encodeScheme(links: ProviderShareLink[]): string {
   return SHARE_SCHEME + encoded
 }
 
-/** Decodes a `zrouterx://…` or legacy `9routerx://…` token with the encoder's caps. */
+/** Decodes a `zeroroute://…` or legacy `9routerx://…` token with the encoder's caps. */
 export function decodeScheme(token: string): ProviderShareLink[] {
   const trimmed = token.trim()
   const scheme = IMPORT_SHARE_SCHEMES.find((prefix) => trimmed.startsWith(prefix))
   const body = scheme ? trimmed.slice(scheme.length) : trimmed
-  if (!body) throw new Error('share link: the zrouterx:// payload is empty')
+  if (!body) throw new Error('share link: the zeroroute:// payload is empty')
   let parsed: unknown
   try {
     parsed = JSON.parse(fromBase64Url(body))
   } catch {
-    throw new Error('share link: the zrouterx:// payload is not valid base64url JSON')
+    throw new Error('share link: the zeroroute:// payload is not valid base64url JSON')
   }
   // A bare array is accepted too, so a hand-assembled token without the version
   // wrapper still loads rather than failing on a shape nobody was told about.
   const raw = Array.isArray(parsed)
     ? parsed
     : (parsed as ShareFile | null)?.links
-  if (!Array.isArray(raw)) throw new Error('share link: the zrouterx:// payload is not a provider list')
-  if (raw.length === 0) throw new Error('share link: the zrouterx:// payload carries no providers')
+  if (!Array.isArray(raw)) throw new Error('share link: the zeroroute:// payload is not a provider list')
+  if (raw.length === 0) throw new Error('share link: the zeroroute:// payload carries no providers')
   if (raw.length > SCHEME_CAPS.maxEntries) {
-    throw new Error(`share link: the zrouterx:// payload carries ${raw.length} providers, over the ${SCHEME_CAPS.maxEntries} limit`)
+    throw new Error(`share link: the zeroroute:// payload carries ${raw.length} providers, over the ${SCHEME_CAPS.maxEntries} limit`)
   }
   if (body.length > SCHEME_CAPS.maxChars) {
-    throw new Error(`share link: the zrouterx:// payload is ${body.length} characters, over the ${SCHEME_CAPS.maxChars} limit`)
+    throw new Error(`share link: the zeroroute:// payload is ${body.length} characters, over the ${SCHEME_CAPS.maxChars} limit`)
   }
   return raw.map((entry) => normalizeLink(entry as Record<string, unknown>))
 }
 
-/** Serialises links for a `.zrouterx.json` download. */
+/** Serialises links for a `.zeroroute.json` download. */
 export function encodeShareFile(links: ProviderShareLink[]): string {
   const payload: ShareFile = { version: 1, links }
   return JSON.stringify(payload, null, 2)
 }
 
-/** Parses the contents of a `.zrouterx.json` file. */
+/** Parses the contents of a `.zeroroute.json` file. */
 export function decodeShareFile(text: string): ProviderShareLink[] {
   let parsed: unknown
   try {
@@ -471,7 +471,7 @@ export function decodeShareFile(text: string): ProviderShareLink[] {
 /**
  * The one entry point every import path goes through.
  *
- * Accepts, in order: a `zrouterx://` or legacy `9routerx://` token, a JSON
+ * Accepts, in order: a `zeroroute://` or legacy `9routerx://` token, a JSON
  * share file body, or an `/add#…` URL. Returns `null` for text that is none of
  * those, so a caller can tell "not a share link" from "a malformed one" —
  * the latter throws.

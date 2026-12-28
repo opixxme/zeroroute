@@ -34,7 +34,7 @@ const (
 // npmInstallMarker is the env var the npm package's bin wrapper sets so the
 // process can recognise an npm install. Documented in docs/updater-contract.md;
 // Bagian B ships the wrapper that writes it.
-const npmInstallMarker = "ZROUTERX_NPM_INSTALL"
+const npmInstallMarker = "ZEROROUTE_NPM_INSTALL"
 
 // DetectDistChannel classifies this process. The decision is made once and
 // cached: the executable path does not change under a running process.

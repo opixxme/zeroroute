@@ -39,7 +39,7 @@ func (p PortConflict) String() string {
 func (p PortConflict) Error() string {
 	hint := fmt.Sprintf("Set PORT=%d to run side by side.", AlternativePort(p.Port))
 	if p.Kind == GatewayLegacy || p.Kind == GatewayX {
-		hint = fmt.Sprintf("Run `zrouterx service take-over` to migrate, or set PORT=%d to run side by side.", AlternativePort(p.Port))
+		hint = fmt.Sprintf("Run `zeroroute service take-over` to migrate, or set PORT=%d to run side by side.", AlternativePort(p.Port))
 	}
 	return p.String() + "\nA listener is already running on this port. " + hint
 }

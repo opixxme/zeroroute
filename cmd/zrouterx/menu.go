@@ -31,7 +31,7 @@ import (
 // the Bubble Tea model and the plain numbered fallback — call these same
 // functions, so start/stop/status logic exists exactly once (in daemon_cmd.go
 // and here for the tray), and a menu pick can never drift from the
-// `zrouterx start|stop|status` sub-commands.
+// `zeroroute start|stop|status` sub-commands.
 type menuActions struct {
 	openDashboard func(*cli.Context) error
 	startDetached func(*cli.Context) error

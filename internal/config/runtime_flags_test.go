@@ -8,6 +8,14 @@ import (
 	"testing"
 )
 
+func TestZeroRouteFlagPrecedence(t *testing.T) {
+	t.Setenv("ZEROROUTE_ENABLE_A2A", "false")
+	t.Setenv("ZROUTERX_ENABLE_A2A", "true")
+	if runtimeFlag(NewViper(), "ZROUTERX_ENABLE_A2A", "ROUTERX_ENABLE_A2A") {
+		t.Fatal("explicit ZeroRoute false must override legacy true")
+	}
+}
+
 func TestRuntimeFlagAliases(t *testing.T) {
 	flags := []struct {
 		name string
@@ -45,6 +53,7 @@ func TestRuntimeFlagAliases(t *testing.T) {
 
 	for _, flag := range flags {
 		t.Run(flag.name, func(t *testing.T) {
+			t.Setenv("ZEROROUTE_"+flag.name, "")
 			keys := [3]string{"ZROUTERX_" + flag.name, "9ROUTERX_" + flag.name, "ROUTERX_" + flag.name}
 			for _, tt := range tests {
 				t.Run(tt.name, func(t *testing.T) {

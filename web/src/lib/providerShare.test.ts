@@ -280,7 +280,7 @@ const baseLink = {
 describe('zrouterx:// scheme', () => {
   it('round-trips through base64url', () => {
     const token = encodeScheme([baseLink])
-    expect(token.startsWith('zrouterx://')).toBe(true)
+    expect(token.startsWith('zeroroute://')).toBe(true)
     expect(decodeScheme(token)).toEqual([baseLink])
   })
 
@@ -323,7 +323,7 @@ describe('zrouterx:// scheme', () => {
 })
 
 describe('share scheme import compatibility', () => {
-  for (const scheme of ['zrouterx://', '9routerx://']) {
+  for (const scheme of ['zeroroute://', 'zrouterx://', '9routerx://']) {
     for (const payload of [[baseLink], { version: 1, links: [baseLink] }]) {
       const shape = Array.isArray(payload) ? 'array' : 'versioned wrapper'
       it(`accepts ${scheme} with a ${shape} and surrounding whitespace`, () => {
@@ -363,7 +363,7 @@ describe('share scheme import compatibility', () => {
   it('exports imported legacy tokens with only the canonical scheme', () => {
     const links = parseShareInput('9routerx://' + toBase64(JSON.stringify([baseLink])))
     expect(links).not.toBeNull()
-    expect(encodeScheme(links!)).toBe('zrouterx://' + toBase64(JSON.stringify([baseLink])))
+    expect(encodeScheme(links!)).toBe('zeroroute://' + toBase64(JSON.stringify([baseLink])))
   })
 })
 

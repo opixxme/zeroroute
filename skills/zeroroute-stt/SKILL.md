@@ -5,21 +5,21 @@ description: Speech-to-text via ZeroRoute /v1/audio/transcriptions using OpenAI 
 
 # ZeroRoute — Speech-to-Text
 
-Requires `ZROUTERX_URL` (and `ZROUTERX_KEY` if auth enabled). See https://raw.githubusercontent.com/opixxme/zeroroute/refs/heads/main/skills/zeroroute/SKILL.md for setup.
+Requires `ZEROROUTE_URL` (and `ZEROROUTE_KEY` if auth enabled). See https://raw.githubusercontent.com/opixxme/zeroroute/refs/heads/main/skills/zeroroute/SKILL.md for setup.
 
 ## Discover
 
 ```bash
-curl $ZROUTERX_URL/v1/models/stt | jq '.data[].id'
+curl $ZEROROUTE_URL/v1/models/stt | jq '.data[].id'
 # Per-model params (language, response_format, prompt, temperature support)
-curl "$ZROUTERX_URL/v1/models/info?id=openai/whisper-1"
+curl "$ZEROROUTE_URL/v1/models/info?id=openai/whisper-1"
 ```
 
 `model` = STT model ID (e.g. `openai/whisper-1`, `groq/whisper-large-v3`, `deepgram/nova-3`, `gemini/gemini-2.5-flash`).
 
 ## Endpoint
 
-`POST $ZROUTERX_URL/v1/audio/transcriptions` (OpenAI Whisper compatible, `multipart/form-data`)
+`POST $ZEROROUTE_URL/v1/audio/transcriptions` (OpenAI Whisper compatible, `multipart/form-data`)
 
 | Field | Required | Notes |
 |---|---|---|
@@ -33,8 +33,8 @@ curl "$ZROUTERX_URL/v1/models/info?id=openai/whisper-1"
 ## Examples
 
 ```bash
-curl -X POST "$ZROUTERX_URL/v1/audio/transcriptions" \
-  -H "Authorization: Bearer $ZROUTERX_KEY" \
+curl -X POST "$ZEROROUTE_URL/v1/audio/transcriptions" \
+  -H "Authorization: Bearer $ZEROROUTE_KEY" \
   -F "model=openai/whisper-1" \
   -F "file=@audio.mp3" \
   -F "language=vi"
@@ -47,9 +47,9 @@ import { createReadStream } from "node:fs";
 const form = new FormData();
 form.append("model", "groq/whisper-large-v3-turbo");
 form.append("file", new Blob([await (await import("node:fs/promises")).readFile("audio.mp3")]), "audio.mp3");
-const r = await fetch(`${process.env.ZROUTERX_URL}/v1/audio/transcriptions`, {
+const r = await fetch(`${process.env.ZEROROUTE_URL}/v1/audio/transcriptions`, {
   method: "POST",
-  headers: { "Authorization": `Bearer ${process.env.ZROUTERX_KEY}` },
+  headers: { "Authorization": `Bearer ${process.env.ZEROROUTE_KEY}` },
   body: form,
 });
 const { text } = await r.json();

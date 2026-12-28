@@ -1,7 +1,7 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
 // ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // Command 9router-tray parks a system-tray icon that observes and controls the
-// zrouterx gateway.
+// zeroroute gateway.
 //
 // It is a second binary on purpose. A GUI toolkit cannot be linked into
 // zrouterx without breaking the CGO_ENABLED=0 cross-build for all five
@@ -34,8 +34,8 @@ import (
 
 func main() {
 	app := &cli.App{
-		Name:  "9router-tray",
-		Usage: "System-tray companion for the zrouterx gateway",
+		Name:  "zeroroute-tray",
+		Usage: "System-tray companion for the ZeroRoute gateway",
 		Flags: []cli.Flag{
 			&cli.IntFlag{
 				Name:  "port",

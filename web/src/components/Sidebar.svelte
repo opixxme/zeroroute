@@ -51,7 +51,7 @@
   let version = $state<string>(__APP_VERSION__ || '')
   const displayBrandName = 'ZeroRoute'
   const displayBrandLogo = '/logo-zeroroute-192.png'
-  const INSTALL_CMD = 'zrouterx update'
+  const INSTALL_CMD = 'zeroroute update'
   let copied = $state(false)
 
   // Which accordions are open, by id, and which labelled groups are collapsed.

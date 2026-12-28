@@ -17,13 +17,13 @@ export const SKIP_STORAGE_KEY = 'zrouterx.update.skipped'
 
 /**
  * Asset naming convention per OS/arch — the constant map Bagian B names its
- * release assets after. `zrouterx-{os}-{arch}` plus `.exe` on Windows;
+ * release assets after. `zeroroute-{os}-{arch}` plus `.exe` on Windows;
  * every asset is a raw executable, not an archive.
  */
 export const ASSET_BY_OS: Record<string, string> = {
-  windows: 'zrouterx-windows-amd64.exe',
-  macos: 'zrouterx-darwin-arm64',
-  linux: 'zrouterx-linux-amd64'
+  windows: 'zeroroute-windows-amd64.exe',
+  macos: 'zeroroute-darwin-arm64',
+  linux: 'zeroroute-linux-amd64'
 }
 
 /**

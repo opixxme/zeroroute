@@ -63,7 +63,7 @@ func maskConnectValue(v string) string {
 	return v[:4] + strings.Repeat("*", len(v)-8) + v[len(v)-4:]
 }
 
-// newConnectCommand builds the `zrouterx connect <client>` command: it patches
+// newConnectCommand builds the `zeroroute connect <client>` command: it patches
 // the named AI client's config to point at this gateway — endpoint, credential
 // and default model only, never anything else (the hooks guard refuses a
 // payload that carries more).
@@ -88,12 +88,12 @@ func newConnectCommand() *cli.Command {
 func runConnect(cCtx *cli.Context) error {
 	clientName := cCtx.Args().First()
 	if clientName == "" {
-		return fmt.Errorf("connect: name the client to configure (try `zrouterx connect --help`)")
+		return fmt.Errorf("connect: name the client to configure (try `zeroroute connect --help`)")
 	}
 	adapter, err := clientconfig.Resolve(clientName)
 	if err != nil {
 		// The registry knows the nine names; a typo lands here.
-		return fmt.Errorf("connect: unknown client %q — known clients are listed in `zrouterx connect --help`", clientName)
+		return fmt.Errorf("connect: unknown client %q — known clients are listed in `zeroroute connect --help`", clientName)
 	}
 
 	opts := connectOptionsFromFlags(cCtx)

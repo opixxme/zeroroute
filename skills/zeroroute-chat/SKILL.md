@@ -5,19 +5,19 @@ description: Chat / code generation via ZeroRoute using OpenAI /v1/chat/completi
 
 # ZeroRoute — Chat
 
-Requires `ZROUTERX_URL` (and `ZROUTERX_KEY` if auth enabled). See https://raw.githubusercontent.com/opixxme/zeroroute/refs/heads/main/skills/zeroroute/SKILL.md for setup.
+Requires `ZEROROUTE_URL` (and `ZEROROUTE_KEY` if auth enabled). See https://raw.githubusercontent.com/opixxme/zeroroute/refs/heads/main/skills/zeroroute/SKILL.md for setup.
 
 ## Endpoints
 
-- `POST $ZROUTERX_URL/v1/chat/completions` — OpenAI format
-- `POST $ZROUTERX_URL/v1/messages` — Anthropic format
+- `POST $ZEROROUTE_URL/v1/chat/completions` — OpenAI format
+- `POST $ZEROROUTE_URL/v1/messages` — Anthropic format
 
 ## Discover
 
 ```bash
-curl $ZROUTERX_URL/v1/models | jq '.data[].id'
+curl $ZEROROUTE_URL/v1/models | jq '.data[].id'
 # Per-model metadata (contextWindow, params)
-curl "$ZROUTERX_URL/v1/models/info?id=openai/gpt-4o"
+curl "$ZEROROUTE_URL/v1/models/info?id=openai/gpt-4o"
 ```
 
 Combos (e.g. `vip`, `mycodex`) auto-fallback through multiple providers.
@@ -25,8 +25,8 @@ Combos (e.g. `vip`, `mycodex`) auto-fallback through multiple providers.
 ## OpenAI format
 
 ```bash
-curl -X POST $ZROUTERX_URL/v1/chat/completions \
-  -H "Authorization: Bearer $ZROUTERX_KEY" \
+curl -X POST $ZEROROUTE_URL/v1/chat/completions \
+  -H "Authorization: Bearer $ZEROROUTE_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"openai/gpt-5","messages":[{"role":"user","content":"Hi"}],"stream":false}'
 ```
@@ -35,7 +35,7 @@ JS (OpenAI SDK):
 
 ```js
 import OpenAI from "openai";
-const client = new OpenAI({ baseURL: `${process.env.ZROUTERX_URL}/v1`, apiKey: process.env.ZROUTERX_KEY });
+const client = new OpenAI({ baseURL: `${process.env.ZEROROUTE_URL}/v1`, apiKey: process.env.ZEROROUTE_KEY });
 const res = await client.chat.completions.create({
   model: "openai/gpt-5",
   messages: [{ role: "user", content: "Hi" }],
@@ -47,8 +47,8 @@ for await (const chunk of res) process.stdout.write(chunk.choices[0]?.delta?.con
 ## Anthropic format
 
 ```bash
-curl -X POST $ZROUTERX_URL/v1/messages \
-  -H "Authorization: Bearer $ZROUTERX_KEY" \
+curl -X POST $ZEROROUTE_URL/v1/messages \
+  -H "Authorization: Bearer $ZEROROUTE_KEY" \
   -H "anthropic-version: 2023-06-01" \
   -H "Content-Type: application/json" \
   -d '{"model":"cc/claude-opus-4-7","max_tokens":1024,"messages":[{"role":"user","content":"Hi"}]}'

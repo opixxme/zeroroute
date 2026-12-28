@@ -3267,9 +3267,7 @@ export const api = {
         if (text && text.trim().length > 0) return text
       }
     } catch {}
-    const res = await fetch('https://raw.githubusercontent.com/decolua/9router/refs/heads/master/CHANGELOG.md')
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    return await res.text()
+    throw new Error('ZeroRoute changelog unavailable')
   },
 
   // Usage & Telemetry

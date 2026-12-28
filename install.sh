@@ -31,9 +31,7 @@ case "$ARCH" in
 esac
 
 ASSET="zrouterx-${OS}-${ARCH}"
-# The release asset keeps its zrouterx-* name (CI, the updater, and
-# scoreArchiveEntry all match it), but it is installed as `zrouterx` — the
-# name binaryName() reports and the service backends write into their units.
+# Download the compatibility asset so pinned older releases still work.
 if [ "$VERSION" = "latest" ]; then
   URL="https://github.com/${REPO}/releases/latest/download/${ASSET}"
 else
@@ -47,17 +45,25 @@ curl -fsSL --retry 3 -o "$TMP/zrouterx" "$URL" \
   || fatal "download failed — check https://github.com/$REPO/releases"
 chmod +x "$TMP/zrouterx"
 
-if [ -w "$BINDIR" ]; then
-  mv "$TMP/zrouterx" "$BINDIR/zrouterx"
-else
-  warn "$BINDIR not writable, trying sudo (or set BINDIR=\$HOME/.local/bin)"
-  sudo mv "$TMP/zrouterx" "$BINDIR/zrouterx"
+# Keep a single update target, including for existing service units.
+target="$BINDIR/zrouterx"
+alias_path="$BINDIR/zeroroute"
+if [ -L "$target" ] || [ -d "$target" ]; then
+  fatal "refusing to overwrite $target (link or directory)"
 fi
-trap - EXIT
-
-info "installed to $BINDIR/zrouterx"
-"$BINDIR/zrouterx" version || true
-echo
-info "start it with:"
-echo "       zrouterx"
+if [ -e "$alias_path" ] || [ -L "$alias_path" ]; then
+  [ "$(readlink "$alias_path" || true)" = zrouterx ] || fatal "conflicting file: $alias_path"
+fi
+priv=()
+if [ ! -w "$BINDIR" ]; then
+  warn "$BINDIR not writable, trying sudo (or set BINDIR=\$HOME/.local/bin)"
+  priv=(sudo)
+fi
+"${priv[@]}" mv "$TMP/zrouterx" "$target"
+if [ ! -L "$alias_path" ]; then
+  "${priv[@]}" ln -s zrouterx "$alias_path"
+fi
+info "installed to $alias_path"
+"$alias_path" --help >/dev/null
+info "start it with: zeroroute"
 echo "Dashboard: http://localhost:20128 (defaults: port 20128, data ~/.9router)"

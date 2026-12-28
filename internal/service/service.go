@@ -30,7 +30,7 @@ const (
 	BackendRunit       Backend = "runit"
 	BackendCron        Backend = "cron"
 	BackendWindowsTask Backend = "windows-task"
-	BackendOverrideEnv         = "ZROUTERX_SERVICE_BACKEND"
+	BackendOverrideEnv         = "ZEROROUTE_SERVICE_BACKEND"
 )
 
 // ErrNotInstalled is returned when no autostart entry exists to remove.

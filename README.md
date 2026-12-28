@@ -68,7 +68,7 @@ ZeroRoute preserves 100% SQLite database compatibility with upstream 9Router whi
 * **Token Saver Suite:** 20–40% RTK compression, 50+ per-tool CLI output filters, GCF/tabular headroom compression, context squeezer, output style directives (`Caveman`, `Ponytail`, `ADHD`, `Anti-Slop`), and automated tool-call repair fallback.
 * **Multi-Layer Caching & Resilience:** Semantic cache + prompt cache passthrough + cache-aware sticky TTL routing, windowed-LRU rotation, auto-prune for dead credentials, and burn-in account recovery.
 * **Expanded Free & Keyless Catalog:** 248 free models across 36 providers (including 24 keyless models).
-* **Advanced Protocols & Ops Modules:** Built-in MCP Server, A2A protocol, TLS stealth fingerprinting, MITM traffic inspector, multi-target webhooks, Telegram bot alerts, encrypted credential Vault, and one-command service migration (`zrouterx service take-over`).
+* **Advanced Protocols & Ops Modules:** Built-in MCP Server, A2A protocol, TLS stealth fingerprinting, MITM traffic inspector, multi-target webhooks, Telegram bot alerts, encrypted credential Vault, and one-command service migration (`zeroroute service take-over`).
 
 ### Where OmniRoute is Bigger
 
@@ -82,7 +82,7 @@ The architectural difference manifests in day-to-day operations (*on paper throu
 * **Instant Cold Start:** The compiled Go gateway serves its first completion request immediately upon process boot without waiting for JIT/module graph warm-up.
 * **Predictable Memory Footprint:** Compiled Go services of comparable scope typically idle with a smaller resident memory footprint than Node.js/Next.js servers.
 * **Concurrency Under Load:** Concurrent streaming connections are multiplexed across lightweight Go goroutines rather than competing on a single-threaded V8 event loop.
-* **Atomic Self-Updates:** Updating swaps a single binary (`zrouterx update` or container image pull) without rebuilding local package trees.
+* **Atomic Self-Updates:** Updating swaps a single binary (`zeroroute update` or container image pull) without rebuilding local package trees.
 
 ## System Architecture
 
@@ -124,7 +124,7 @@ The architectural difference manifests in day-to-day operations (*on paper throu
 | **Free Tier & Keyless** | **<!-- GEN:PROVIDERCOUNT freeAll -->34<!-- /GEN --> free-tier providers** (<!-- GEN:PROVIDERCOUNT freeTier -->23<!-- /GEN --> `CategoryFreeTier` + <!-- GEN:PROVIDERCOUNT free -->11<!-- /GEN --> `CategoryFree`) and **248 free models cataloged across 36 providers**, including **24 cataloged keyless models** without a user-supplied upstream API key (`antigravity`, `opencode`, `blackbox`); Antigravity requires Google OAuth login once. Tracks daily, monthly, credit, one-time, and uncapped quota regimes automatically. |
 | **Cache & Performance** | **Semantic Cache** (`internal/semanticcache`) for vector-matched query deduplication, upstream **Prompt Cache** optimization (`internal/promptcache`), **Cache-Aware Sticky TTL** (reduces cached input costs by up to ~90%), and high-throughput **FastJSON** serialization (`internal/fastjson`). |
 | **Observability** | **Extended Logging + Payload Inspector**, custom usage analytics windows (`12h`, `14d`, custom date ranges), Tremor-inspired data visualizations (`bits-ui` + `layerchart`), distributed **Tracing** (`internal/tracing`, `internal/observ`), **Uptime** monitoring (`internal/uptime`), **Security Log**, multi-target **Webhooks + Notifications** (`internal/notifications`), and **Telegram Bot** alerts (`internal/telegram`). |
-| **Infra & Extras** | **Single Go Binary** across 5 OS/arch targets, background daemon CLI (`start`/`stop`/`restart`/`status`/`logs`), one-command migration (`zrouterx service take-over`), Docker container (`ghcr.io`), desktop **Tray App**, built-in **Tunnel** (`internal/tunnel`), self-**Updater** (`internal/updater`), encrypted **Sync Bundle** backup/restore (`internal/syncbundle`), **TLS Stealth** (`internal/tlsstealth`), **MITM Traffic Inspection** (`internal/mitm`), **MCP Server** (`internal/mcpserver`), **A2A Protocol** (`internal/a2a`), and **Media TTS/STT**. |
+| **Infra & Extras** | **Single Go Binary** across 5 OS/arch targets, background daemon CLI (`start`/`stop`/`restart`/`status`/`logs`), one-command migration (`zeroroute service take-over`), Docker container (`ghcr.io`), desktop **Tray App**, built-in **Tunnel** (`internal/tunnel`), self-**Updater** (`internal/updater`), encrypted **Sync Bundle** backup/restore (`internal/syncbundle`), **TLS Stealth** (`internal/tlsstealth`), **MITM Traffic Inspection** (`internal/mitm`), **MCP Server** (`internal/mcpserver`), **A2A Protocol** (`internal/a2a`), and **Media TTS/STT**. |
 
 ### Current routing and management additions
 
@@ -133,7 +133,7 @@ The architectural difference manifests in day-to-day operations (*on paper throu
 - [Operations](https://opixxme.github.io/zeroroute/operations.html): automatic SQLite snapshots, partial/sensitive remote JSON backups, and user-supplied proxy harvest batches. Browser profiles are excluded from built-in DB backups.
 - [Dashboard](https://opixxme.github.io/zeroroute/dashboard.html) and [Analytics](https://opixxme.github.io/zeroroute/usage-analytics.html): local doctor/onboarding status, mixed-window cache metrics, estimated savings, and rough gateway-wide burn-rate projections. These are not live upstream readiness or financial forecasts.
 
-These pages describe the reviewed source. Check `zrouterx version` and the release history before assuming every change is in an older binary.
+These pages describe the reviewed source. Check `zeroroute version` and the release history before assuming every change is in an older binary.
 
 ### v1.2 Cost & Resilience Controls (Conservative Opt-In Defaults)
 
@@ -152,11 +152,9 @@ Install ZeroRoute, create your local gateway API key in the dashboard on port `2
 
 ### 1. Install ZeroRoute
 
-> **Upgrading from 9Router?** Your existing SQLite data carries over automatically. Run `zrouterx service take-over` to replace the legacy gateway process and its system autostart service in a single step (see the [Installation & Migration Guide](https://opixxme.github.io/zeroroute/installation.html)).
+> **Upgrading from 9Router?** Your existing SQLite data carries over automatically. Run `zeroroute service take-over` to replace the legacy gateway process and its system autostart service in a single step (see the [Installation & Migration Guide](https://opixxme.github.io/zeroroute/installation.html)).
 
-> **Not published yet.** No ZeroRoute release has been published. The npm package, installer scripts, and prebuilt binaries below are **future, post-publication** install paths — they do not work until the release workflow publishes fork binaries and their SHA-256 checksums. **Build from source** to install today.
-
-The executable, release asset names, Go module and `ZROUTERX_*` environment variables retain their existing names for compatibility. The future npm wrapper is `@opixxme/zeroroute`; it installs the `zrouterx` command.
+From v1.5.94, use `zeroroute`. The installers keep `zrouterx` working for existing scripts and services. In-place updates preserve your executable name; rerun the installer in the same directory to add the new command, or run `ln -s zrouterx zeroroute` there on Linux/macOS. No data migration is required. `ZEROROUTE_*` settings take precedence over the supported `ZROUTERX_*` aliases.
 
 **Build from source (current):**
 
@@ -169,13 +167,13 @@ make web-build   # bun install --frozen-lockfile && bun run build
 make build       # embeds VERSION into the Go binary
 ```
 
-**Option A — Via npm (future, after first release; requires Node.js >= 18 for wrapper install only):**
+**Option A — Via npm (only if the package is published; requires Node.js >= 18 for wrapper install only):**
 
 ```bash
 npm install -g @opixxme/zeroroute
 ```
 
-**Option B — Via Official Installer Script (future, after first release; Linux / macOS / Windows):**
+**Option B — Via Official Installer Script (Linux / macOS / Windows):**
 
 ```bash
 # Linux & macOS
@@ -187,14 +185,14 @@ curl -fsSL https://raw.githubusercontent.com/opixxme/zeroroute/main/install.sh |
 irm https://raw.githubusercontent.com/opixxme/zeroroute/main/install.ps1 | iex
 ```
 
-**Option C — Prebuilt Standalone Binaries (future, after first release):**
+**Option C — Prebuilt Standalone Binaries:**
 
-Download `zrouterx-linux-amd64`, `zrouterx-linux-arm64`, `zrouterx-darwin-amd64`, `zrouterx-darwin-arm64`, or `zrouterx-windows-amd64.exe` from [GitHub Releases](https://github.com/opixxme/zeroroute/releases) after the first release is published. These are executable assets, not archives; verify them against `SHA256SUMS.txt`.
+Download `zeroroute-linux-amd64`, `zeroroute-linux-arm64`, `zeroroute-darwin-amd64`, `zeroroute-darwin-arm64`, or `zeroroute-windows-amd64.exe` from [GitHub Releases](https://github.com/opixxme/zeroroute/releases). These are executable assets, not archives; verify them against `SHA256SUMS.txt`.
 
 ### 2. Start & Create API Key
 
 ```bash
-zrouterx
+zeroroute
 # Dashboard: http://localhost:20128 (Default password: 123456 — change in Settings → Profile)
 # Next: Settings → API Keys → Create Key → copy your key (sk-...)
 ```
@@ -223,27 +221,25 @@ curl http://127.0.0.1:20128/v1/chat/completions \
 Run ZeroRoute as a background daemon without tying up an active terminal session:
 
 ```bash
-zrouterx start               # launch in background (writes DATA_DIR/run/gateway.pid)
-zrouterx status              # check running PID and active port
-zrouterx restart             # restart background instance
-zrouterx logs -n 100         # tail the last 100 lines of DATA_DIR/run/gateway.log
-zrouterx stop                # stop the background daemon
-zrouterx service take-over   # migrate from legacy 9Router service & take over autostart
-zrouterx version             # print running binary version & build metadata
+zeroroute start               # launch in background (writes DATA_DIR/run/gateway.pid)
+zeroroute status              # check running PID and active port
+zeroroute restart             # restart background instance
+zeroroute logs -n 100         # tail the last 100 lines of DATA_DIR/run/gateway.log
+zeroroute stop                # stop the background daemon
+zeroroute service take-over   # migrate from legacy 9Router service & take over autostart
+zeroroute version             # print running binary version & build metadata
 ```
 
 * **PID & Logs:** Background state is stored in `DATA_DIR/run/gateway.pid` and daemon output is written to `DATA_DIR/run/gateway.log`.
-* **Windows Note:** On Windows, `zrouterx stop` uses `TerminateProcess` (which skips graceful in-flight drain). For a graceful drain on Windows, trigger **Shutdown** from the web dashboard or use `zrouterx restart`.
+* **Windows Note:** On Windows, `zeroroute stop` uses `TerminateProcess` (which skips graceful in-flight drain). For a graceful drain on Windows, trigger **Shutdown** from the web dashboard or use `zeroroute restart`.
 
 ### Running with Docker (GHCR)
-
-> **Not published yet.** The `ghcr.io/opixxme/zeroroute:latest` and `:exp` tags are **future, post-publication**. Build from source and run the binary directly until the first container release is published.
 
 Run ZeroRoute in a container with persistent SQLite storage. The explicit host setting makes the published port reachable; replace the password placeholder and keep authentication enabled:
 
 ```bash
 docker run -d \
-  --name zrouterx \
+  --name zeroroute \
   --restart unless-stopped \
   -p 20128:20128 \
   -v ~/.9router:/data \
@@ -259,9 +255,9 @@ docker run -d \
 
 **Build from source (current):** prerequisites Go 1.27 and Bun 1.x (dashboard is embedded into the binary, so build web first) — then `make build`. Full flags and steps: [wiki — installation](https://opixxme.github.io/zeroroute/installation.html).
 
-**Release binary (future, after first release):** download from [GitHub Releases](https://github.com/opixxme/zeroroute/releases/latest) and verify against `SHA256SUMS.txt`.
+**Release binary:** download from [GitHub Releases](https://github.com/opixxme/zeroroute/releases/latest) and verify against `SHA256SUMS.txt`.
 
-**Experimental builds (future, after first release):** unpublished work ships as experimental builds — GitHub Releases marks them **Pre-release** (so `zrouterx update` keeps pointing at stable), and GHCR tags them `exp` (`ghcr.io/opixxme/zeroroute:exp`), never `latest`. Opt in only to help shake out bugs.
+**Experimental builds:** unpublished work ships as experimental builds — GitHub Releases marks them **Pre-release** (so `zeroroute update` keeps pointing at stable), and GHCR tags them `exp` (`ghcr.io/opixxme/zeroroute:exp`), never `latest`. Opt in only to help shake out bugs.
 
 **Start on boot:** autostart/service installation is documented in the wiki — [installation](https://opixxme.github.io/zeroroute/installation.html).
 
@@ -275,7 +271,7 @@ ZeroRoute is engineered as a drop-in compatible upgrade for existing **9Router**
 | **Windows (Native)** | `%APPDATA%\9router` (opens `%APPDATA%\9router\db\data.sqlite`) |
 | **Docker Container** | Mount host `~/.9router:/data` with `-e DATA_DIR=/data` |
 
-* **Caveat:** Do not run both 9Router and ZeroRoute against the same SQLite file simultaneously. Stop the old process first (or run `zrouterx service take-over` / back up `data.sqlite` before switching) so only one binary holds the SQLite write lock.
+* **Caveat:** Do not run both 9Router and ZeroRoute against the same SQLite file simultaneously. Stop the old process first (or run `zeroroute service take-over` / back up `data.sqlite` before switching) so only one binary holds the SQLite write lock.
 
 ## Screenshots
 
@@ -421,7 +417,7 @@ ZeroRoute compiles a reactive **Svelte 5 + Vite + Tailwind 4** management interf
 
 For advanced deployment and module configuration, refer to the [**Official ZeroRoute Documentation & Wiki**](https://opixxme.github.io/zeroroute/):
 
-* [**Installation, Background CLI & Docker Guide**](https://opixxme.github.io/zeroroute/installation.html) — Custom port configuration (default `20128`), daemon commands (`start`/`stop`/`restart`/`status`/`logs`), one-step `zrouterx service take-over`, autostart on boot, desktop tray mode, and GHCR containers.
+* [**Installation, Background CLI & Docker Guide**](https://opixxme.github.io/zeroroute/installation.html) — Custom port configuration (default `20128`), daemon commands (`start`/`stop`/`restart`/`status`/`logs`), one-step `zeroroute service take-over`, autostart on boot, desktop tray mode, and GHCR containers.
 * [**Client Setup Guide**](https://opixxme.github.io/zeroroute/client-setup.html) — Ready-to-copy snippets for Claude Code, Cursor, Codex CLI, Cline, OpenCode, and OpenClaw.
 * [Combo Routing & Budgets](https://opixxme.github.io/zeroroute/combos.html): fallback chains, strategy IDs, timeout/grace, family warnings, and arena limitations.
 * [Token Saver & Tool-Loop Watch](https://opixxme.github.io/zeroroute/token-saver.html): RTK filters, compression, output styles, and protocol-specific loop detection.
@@ -502,7 +498,7 @@ AI coding agents consume massive context windows when reading CLI outputs, direc
 <details>
 <summary><strong>5. Can I migrate from 9Router or 9router-go without losing my keys and combos?</strong></summary>
 
-Yes. ZeroRoute shares the exact same default port (`20128`) and SQLite database schema (`DATA_DIR/db/data.sqlite`). Run `zrouterx service take-over` (or stop your existing 9Router instance and start ZeroRoute)—all providers, OAuth connections, combos, client API keys, and usage statistics carry over immediately without migration scripts.
+Yes. ZeroRoute shares the exact same default port (`20128`) and SQLite database schema (`DATA_DIR/db/data.sqlite`). Run `zeroroute service take-over` (or stop your existing 9Router instance and start ZeroRoute)—all providers, OAuth connections, combos, client API keys, and usage statistics carry over immediately without migration scripts.
 </details>
 
 <details>
@@ -514,14 +510,14 @@ When a request hits a `429` rate limit, quota exhaustion, or upstream `5xx` erro
 <details>
 <summary><strong>7. How do I run ZeroRoute in the background or update to the latest release?</strong></summary>
 
-Use the built-in daemon commands: `zrouterx start`, `zrouterx status`, `zrouterx restart`, `zrouterx logs -n 100`, and `zrouterx stop`. To update (after the first release is published), run `npm install -g @opixxme/zeroroute@latest`, `zrouterx update`, or pull the latest GHCR container (`ghcr.io/opixxme/zeroroute:latest`).
+Use the built-in daemon commands: `zeroroute start`, `zeroroute status`, `zeroroute restart`, `zeroroute logs -n 100`, and `zeroroute stop`. To update, run `zeroroute update`, or pull the latest GHCR container (`ghcr.io/opixxme/zeroroute:latest`).
 </details>
 
 ## Contributing
 
 Issues and pull requests use templates, so pick the right one rather than opening a blank report:
 
-- **Bug report** — something behaves incorrectly. Include a reproduction, `zrouterx version`, OS, and the log excerpt around the failure.
+- **Bug report** — something behaves incorrectly. Include a reproduction, `zeroroute version`, OS, and the log excerpt around the failure.
 - **Feature request** — the problem you cannot solve today, the surface it touches, and whether upstream already has it.
 - **Question** — configuration and usage help.
 
@@ -535,7 +531,7 @@ Repository references:
 
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) — routing, providers, runtime layout
 - [`DATABASE.md`](DATABASE.md) — SQLite schema & operator contract
-- [`CHANGELOG.md`](CHANGELOG.md) — release history. Work merged since the last tag lives in `.changes/` fragments and is folded in at the next release; the dashboard's changelog modal shows both. Check what you are running with `zrouterx version`.
+- [`CHANGELOG.md`](CHANGELOG.md) — release history. Work merged since the last tag lives in `.changes/` fragments and is folded in at the next release; the dashboard's changelog modal shows both. Check what you are running with `zeroroute version`.
 
 ## Acknowledgments
 

@@ -1,6 +1,6 @@
 ---
 name: zeroroute
-description: Entry point for ZeroRoute — local/remote AI gateway with OpenAI-compatible REST for chat, image, TTS, embeddings, web search, web fetch. Use when the user mentions ZeroRoute, ZROUTERX_URL, or wants AI without writing provider boilerplate. This skill covers setup + indexes capability skills; fetch the relevant capability SKILL.md from the URLs below when needed.
+description: Entry point for ZeroRoute — local/remote AI gateway with OpenAI-compatible REST for chat, image, TTS, embeddings, web search, web fetch. Use when the user mentions ZeroRoute, ZEROROUTE_URL, or wants AI without writing provider boilerplate. This skill covers setup + indexes capability skills; fetch the relevant capability SKILL.md from the URLs below when needed.
 ---
 
 # ZeroRoute
@@ -10,24 +10,24 @@ Local/remote AI gateway exposing OpenAI-compatible REST. One key, many providers
 ## Setup
 
 ```bash
-export ZROUTERX_URL="http://localhost:20128"      # or VPS / tunnel URL
-export ZROUTERX_KEY="sk-..."                      # from Dashboard → Keys (only if requireApiKey=true)
+export ZEROROUTE_URL="http://localhost:20128"      # or VPS / tunnel URL
+export ZEROROUTE_KEY="sk-..."                      # from Dashboard → Keys (only if requireApiKey=true)
 ```
 
-All requests: `${ZROUTERX_URL}/v1/...` with header `Authorization: Bearer ${ZROUTERX_KEY}` (omit if auth disabled).
+All requests: `${ZEROROUTE_URL}/v1/...` with header `Authorization: Bearer ${ZEROROUTE_KEY}` (omit if auth disabled).
 
-Verify: `curl $ZROUTERX_URL/api/health` → `{"ok":true}`
+Verify: `curl $ZEROROUTE_URL/api/health` → `{"ok":true}`
 
 ## Discover models
 
 ```bash
-curl $ZROUTERX_URL/v1/models                  # chat/LLM (default)
-curl $ZROUTERX_URL/v1/models/image            # image-gen
-curl $ZROUTERX_URL/v1/models/tts              # text-to-speech
-curl $ZROUTERX_URL/v1/models/embedding        # embeddings
-curl $ZROUTERX_URL/v1/models/web              # web search + fetch (entries have `kind` field)
-curl $ZROUTERX_URL/v1/models/stt              # speech-to-text
-curl $ZROUTERX_URL/v1/models/image-to-text    # vision
+curl $ZEROROUTE_URL/v1/models                  # chat/LLM (default)
+curl $ZEROROUTE_URL/v1/models/image            # image-gen
+curl $ZEROROUTE_URL/v1/models/tts              # text-to-speech
+curl $ZEROROUTE_URL/v1/models/embedding        # embeddings
+curl $ZEROROUTE_URL/v1/models/web              # web search + fetch (entries have `kind` field)
+curl $ZEROROUTE_URL/v1/models/stt              # speech-to-text
+curl $ZEROROUTE_URL/v1/models/image-to-text    # vision
 ```
 
 Use `data[].id` as `model` field in requests. Combos appear with `owned_by:"combo"`.
@@ -56,6 +56,6 @@ When the user needs a specific capability, fetch that skill's `SKILL.md` from it
 
 ## Errors
 
-- 401 → set/refresh `ZROUTERX_KEY` (Dashboard → Keys)
+- 401 → set/refresh `ZEROROUTE_KEY` (Dashboard → Keys)
 - 400 `Invalid model format` → check `model` exists in `/v1/models/<kind>`
 - 503 `All accounts unavailable` → wait `retry-after` or add another provider account

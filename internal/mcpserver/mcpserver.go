@@ -141,7 +141,7 @@ func (s *MCPServer) serveRequest(ctx context.Context, data []byte) *jsonrpcRespo
 // 2.0). Blocks until ctx is cancelled or stdin closes.
 func (s *MCPServer) ServeStdio(ctx context.Context) error {
 	if !s.Enabled() {
-		return fmt.Errorf("mcp: ZROUTERX_MCP_TOKEN is not set; server disabled")
+		return fmt.Errorf("mcp: ZEROROUTE_MCP_TOKEN is not set; server disabled")
 	}
 	scanner := bufio.NewScanner(os.Stdin)
 	scanner.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
@@ -171,7 +171,7 @@ func (s *MCPServer) ServeStdio(ctx context.Context) error {
 // <token> or X-MCP-Token. The token must match ZROUTERX_MCP_TOKEN exactly.
 func (s *MCPServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !s.Enabled() {
-		http.Error(w, "MCP server disabled: ZROUTERX_MCP_TOKEN is not set", http.StatusForbidden)
+		http.Error(w, "MCP server disabled: ZEROROUTE_MCP_TOKEN is not set", http.StatusForbidden)
 		return
 	}
 
@@ -198,7 +198,7 @@ func (s *MCPServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // RunStdio starts the stdio server in a goroutine and returns immediately.
 func (s *MCPServer) RunStdio(ctx context.Context) {
 	if !s.Enabled() {
-		log.Info("mcp", "server disabled (ZROUTERX_MCP_TOKEN not set)")
+		log.Info("mcp", "server disabled (ZEROROUTE_MCP_TOKEN not set)")
 		return
 	}
 	log.Info("mcp", "stdio server started")

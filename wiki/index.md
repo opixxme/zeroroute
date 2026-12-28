@@ -8,7 +8,7 @@ section: Getting Started
 
 **Never stop coding. Save 20-40% tokens with RTK + auto-fallback to FREE & cheap AI models.**
 
-ZeroRoute is a single Go binary that serves both the proxy APIs and the dashboard — no Node.js at runtime. The `zrouterx` executable name is retained for compatibility. This page is the entry point to the whole wiki.
+The `zeroroute` binary serves both the proxy APIs and the dashboard. It runs without Node.js.
 
 ## Start here
 
@@ -37,7 +37,7 @@ ZeroRoute is a single Go binary that serves both the proxy APIs and the dashboar
 ## Running in 30 seconds
 
 ```bash
-zrouterx
+zeroroute
 # Dashboard: http://localhost:20128 (initial password: 123456)
 ```
 
@@ -49,7 +49,7 @@ lane; Kiro still requires a supported credential flow.
 ## Which version am I on?
 
 ```bash
-zrouterx version
+zeroroute version
 ```
 
 Some features on this site arrived in a specific release. Where that matters, the

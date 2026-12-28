@@ -11,11 +11,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 
+	"zrouterx/proxy/internal/envcompat"
 	"zrouterx/proxy/internal/handlers/chat"
 	"zrouterx/proxy/internal/handlerutil"
 	"zrouterx/proxy/internal/log"
@@ -144,7 +144,7 @@ func (h *MediaHandler) writeTTSResponse(w http.ResponseWriter, r *http.Request, 
 }
 
 func nvidiaTTSTimeout() time.Duration {
-	seconds, err := strconv.ParseUint(strings.TrimSpace(os.Getenv("ZROUTERX_NVIDIA_TTS_TIMEOUT")), 10, 32)
+	seconds, err := strconv.ParseUint(strings.TrimSpace(envcompat.Getenv("ZEROROUTE_NVIDIA_TTS_TIMEOUT")), 10, 32)
 	if err != nil || seconds == 0 {
 		return 120 * time.Second
 	}

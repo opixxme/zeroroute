@@ -1,12 +1,7 @@
 // 9RouterX — ported & modified by https://github.com/yanstd888/ — https://t.me/aiclub_id
 // ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
-// Package envcompat resolves renamed environment variables with a deprecation
-// fallback: the ZROUTERX_ name wins, the pre-fork spellings (9ROUTERX_* and
-// NINEROUTER_*) still answer when the current name is unset, with a warning so
-// an operator knows to migrate. The fallback exists so an upgrade never breaks
-// a running deployment's .env or systemd unit; the warning exists so the break
-// is announced, not silent. This fork keeps the fallback indefinitely: 9RouterX
-// deployments migrating to ZRouterX must not lose their configuration.
+// Package envcompat prefers ZEROROUTE_ and accepts ZROUTERX_ indefinitely.
+// Older spellings such as 9ROUTERX_ still work with a migration warning.
 package envcompat
 
 import (
@@ -16,12 +11,9 @@ import (
 	"sync"
 )
 
-// envPrefixCurrent and envPrefixLegacy are the two canonical spellings of the
-// product's environment-variable namespace. Any name written as
-// envPrefixCurrent+"X" automatically gains envPrefixLegacy+"X" as a fallback.
 const (
-	envPrefixCurrent = "ZROUTERX_"
-	envPrefixLegacy  = "9ROUTERX_"
+	envPrefixCompatible = "ZROUTERX_"
+	envPrefixLegacy     = "9ROUTERX_"
 )
 
 // logged dedupes the deprecation warning so a hot path polling the same
@@ -31,17 +23,19 @@ var (
 	logged   = map[string]bool{}
 )
 
-// expand inserts, immediately after every name written in the current
-// ZROUTERX_ spelling, the pre-fork 9ROUTERX_ spelling of the same variable, so
-// callers only name the current spelling while older deployments keep working.
-// Explicit extra names (e.g. the original NINEROUTER_ spelling) keep their
-// caller-supplied position and are consulted after the derived fallback.
+// Resolve either spelling in the same order, preserving the position of
+// generic keys and explicit legacy fallbacks supplied by the caller.
 func expand(names []string) []string {
-	out := make([]string, 0, len(names)*2)
+	out := make([]string, 0, len(names)*3)
 	for _, name := range names {
-		out = append(out, name)
-		if suffix, ok := strings.CutPrefix(name, envPrefixCurrent); ok {
-			out = append(out, envPrefixLegacy+suffix)
+		suffix, ok := strings.CutPrefix(name, "ZEROROUTE_")
+		if !ok {
+			suffix, ok = strings.CutPrefix(name, envPrefixCompatible)
+		}
+		if ok {
+			out = append(out, "ZEROROUTE_"+suffix, envPrefixCompatible+suffix, envPrefixLegacy+suffix)
+		} else {
+			out = append(out, name)
 		}
 	}
 	return out
@@ -62,7 +56,7 @@ func Getenv(names ...string) string {
 		if value == "" {
 			continue
 		}
-		if i > 0 {
+		if i > 0 && !strings.HasPrefix(name, envPrefixCompatible) {
 			warnOnce(expanded[0], name)
 		}
 		return value
@@ -75,7 +69,7 @@ func Getenv(names ...string) string {
 // warn only when selected.
 func GetPositiveInt(names ...string) (int, bool) {
 	expanded := expand(names)
-	current := currentName(names, expanded)
+	current := currentName(expanded)
 	for _, name := range expanded {
 		if name == "" {
 			continue
@@ -96,9 +90,9 @@ func GetPositiveInt(names ...string) (int, bool) {
 	return 0, false
 }
 
-func currentName(names, expanded []string) string {
-	for _, name := range names {
-		if strings.HasPrefix(name, envPrefixCurrent) {
+func currentName(expanded []string) string {
+	for _, name := range expanded {
+		if strings.HasPrefix(name, "ZEROROUTE_") {
 			return name
 		}
 	}
@@ -132,12 +126,9 @@ func warnOnce(current, legacy string) {
 // ZROUTERX_ name is expanded to include its 9ROUTERX_ spelling.
 func IsDeprecatedSet(current string, legacy ...string) bool {
 	expanded := expand(append([]string{current}, legacy...))
-	if strings.TrimSpace(os.Getenv(expanded[0])) != "" {
-		return false
-	}
-	for _, name := range expanded[1:] {
+	for i, name := range expanded {
 		if name != "" && strings.TrimSpace(os.Getenv(name)) != "" {
-			return true
+			return i > 0 && !strings.HasPrefix(name, envPrefixCompatible)
 		}
 	}
 	return false

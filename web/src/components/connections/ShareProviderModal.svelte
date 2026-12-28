@@ -270,14 +270,14 @@
     setTimeout(() => (copied = false), 1500)
   }
 
-  /** Downloads the current links as a `.zrouterx.json` file. */
+  /** Downloads the current links as a `.zeroroute.json` file. */
   function downloadFile() {
     if (!fileBody) return
     const blob = new Blob([fileBody], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = 'zrouterx-providers.json'
+    a.download = 'providers.zeroroute.json'
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -286,7 +286,7 @@
    * Renders a QR code for the scheme token, lazily and without a dependency.
    *
    * The QR encoder is imported on first use: it is a few kilobytes of pure
-   * logic, and a modal that is never switched to the zrouterx:// form should not
+   * logic, and a modal that is never switched to the zeroroute:// form should not
    * pay for it. Cached per token, so re-rendering the same token is free.
    */
   const qrCache = new Map<string, string>()
@@ -524,7 +524,7 @@
       <div class="flex flex-col gap-1.5">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-sm font-medium text-text-main">{t('Share as')}</span>
-          {#each [{ v: 'url', l: 'URL' }, { v: 'scheme', l: 'zrouterx://' }, { v: 'file', l: '.zrouterx.json' }] as opt (opt.v)}
+          {#each [{ v: 'url', l: 'URL' }, { v: 'scheme', l: 'zeroroute://' }, { v: 'file', l: '.zeroroute.json' }] as opt (opt.v)}
             <button
               type="button"
               onclick={() => (outputFormat = opt.v as typeof outputFormat)}
@@ -573,7 +573,7 @@
         {#if shownOutputTier === 'refuse' && outputFormat === 'url'}
           <p class="rounded-lg border border-error/40 bg-error/10 p-3 text-xs text-text-main">
             This URL would be {shownOutput.length} characters, which no client can carry reliably. Use the
-            <strong>{t('zrouterx://')}</strong> {t('token or download a')} <strong>{t('.zrouterx.json')}</strong>{t('file instead.')}</p>
+            <strong>{t('zeroroute://')}</strong> {t('token or download a')} <strong>{t('.zeroroute.json')}</strong>{t('file instead.')}</p>
         {/if}
       </div>
     </div>

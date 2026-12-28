@@ -171,12 +171,10 @@ func runtimeFlag(v *viper.Viper, canonical, legacy string) bool {
 	_ = envcompat.Getenv(canonical, legacy)
 	suffix := strings.TrimPrefix(canonical, "ZROUTERX_")
 	prefork := "9ROUTERX_" + suffix
-	_ = v.BindEnv(canonical, canonical, prefork, legacy)
+	product := "ZEROROUTE_" + suffix
+	_ = v.BindEnv(product, product, canonical, prefork, legacy)
 	// Empty file entries fall through; explicit false and 0 do not.
-	if v.GetString(canonical) != "" {
-		return v.GetBool(canonical)
-	}
-	for _, key := range []string{prefork, legacy} {
+	for _, key := range []string{product, canonical, prefork, legacy} {
 		if v.GetString(key) != "" {
 			return v.GetBool(key)
 		}

@@ -54,7 +54,7 @@ func resolveFirstConflict(c *cli.Context, conflict daemon.PortConflict, in *bufi
 		if err := os.Setenv("PORT", strconv.Itoa(port)); err != nil {
 			return true, err
 		}
-		_, _ = fmt.Fprintf(out, "Set PORT=%d (env) or `zrouterx service install` to make it permanent.\nFor this specific port: zrouterx --port=%d service install\n", port, port)
+		_, _ = fmt.Fprintf(out, "Set PORT=%d (env) or `zeroroute service install` to make it permanent.\nFor this specific port: zeroroute --port=%d service install\n", port, port)
 		// Call the underlying start only once; do not re-enter the first-run menu.
 		return true, startDetachedOn(c, daemonURL())
 	default:

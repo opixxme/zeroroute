@@ -35,7 +35,7 @@ either dashboard shows up in the other. The supported setup is one active writer
 ## What version am I running?
 
 ```bash
-zrouterx version
+zeroroute version
 ```
 
 The dashboard's changelog modal shows both `CHANGELOG.md` and any fragment merged

@@ -56,7 +56,7 @@ body:
     attributes:
       label: Logs
       description: |
-        Output of `zrouterx logs` around the failure, or the **Translator → Console Logs** tab in the dashboard.
+        Output of `zeroroute logs` around the failure, or the **Translator → Console Logs** tab in the dashboard.
         Redact API keys, OAuth tokens, and cookies.
       render: shell
     validations:
@@ -66,7 +66,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Output of `zrouterx version`, or the release tag.
+      description: Output of `zeroroute version`, or the release tag.
       placeholder: v1.9.9
     validations:
       required: true

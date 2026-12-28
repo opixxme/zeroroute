@@ -116,7 +116,8 @@ var piGatewayPortRE = regexp.MustCompile(`:888([^0-9]|$)`)
 // still present in configs older builds wrote).
 func piHas9RouterConfig(config map[string]any) bool {
 	providers, _ := config["providers"].(map[string]any)
-	if p, ok := providers[piProviderName].(map[string]any); ok {
+	for _, name := range []string{"zeroroute", piProviderName} {
+		p, _ := providers[name].(map[string]any)
 		if b, _ := p["baseUrl"].(string); strings.TrimSpace(b) != "" {
 			return true
 		}

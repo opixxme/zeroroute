@@ -13,7 +13,7 @@
   Optional overrides (set before piping, or pass when saved locally):
 
     $env:VERSION = "v1.9.2"   # default: latest
-    $env:BINDIR  = "C:\Tools" # default: $env:LOCALAPPDATA\9routerx
+    $env:BINDIR  = "C:\Tools" # default for new installs: $env:LOCALAPPDATA\ZeroRoute
 #>
 [CmdletBinding()]
 param(
@@ -31,6 +31,7 @@ if ([string]::IsNullOrWhiteSpace($Version)) { $Version = 'latest' }
 # (now stale) exe. Only the installed FILE name changed to zrouterx.exe.
 if ([string]::IsNullOrWhiteSpace($InstallDir)) {
   $InstallDir = Join-Path $env:LOCALAPPDATA '9routerx'
+  if (-not (Test-Path $InstallDir)) { $InstallDir = Join-Path $env:LOCALAPPDATA 'ZeroRoute' }
 }
 
 function Write-Info($msg) { Write-Host "[ZeroRoute] $msg" -ForegroundColor Green }
@@ -42,9 +43,7 @@ if ($arch -ne 'AMD64') {
 }
 
 $Asset = 'zrouterx-windows-amd64.exe'
-# The release asset keeps its zrouterx-* name (CI, the updater, and
-# scoreArchiveEntry all match it), but it is installed as `zrouterx.exe` — the
-# name binaryName() reports and the schtasks backend references.
+# Keep pinned releases and existing service paths working.
 if ($Version -eq 'latest') {
   $Url = "https://github.com/$Repo/releases/latest/download/$Asset"
 } else {
@@ -53,7 +52,7 @@ if ($Version -eq 'latest') {
 
 # Refuse running current and historical gateways before writing files.
 # Keep 9routerx and 9router-go as compatibility identities, not product branding.
-if (Get-Process -Name 'zrouterx', '9routerx', ('9router' + '-go') -ErrorAction SilentlyContinue) {
+if (Get-Process -Name 'zeroroute', 'zrouterx', '9routerx', ('9router' + '-go') -ErrorAction SilentlyContinue) {
   throw 'The gateway is currently running. Stop it first, then re-run the installer.'
 }
 
@@ -61,13 +60,21 @@ if (-not (Test-Path $InstallDir)) {
   New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
 }
 $Dest = Join-Path $InstallDir 'zrouterx.exe'
-$Tmp = Join-Path $env:TEMP 'zrouterx-download.exe'
+$Launcher = Join-Path $InstallDir 'zeroroute.cmd'
+$Command = '@"%~dp0zrouterx.exe" %*'
+if ((Test-Path (Join-Path $InstallDir 'zeroroute.exe')) -or ((Test-Path $Launcher) -and ((Get-Content -LiteralPath $Launcher -Raw).Trim() -cne $Command))) {
+  throw "Conflicting ZeroRoute launcher in $InstallDir"
+}
+$Tmp = [IO.Path]::GetTempFileName()
 
 Write-Info "downloading $Url ..."
-Invoke-WebRequest -Uri $Url -OutFile $Tmp -UseBasicParsing
-Move-Item -Path $Tmp -Destination $Dest -Force
+try {
+  Invoke-WebRequest -Uri $Url -OutFile $Tmp -UseBasicParsing
+  Move-Item -Path $Tmp -Destination $Dest -Force
+  if (-not (Test-Path $Launcher)) { Set-Content -LiteralPath $Launcher -Value $Command -Encoding Ascii }
+} finally { Remove-Item -LiteralPath $Tmp -ErrorAction SilentlyContinue }
 
-# Add install dir to the *user* PATH so `zrouterx` works in new terminals.
+# Add install dir to the *user* PATH so `zeroroute` works in new terminals.
 $currentUserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 $newPath = $null
 if ([string]::IsNullOrWhiteSpace($currentUserPath)) {
@@ -79,3 +86,5 @@ if ($newPath) {
   [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
   Write-Info "added $InstallDir to your user PATH (restart the terminal to use it)"
 }
+
+Write-Info 'Start it with: zeroroute'

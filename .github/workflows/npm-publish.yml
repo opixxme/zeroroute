@@ -4,8 +4,8 @@
 # The `@opixxme/zeroroute` wrapper declares them as optionalDependencies
 # (the esbuild/turbo pattern — no postinstall downloads). `npm whoami`
 # verifies that the token belongs to opixxme before publishing either package.
-# The launcher retains the `zrouterx` command and resolves the platform binary
-# at runtime, execing it with `ZROUTERX_NPM_INSTALL=1`
+# The launcher exposes both `zeroroute` and `zrouterx` and resolves the platform binary
+# at runtime, execing it with `ZEROROUTE_NPM_INSTALL=1`
 # so the Go binary classifies the install as the npm channel
 # (internal/updater/channel.go, docs/updater-contract.md §4).
 #
@@ -204,12 +204,12 @@ jobs:
             const scope = process.env.SCOPE;
             const v = process.env.VERSION;
             const plat = (os, a) => "@" + scope + "/zeroroute-" + os + "-" + a;
-            const p = { name: "@opixxme/zeroroute", version: v, description: "ZeroRoute: single-binary Go AI router and local LLM gateway with an embedded Svelte dashboard.", bin: { "zrouterx": "bin/launcher.js" }, files: ["bin"], optionalDependencies: { [plat("win32", "x64")]: v, [plat("linux", "x64")]: v, [plat("linux", "arm64")]: v, [plat("darwin", "x64")]: v, [plat("darwin", "arm64")]: v }, license: "MIT", repository: { type: "git", url: "git+https://github.com/opixxme/zeroroute.git" }, keywords: ["zeroroute","zrouterx","9router","ai-router","llm-gateway","ai-gateway","ai-proxy","token-saver","prompt-compression","claude-code","claude-code-proxy","cursor-proxy","cline","opencode","codex","openai-compatible","anthropic-compatible","free-ai-api","keyless-llm","mcp-server","a2a","semantic-cache","litellm-alternative","openrouter-alternative"], engines: { node: ">=18" }, publishConfig: { access: "public" } };
+            const p = { name: "@opixxme/zeroroute", version: v, description: "ZeroRoute: single-binary Go AI router and local LLM gateway with an embedded Svelte dashboard.", bin: { "zeroroute": "bin/launcher.js", "zrouterx": "bin/launcher.js" }, files: ["bin"], optionalDependencies: { [plat("win32", "x64")]: v, [plat("linux", "x64")]: v, [plat("linux", "arm64")]: v, [plat("darwin", "x64")]: v, [plat("darwin", "arm64")]: v }, license: "MIT", repository: { type: "git", url: "git+https://github.com/opixxme/zeroroute.git" }, keywords: ["zeroroute","zrouterx","9router","ai-router","llm-gateway","ai-gateway","ai-proxy","token-saver","prompt-compression","claude-code","claude-code-proxy","cursor-proxy","cline","opencode","codex","openai-compatible","anthropic-compatible","free-ai-api","keyless-llm","mcp-server","a2a","semantic-cache","litellm-alternative","openrouter-alternative"], engines: { node: ">=18" }, publishConfig: { access: "public" } };
             require("fs").writeFileSync("pkg/zrouterx/package.json", JSON.stringify(p, null, 2) + "\n");
           '
           # The launcher embeds the scope resolved above (@NPM_SCOPE@) so it
           # can resolve the platform binary package installed as an
-          # optionalDependency, and sets ZROUTERX_NPM_INSTALL=1 — the marker
+          # optionalDependency, and sets ZEROROUTE_NPM_INSTALL=1 — the marker
           # the Go updater reads to classify this install as the npm channel
           # (docs/updater-contract.md §4; the key is quoted because a leading
           # digit is not a valid JS identifier).
@@ -241,7 +241,7 @@ jobs:
           const { spawnSync } = require('child_process');
           const r = spawnSync(bin, process.argv.slice(2), {
             stdio: 'inherit',
-            env: Object.assign({}, process.env, { 'ZROUTERX_NPM_INSTALL': '1' }),
+            env: Object.assign({}, process.env, { 'ZEROROUTE_NPM_INSTALL': '1' }),
           });
           if (r.error) {
             console.error('ZeroRoute: failed to launch ' + bin + ' (' + r.error.message + ').');

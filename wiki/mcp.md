@@ -11,7 +11,7 @@ transports are supported:
 
 ## Authentication
 
-The server requires a non-empty `ZROUTERX_MCP_TOKEN` environment variable. An
+The server requires a non-empty `ZEROROUTE_MCP_TOKEN` environment variable. An
 empty or unset token disables the server entirely:
 
 - **stdio** — terminates with a diagnostic message at startup.
@@ -30,13 +30,13 @@ with a deprecation warning.
 
 ### Supplying the token
 
-**systemd** — add to the service unit, then `systemctl daemon-reload && systemctl restart zrouterx`:
+**systemd** — add to the service unit, then `systemctl --user daemon-reload && zeroroute service restart`:
 
 ```ini
-Environment=ZROUTERX_MCP_TOKEN=<your-token>
+Environment=ZEROROUTE_MCP_TOKEN=<your-token>
 ```
 
-**Docker** — pass `-e ZROUTERX_MCP_TOKEN=<your-token>` to `docker run`, or set
+**Docker** — pass `-e ZEROROUTE_MCP_TOKEN=<your-token>` to `docker run`, or set
 it under the `environment:` section of `docker-compose.yml`.
 
 **Desktop/tray** — provide the variable through the launcher environment.
@@ -51,7 +51,7 @@ For Claude Code, Cursor, or any MCP client using the `mcpServers` shape:
 ```json
 {
   "mcpServers": {
-    "zrouterx": {
+    "zeroroute": {
       "url": "http://localhost:20128/api/mcp",
       "headers": {
         "Authorization": "Bearer <your-token>"

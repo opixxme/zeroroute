@@ -46,13 +46,13 @@ type apiKeyUpdateRequest struct {
 	// disables the axis.
 	RateLimitRPH *int `json:"rateLimitRph"`
 	RateLimitRPD *int `json:"rateLimitRpd"`
-	TokenQuota           *int `json:"tokenQuota"`
+	TokenQuota   *int `json:"tokenQuota"`
 	// Rolling token quota (9Router Pro Priority 2): a token budget over a
 	// sliding window. Pointers like every field above: omitted leaves the
 	// stored value alone, an explicit 0 / "" disables the axis.
 	RollingTokenQuota       *int    `json:"rollingTokenQuota"`
 	RollingTokenQuotaWindow *string `json:"rollingTokenQuotaWindow"`
-	QueueTimeoutMs       *int `json:"queueTimeoutMs"`
+	QueueTimeoutMs          *int    `json:"queueTimeoutMs"`
 	// F-2 per-period budget. Pointers so an omitted field leaves the
 	// stored value alone; an explicit 0 / "" is a deliberate "disable this
 	// axis", which is what the dashboard sends when the operator blanks
@@ -158,10 +158,10 @@ func (h *DashboardHandler) HandleUpdateApiKey(w http.ResponseWriter, r *http.Req
 		return
 	}
 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
-		"status":    "ok",
-		"id":        id,
-		"planId":    outcome.PlanID,
-		"limitKind": outcome.LimitKind,
+		"status":                  "ok",
+		"id":                      id,
+		"planId":                  outcome.PlanID,
+		"limitKind":               outcome.LimitKind,
 		"rollingTokenQuotaWindow": outcome.RollingWindow,
 		"limits": map[string]int{
 			"rpm": outcome.RPM, "tpm": outcome.TPM, "concurrency": outcome.Concurrency,

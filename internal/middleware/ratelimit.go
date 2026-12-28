@@ -144,16 +144,16 @@ func NewRateLimiter(window time.Duration) *RateLimiter {
 		window = time.Minute
 	}
 	return &RateLimiter{
-		windows:      make(map[string]*slidingWindow),
-		hourWindows:  make(map[string]*slidingWindow),
-		dayWindows:   make(map[string]*slidingWindow),
-		minuteTokens: make(map[string]*minuteTokenUsage),
-		tokens:       make(map[string]*tokenBucket),
-		active:       make(map[string]*int32),
-		queues:       make(map[string]*waitQueue),
-		windowTimers: make(map[string]*time.Timer),
-		window:       window,
-		maxKeys:      10000,
+		windows:       make(map[string]*slidingWindow),
+		hourWindows:   make(map[string]*slidingWindow),
+		dayWindows:    make(map[string]*slidingWindow),
+		minuteTokens:  make(map[string]*minuteTokenUsage),
+		tokens:        make(map[string]*tokenBucket),
+		active:        make(map[string]*int32),
+		queues:        make(map[string]*waitQueue),
+		windowTimers:  make(map[string]*time.Timer),
+		window:        window,
+		maxKeys:       10000,
 		maxQueueDepth: DefaultMaxQueueDepth,
 	}
 }

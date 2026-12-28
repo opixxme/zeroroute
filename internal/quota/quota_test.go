@@ -16,8 +16,8 @@ type fakeReader struct {
 	err  error
 	// lastSince records the floor the engine asked for, so the window
 	// resolution is pinned by the test, not just the verdict.
-	lastSince          string
-	lastIncludeCarry   bool
+	lastSince        string
+	lastIncludeCarry bool
 }
 
 func (f *fakeReader) RollingTokensForKey(ctx context.Context, keyID, rawKey, since string, includeCarryover bool) (int64, error) {

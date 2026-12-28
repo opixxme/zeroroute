@@ -1632,7 +1632,8 @@ func applyAntigravitySonnetZeroAutoDisableUpdate(updates map[string]any) {
 
 // applyAccountsBlacklistTTLUpdate normalizes accounts.blacklist_ttl (minutes;
 // 0 = the classification cooldown alone) and applies it live.
-func applyAccountsBlacklistTTLUpdate(updates map[string]any) {	raw, present := updates["accounts"]
+func applyAccountsBlacklistTTLUpdate(updates map[string]any) {
+	raw, present := updates["accounts"]
 	if !present {
 		return
 	}

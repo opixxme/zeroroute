@@ -151,7 +151,7 @@ func (h *DashboardHandler) HandleGetApiKeys(w http.ResponseWriter, r *http.Reque
 			// current minute/hour/day windows, TPM-charged tokens this
 			// minute, and requests in flight right now.
 			"rateLimitUsage": rateLimitUsageFor(h.Limiter, k.ID),
-			"tokenQuota":           intOrZero(k.TokenQuota),
+			"tokenQuota":     intOrZero(k.TokenQuota),
 			// Rolling token quota (9Router Pro Priority 2): ceiling and
 			// sliding window, plus the spend inside that window right now
 			// — the bar the Endpoint page renders beside the lifetime one.

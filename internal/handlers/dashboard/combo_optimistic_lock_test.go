@@ -8,10 +8,10 @@ import "testing"
 // a conflict (409) rather than silently overwriting a concurrent edit.
 func TestCheckOptimisticVersion(t *testing.T) {
 	cases := []struct {
-		name        string
-		provided    string
-		current     string
-		wantBlock   bool
+		name      string
+		provided  string
+		current   string
+		wantBlock bool
 	}{
 		{"absent version = off", "", "2026-01-01T00:00:00Z", false},
 		{"matching version passes", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z", false},

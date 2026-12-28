@@ -35,9 +35,9 @@ func (h *DashboardHandler) HandleGetApiKeyRateLimitUsage(w http.ResponseWriter, 
 	}
 	usage := rateLimitUsageFor(h.Limiter, id)
 	handlerutil.WriteJSON(w, http.StatusOK, map[string]any{
-		"id":             id,
-		"rateLimitRpm":   intOrZero(existing.RateLimitRPM),
-		"rateLimitTpm":   intOrZero(existing.RateLimitTPM),
+		"id":                   id,
+		"rateLimitRpm":         intOrZero(existing.RateLimitRPM),
+		"rateLimitTpm":         intOrZero(existing.RateLimitTPM),
 		"rateLimitConcurrency": intOrZero(existing.RateLimitConcurrency),
 		"rateLimitRph":         intOrZero(existing.RateLimitRPH),
 		"rateLimitRpd":         intOrZero(existing.RateLimitRPD),

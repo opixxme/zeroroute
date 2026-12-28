@@ -1,4 +1,21 @@
 {
   "latestVersion": "1.5.91",
-  "releaseNotes": "ZeroRoute 1.5.91: grouped dashboard errors with provider names, connection labels, HTTP status and links to provider settings and request logs."
+  "downloadUrl": "",
+  "downloadUrls": {
+    "linux_amd64": "https://github.com/opixxme/zeroroute/releases/download/v1.5.91/zrouterx-linux-amd64",
+    "linux_arm64": "https://github.com/opixxme/zeroroute/releases/download/v1.5.91/zrouterx-linux-arm64",
+    "darwin_amd64": "https://github.com/opixxme/zeroroute/releases/download/v1.5.91/zrouterx-darwin-amd64",
+    "darwin_arm64": "https://github.com/opixxme/zeroroute/releases/download/v1.5.91/zrouterx-darwin-arm64",
+    "windows_amd64": "https://github.com/opixxme/zeroroute/releases/download/v1.5.91/zrouterx-windows-amd64.exe"
+  },
+  "sha256s": {
+    "darwin_amd64": "9c908f916926bd15a53298bcd94885d251193f31cfdbdc312327ae07fc4886df",
+    "darwin_arm64": "b4959f11214a0649ca92b2c6a6634ac2055bb7b430d231be89fd89f51dcb786c",
+    "linux_amd64": "a5d0bac40246ab007187097c21043581b01cad2311074026b1f95edb08e7b17e",
+    "linux_arm64": "ef416c2a90fea964dbd5ea1d8241904335fff569f94f0c7a56e1c6fa666e19be",
+    "windows_amd64": "0536370a2cb86f68a9d9b7077f382d4787f256ad70ca04f1e446d83b1c87cb0e"
+  },
+  "releaseNotes": "\nZeroRoute 1.5.91: grouped dashboard errors with provider names, connection labels, HTTP status and links to provider settings and request logs.\n\n[Full changelog](https://github.com/opixxme/zeroroute/blob/b29c1f45119f4b050610f2b9fb51d9e43ec5beaa/CHANGELOG.md)\n",
+  "releaseUrl": "https://github.com/opixxme/zeroroute/releases/tag/v1.5.91",
+  "publishedAt": "2026-12-28T12:58:13Z"
 }

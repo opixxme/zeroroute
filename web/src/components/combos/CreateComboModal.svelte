@@ -112,6 +112,17 @@
   }: Props = $props()
 
   let modalName = $state(editingCombo?.name || '')
+  // Member search: filters only what is displayed; order, positions and the
+  // saved list are untouched (each row keeps its original index).
+  let memberSearch = $state('')
+  let visibleModels = $derived(
+    models
+      .map((model, idx) => ({ model, idx }))
+      .filter(({ model }) => {
+        const q = memberSearch.trim().toLowerCase()
+        return !q || model.toLowerCase().includes(q) || modelRefDisplayName(model, providerNodes).toLowerCase().includes(q)
+      })
+  )
   let modalNameError = $state('')
   // Seeded once per open: the modal is remounted by the {#key} in CombosView.
   let timeoutInput = $state<string | number | null>(String(timeoutMsToSeconds(responseTimeoutMs) || ''))
@@ -738,6 +749,13 @@
             <Plus class="w-3 h-3 shrink-0" />
             <span>{t('Add Models Manually')}</span>
           </button>
+          <input
+            type="search"
+            bind:value={memberSearch}
+            placeholder={t('Search models in this combo')}
+            aria-label={t('Search models in this combo')}
+            class="w-36 rounded border border-border bg-surface px-2 py-0.5 text-[11px] text-text-main focus:outline-none focus:border-brand-500 shrink-0"
+          />
           <!-- Test Models: dead/alive check for the models already in this
                combo. Restored to the edit modal header; the model picker has
                its own button writing to the same shared results. -->
@@ -801,9 +819,13 @@
           <Layers class="w-6 h-6 text-text-muted mx-auto mb-1 opacity-50" />
           <p class="text-xs text-text-muted">{t('No models added yet')}</p>
         </div>
+      {:else if visibleModels.length === 0}
+        <div class="text-center py-4 border border-dashed border-black/10 dark:border-white/10 rounded-lg bg-black/[0.01] dark:bg-white/[0.01]">
+          <p class="text-xs text-text-muted">{t('No models match your search')}</p>
+        </div>
       {:else}
         <div class="flex flex-col gap-1 max-h-[55vh] overflow-y-auto sm:max-h-[350px]">
-          {#each models as model, idx}
+          {#each visibleModels as { model, idx } (idx)}
             {@const caps = getModelCaps(model)}
             <div
               class="group flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 transition-colors {draggedIdx === idx ? 'opacity-40 bg-brand-500/10' : dragOverIdx === idx ? 'border-2 border-brand-500 bg-brand-500/5' : 'bg-black/[0.02] hover:bg-black/[0.04] dark:bg-white/[0.02] dark:hover:bg-white/[0.04]'}"

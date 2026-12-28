@@ -22,10 +22,10 @@ for path in Path('web/src').rglob('*'):
         if 'zrouterx' in line.lower() or (path.name == 'CliToolsView.svelte' and '9router' in line.replace('has9Router', '').lower()):
             errors.append(f'{path}:{n}: legacy dashboard name')
 
-for path in [Path('README.md'), Path('SECURITY.md'), Path('scripts/notify-telegram.sh'), Path('site/llms.txt'), *Path('wiki').glob('*.md'),
+for path in [Path('README.md'), Path('SECURITY.md'), Path('scripts/notify-telegram.sh'), Path('tools/sitegen/template.go'), Path('site/llms.txt'), *Path('wiki').glob('*.md'),
              *Path('skills').rglob('*.md'), *Path('.github/ISSUE_TEMPLATE').glob('*.yml')]:
     for n, line in enumerate(path.read_text().splitlines(), 1):
-        if re.search(r'(?<![\w/])zrouterx(?:\s+(?:[a-z]|--)|-(?:linux|windows|darwin|tray))|Not published yet', line.replace('ln -s zrouterx zeroroute', '')):
+        if re.search(r'(?<![\w/])zrouterx(?:\s+(?:[a-z]|--)|-(?:linux|windows|darwin|tray)|$)|Not published yet|No ZeroRoute release has been published', line.replace('ln -s zrouterx zeroroute', '')):
             errors.append(f'{path}:{n}: outdated instructions')
 
 release = Path('.github/workflows/release.yml').read_text()

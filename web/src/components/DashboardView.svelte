@@ -3,6 +3,7 @@
   import { Activity, ArrowRight, CircleAlert, Coins, Copy, RefreshCw, Server } from 'lucide-svelte'
   import { api, type GatewayActivity, type GatewayOverview } from '../api/client'
   import { copyToClipboard } from '../lib/clipboard'
+  import { errorAdvice } from '../lib/errorAdvice'
   import { providerPath, TAB_ROUTES, type ActiveTab } from '../lib/router'
   import { isPanelVisible } from '../lib/usagePanel.svelte'
   import { formatDetailStatus, timeAgo } from './analytics/types'
@@ -18,6 +19,8 @@
   let inventoryError = $state('')
   let activityError = $state('')
   let refreshing = $state(false)
+  let errorWindow = $state('24h')
+  let loadedWindow = $state('24h')
   let endpoint = $state('')
   let copyStatus = $state('')
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -55,7 +58,7 @@
     try {
       const [summary, traffic] = await Promise.allSettled([
         initialOverview ? Promise.resolve(initialOverview) : api.getGatewayOverview(signal),
-        api.getGatewayActivity(signal),
+        api.getGatewayActivity(signal, errorWindow),
       ])
       if (disposed) return
       if (summary.status === 'fulfilled') {
@@ -68,6 +71,7 @@
       }
       if (traffic.status === 'fulfilled') {
         activity = traffic.value
+        loadedWindow = errorWindow
         activityError = ''
       } else {
         activity = null
@@ -179,11 +183,23 @@
         <h2 class="font-semibold text-text-main">Recent errors</h2>
         <a class="inline-flex items-center gap-1 text-sm text-primary hover:underline" href="{TAB_ROUTES.analytics}?section=details">Usage <ArrowRight size={14} /></a>
       </div>
-      <p class="mt-1 text-xs text-text-muted">5 latest groups · up to 100 failures in the last 24 hours</p>
-      {#if !activity}
+      <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
+        <span>5 latest groups · up to 100 failures</span>
+        <select aria-label="Recent errors period" class="rounded-lg border border-border bg-surface px-2 py-1 text-text-main"
+          disabled={refreshing} value={errorWindow} onchange={(event) => {
+            errorWindow = event.currentTarget.value
+            void refresh()
+          }}>
+          <option value="15m">Last 15 minutes</option>
+          <option value="1h">Last hour</option>
+          <option value="6h">Last 6 hours</option>
+          <option value="24h">Last 24 hours</option>
+        </select>
+      </div>
+      {#if !activity || loadedWindow !== errorWindow}
         <p class="py-8 text-center text-sm text-text-muted">{refreshing ? 'Loading errors…' : 'Error history unavailable'}</p>
       {:else if activity.recentErrors.length === 0}
-        <p class="py-8 text-center text-sm text-text-muted">No recorded failures in the last 24 hours.</p>
+        <p class="py-8 text-center text-sm text-text-muted">No recorded failures in this period.</p>
       {:else}
         <ul class="mt-3 divide-y divide-border">
           {#each activity.recentErrors as error (error.id)}
@@ -203,6 +219,7 @@
                 </div>
                 <p class="mt-0.5 break-all text-xs text-text-muted">{error.model || 'Model not recorded'}{#if error.connectionName} · {error.connectionName}{/if}</p>
                 <p class="mt-1 text-xs font-medium text-danger">{error.statusCode ? formatDetailStatus({ response: { status: error.statusCode } }) : 'Request failed'}</p>
+                <p class="mt-1 text-xs leading-relaxed text-text-muted">{errorAdvice(error.statusCode)}</p>
               </div>
               <div class="flex shrink-0 flex-col items-end gap-2 text-xs">
                 <time class="tabular-nums text-text-subtle" datetime={error.timestamp} title={new Date(error.timestamp).toLocaleString()}>{timeAgo(error.timestamp)}</time>

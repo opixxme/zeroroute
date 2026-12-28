@@ -2043,8 +2043,8 @@ export function normalizeConnection(c: ProviderConnection): ProviderConnection {
 export const api = {
   getGatewayOverview: (signal?: AbortSignal) =>
     request<GatewayOverview>('/api/gateway/overview', { signal }, 'dashboard'),
-  getGatewayActivity: (signal?: AbortSignal) =>
-    request<GatewayActivity>('/api/gateway/activity', { signal }, 'dashboard'),
+  getGatewayActivity: (signal?: AbortSignal, errorWindow = '24h') =>
+    request<GatewayActivity>(`/api/gateway/activity?errorWindow=${encodeURIComponent(errorWindow)}`, { signal }, 'dashboard'),
   // Connections
   getConnectionSummary: (signal?: AbortSignal) =>
     request<ConnectionSummary>('/api/connections/summary', { signal }),

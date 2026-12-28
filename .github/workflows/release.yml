@@ -292,7 +292,13 @@ jobs:
           else
             echo "" > /tmp/notes.md
           fi
-          printf '%s\n' "$NOTES" >> /tmp/notes.md
+          # Keep large inherited changelogs below GitHub's release body limit.
+          if [ "${#NOTES}" -gt 100000 ]; then
+            NOTES=$(jq -r --arg tag "$TAG" 'if ("v" + .latestVersion) == $tag then .releaseNotes // $tag else $tag end' version.json)
+            printf '%s\n\n[Full changelog](https://github.com/opixxme/zeroroute/blob/%s/CHANGELOG.md)\n' "$NOTES" "$GITHUB_SHA" >> /tmp/notes.md
+          else
+            printf '%s\n' "$NOTES" >> /tmp/notes.md
+          fi
           cat /tmp/notes.md
 
       # The notify job runs on its own runner, where /tmp/notes.md does not

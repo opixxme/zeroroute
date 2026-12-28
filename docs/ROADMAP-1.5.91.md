@@ -12,7 +12,8 @@ Jika sesi atau provider terputus: cek `git status -sb`, `git log --oneline 7a282
 - [x] `go test ./web/...` lulus. Tes API keys, provider thinking mode dan `TestRecordAudit*` lulus 10 putaran dengan `ZROUTERX_BLOCK_NET=1` setelah perubahan router tes.
 - [x] Chrome lokal, SQLite sementara, lebar 1440 dan 390 px: Wildy.ai dan DeepSeek tampil, dua error 429 dikelompokkan, tautan Wildy.ai mempertahankan kapitalisasi ID, dan View log membuka detail `recent/log-1` (HTTP 200). Katalog model yang belum disinkronkan mengembalikan 404 sesuai kontrak. Login tanpa cache: 690.777 byte, 15 permintaan per ukuran, waktu muat 2.059 ms dan 437 ms. Tidak memakai kredensial provider nyata.
 - [x] [CI 4f98157b](https://github.com/opixxme/zeroroute/actions/runs/52288342195): 8/8 lulus, termasuk race detector. `make build` dan `make vet-svelte` lokal lulus (56 diagnostik lama, nol pengenal tidak terdefinisi). Pembersihan direktori sementara sebelumnya gagal di `TestApiKeysEndpoints` pada `7a282911` dan `TestHandleUpdateSettings_ProviderThinkingMode` pada `e01c2914`. Router tes kini menjalankan audit secara sinkron agar penulisan selesai sebelum SQLite ditutup. Produksi tetap asinkron.
-- [ ] Tunggu review sebelum merge. Tag dan deploy terpisah.
+- [x] [CI akhir PR](https://github.com/opixxme/zeroroute/actions/runs/52294241744) lulus 8/8 pada `4cab0e4a`; merge ke `main` pada `db72867b`.
+- Ikuti [standar rilis](RELEASE.md). Lanjutkan dari tag `v1.5.91`, periksa [publikasi](https://github.com/opixxme/zeroroute/releases/tag/v1.5.91) dan lihat catatan deployment di [PR #1](https://github.com/opixxme/zeroroute/pull/1) sebelum mengulang pemasangan.
 
 ## Berikutnya
 

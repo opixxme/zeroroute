@@ -1,0 +1,12 @@
+# Standar pembaruan ZeroRoute
+
+Selesaikan satu versi stabil sebelum memulai fitur versi berikutnya. Ikuti batas permintaan pengguna. Untuk pekerjaan khusus kode sumber, berhenti sebelum publikasi dan pemasangan.
+
+1. Catat versi awal, revisi upstream, lingkup, hasil uji, risiko dan langkah pemulihan di `docs/ROADMAP-<versi>.md`. Naikkan versi dengan `bash scripts/bump-version.sh <versi>`. Cocokkan `VERSION`, updater dan `version.json`. Buat fragmen `.changes/`.
+2. Jalankan pemeriksaan AGENTS.md §7.5. Untuk UI, uji desktop dan seluler memakai data sementara. Periksa hasil CI pada SHA terakhir PR, termasuk race detector, dan selesaikan review yang diwajibkan. Hentikan proses jika gagal atau masih berlangsung.
+3. Merge PR ke `main` dengan SHA yang diperiksa. Verifikasi hasil merge. Dari checkout bersih hasil merge, jalankan `make changelog-merge TAG=v<versi>` dan tinjau perubahan rilis. Tag commit rilis di `main` dengan `v<versi>`. Jangan memindahkan tag terbit. Jika sesi terputus, periksa PR, tag, Actions dan Release yang sudah ada sebelum mengulang langkah.
+4. Periksa workflow Release, GitHub Release stabil, aset untuk tiap platform, `SHA256SUMS.txt` dan digest updater pada `main`. Periksa hasil publikasi kontainer secara terpisah. Jangan memasang binary bila digest berbeda atau publikasi wajib gagal.
+5. Konfirmasi target yang disetujui, port, jalur data, konfigurasi dan status layanan. Buat cadangan privat binary lama, konfigurasi dan seluruh data termasuk WAL SQLite. Uji pemulihan pada salinan dan jalankan `PRAGMA integrity_check`. Jangan memasukkan cadangan ke Git. Hentikan bila cadangan tidak valid.
+6. Hentikan layanan saat penggantian. Pasang binary terverifikasi secara atomik, pertahankan konfigurasi dan autostart. Periksa `/health`, `/api/version`, login, database yang dibuka, data dan log startup. Hindari panggilan provider berbayar tanpa izin.
+7. Jika gagal, hentikan layanan, simpan keadaan gagal, lalu pulihkan binary, konfigurasi dan data yang kompatibel dari cadangan. Pastikan tidak ada penulisan baru yang akan hilang sebelum mengganti data. Kembalikan status layanan semula dan verifikasi ulang.
+8. Catat SHA, tag, tautan CI dan rilis, hasil pemasangan serta batas verifikasi di roadmap atau komentar PR yang ditautkan. Simpan lokasi cadangan dan informasi mesin hanya di catatan lokal privat. Laporkan status merge, publikasi dan deployment secara terpisah.

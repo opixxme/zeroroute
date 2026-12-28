@@ -1,4 +1,4 @@
 {
-  "latestVersion": "1.5.90",
-  "releaseNotes": "ZeroRoute 1.5.90: per-key limits and rolling quotas, monitoring, IP controls, combo editing and reliability fixes."
+  "latestVersion": "1.5.91",
+  "releaseNotes": "ZeroRoute 1.5.91: grouped dashboard errors with provider names, connection labels, HTTP status and links to provider settings and request logs."
 }

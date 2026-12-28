@@ -76,6 +76,7 @@ func coreSchema() []tableDef {
 			},
 			indexes: []string{
 				"CREATE INDEX IF NOT EXISTS idx_pn_type ON providerNodes(type)",
+				"CREATE INDEX IF NOT EXISTS idx_pn_folded_id ON providerNodes(id COLLATE NOCASE)",
 			},
 		},
 		{
@@ -237,6 +238,7 @@ func coreSchema() []tableDef {
 			},
 			indexes: []string{
 				"CREATE INDEX IF NOT EXISTS idx_rd_ts ON requestDetails(timestamp DESC)",
+				"CREATE INDEX IF NOT EXISTS idx_rd_errors_ts ON requestDetails(timestamp DESC, id DESC) WHERE status = 'error'",
 				"CREATE INDEX IF NOT EXISTS idx_rd_provider ON requestDetails(provider)",
 				"CREATE INDEX IF NOT EXISTS idx_rd_model ON requestDetails(model)",
 				"CREATE INDEX IF NOT EXISTS idx_rd_conn ON requestDetails(connectionId)",

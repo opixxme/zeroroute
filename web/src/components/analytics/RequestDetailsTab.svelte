@@ -1,6 +1,7 @@
 <!-- 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id -->
 <!-- ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx) -->
 <script lang="ts">
+  import { onMount } from 'svelte'
   import { t } from '../../lib/i18n.svelte'
   import { RefreshCw, X } from 'lucide-svelte'
   import Badge from '../../lib/ui/Badge.svelte'
@@ -58,6 +59,15 @@
   let detailError = $state('')
   let detailController: AbortController | null = null
   $effect(() => () => detailController?.abort())
+
+  onMount(() => {
+    const url = new URL(window.location.href)
+    const id = url.searchParams.get('requestId')
+    if (!id || url.searchParams.get('section') !== 'details' || !isPanelVisible('details.requests')) return
+    url.searchParams.delete('requestId')
+    window.history.replaceState(window.history.state, '', url)
+    void openDetail({ id })
+  })
 
   // The list response carries only what the table renders — the request
   // messages and response body stay server-side until a row is opened, which

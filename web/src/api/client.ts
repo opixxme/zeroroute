@@ -35,6 +35,11 @@ export interface GatewayTrafficBucket {
 }
 
 export interface GatewayRecentError {
+  providerId?: string
+  providerName?: string
+  connectionName?: string
+  statusCode?: number
+  count: number
   id: string
   timestamp: string
   provider: string

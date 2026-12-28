@@ -36,7 +36,7 @@ import (
 // CurrentVersion is the active zrouterx application version.
 // Can be overridden at build time via -ldflags "-X zrouterx/proxy/internal/updater.CurrentVersion=1.8.8"
 // Default fallback is read from version.json at init if not overridden.
-var CurrentVersion = "1.5.93"
+var CurrentVersion = "1.5.94"
 
 // DefaultUpdateURL is the primary remote version manifest URL.
 var DefaultUpdateURL = "https://raw.githubusercontent.com/opixxme/zeroroute/main/version.json"
@@ -970,7 +970,7 @@ func scoreArchiveEntry(name string, content []byte) int {
 	// Prefer entries containing the project name over generic files. The new
 	// zrouterx name and legacy 9routerx/9router_go asset names all score, so a
 	// release published under any supported convention still self-updates.
-	if strings.Contains(low, "zrouterx") || strings.Contains(low, "9router_go") ||
+	if strings.Contains(low, "zeroroute") || strings.Contains(low, "zrouterx") || strings.Contains(low, "9router_go") ||
 		strings.Contains(low, "9routerx") {
 		score += 10
 	}

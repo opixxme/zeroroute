@@ -32,7 +32,7 @@
   // operation was cancelled and must not act.
   let shutdownToken = 0
 
-  const INSTALL_CMD = 'zrouterx update'
+  const INSTALL_CMD = 'zeroroute update'
 
   marked.setOptions({ gfm: true, breaks: true })
 
@@ -308,7 +308,7 @@
         <span class="material-symbols-outlined text-[28px]">power_off</span>
       </div>
       <h2 class="text-lg font-semibold text-text-main mb-1">{t('Server Stopped')}</h2>
-      <p class="text-xs text-text-muted mb-4">{t('Now run')}<code class="px-1.5 py-0.5 rounded bg-surface-2 font-mono text-amber-500">{t('zrouterx update')}</code>{t('in your terminal.')}</p>
+      <p class="text-xs text-text-muted mb-4">{t('Now run')}<code class="px-1.5 py-0.5 rounded bg-surface-2 font-mono text-amber-500">{INSTALL_CMD}</code>{t('in your terminal.')}</p>
       <button
         type="button"
         onclick={() => globalThis.location.reload()}

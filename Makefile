@@ -1,5 +1,5 @@
 BINARY_SUFFIX := $(if $(findstring Windows_NT,$(OS)),.exe,)
-BINARY_NAME := zrouterx$(BINARY_SUFFIX)
+BINARY_NAME := zeroroute$(BINARY_SUFFIX)
 # A bare `make` builds the binary and stops there — it never runs the server.
 # `run`/`dev` are explicit, separate goals on purpose.
 .DEFAULT_GOAL := build

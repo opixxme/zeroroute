@@ -34,4 +34,4 @@ OmniRoute's catalog is larger, stated plainly: ~375–380 providers (150+ free),
 
 ## Go + Svelte vs a Node stack
 
-*On paper — no public benchmark; measure on your workload.* A Go binary distributes as one file per platform (linux x64/arm64, macOS x64/arm64, Windows x64) instead of `npm install` with a runtime and `node_modules`; it serves the first request right after boot instead of warming up a runtime; and `zrouterx update` swaps a single file instead of a package-manager update plus restart. Baseline memory of a comparable-scope Go process typically sits lower than a Node one — actual numbers depend on traffic shape and cache sizes.
+*On paper — no public benchmark; measure on your workload.* A Go binary distributes as one file per platform (linux x64/arm64, macOS x64/arm64, Windows x64) instead of `npm install` with a runtime and `node_modules`; it serves the first request right after boot instead of warming up a runtime; and `zeroroute update` swaps a single file instead of a package-manager update plus restart. Baseline memory of a comparable-scope Go process typically sits lower than a Node one — actual numbers depend on traffic shape and cache sizes.

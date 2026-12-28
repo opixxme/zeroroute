@@ -66,7 +66,7 @@ Some feature issues in this repo are not parity requests against `decolua/9route
 
 ### Environment Variable Naming (REBRAND CONVENTION)
 
-All product environment variables use the `ZROUTERX_*` prefix (e.g. `ZROUTERX_URL`, `ZROUTERX_KEY`). Never introduce new `NINEROUTER_*` or `9ROUTER_*` variables. Pre-rename spellings are accepted indefinitely via `internal/envcompat` (with a one-time deprecation warning): a call site writing `ZROUTERX_X` automatically falls back to `9ROUTERX_X` (and then any explicit extra name such as `NINEROUTER_X`), so 9RouterX deployments migrating to this fork keep their `.env` and systemd units working — always write `ZROUTERX_*` in code, docs, and examples. Generic third-party variables (`PORT`, `DATA_DIR`, `HTTP_PROXY`, ...) are unchanged.
+Public commands and examples use `zeroroute` and `ZEROROUTE_*`. Use `internal/envcompat` for product settings: it accepts `ZROUTERX_*` indefinitely, prefers `ZEROROUTE_*`, and keeps older fallbacks with warnings. Keep existing service paths, release aliases and generic variables (`PORT`, `DATA_DIR`, `HTTP_PROXY`, ...) stable.
 
 ---
 

@@ -11,22 +11,22 @@ Every command comes from the single binary.
 ## Running the gateway
 
 ```bash
-zrouterx                  # foreground (port 20128, data ~/.9router)
-zrouterx --background     # detach and return; same as `zrouterx start`
-zrouterx -d               # short alias
-zrouterx version          # version details, plus an update check
-zrouterx update           # check and self-update
+zeroroute                  # foreground (port 20128, data ~/.9router)
+zeroroute --background     # detach and return; same as `zeroroute start`
+zeroroute -d               # short alias
+zeroroute version          # version details, plus an update check
+zeroroute update           # check and self-update
 curl http://localhost:20128/health
 ```
 
 ## Background daemon
 
 ```bash
-zrouterx start          # run in the background and return
-zrouterx status         # is it running? pid, dashboard, log
-zrouterx restart        # replace the running daemon
-zrouterx logs -n 100    # tail the run log (default 40 lines)
-zrouterx stop           # stop it
+zeroroute start          # run in the background and return
+zeroroute status         # is it running? pid, dashboard, log
+zeroroute restart        # replace the running daemon
+zeroroute logs -n 100    # tail the run log (default 40 lines)
+zeroroute stop           # stop it
 ```
 
 The detached process records itself in `DATA_DIR/run/gateway.pid` and writes its
@@ -39,17 +39,17 @@ binds — including a `.env` file — so they never probe the wrong address.
 
 > Windows stops the process with `TerminateProcess` instead of `SIGTERM`, so
 > `stop` skips the graceful drain. Use the dashboard's Shutdown button or
-> `zrouterx restart` when you want in-flight streams to finish first.
+> `zeroroute restart` when you want in-flight streams to finish first.
 
 ## Service (start on boot)
 
 ```bash
-zrouterx service install     # pick the host's native backend
-zrouterx service status      # which entry is in effect, and whether it is active
-zrouterx service start       # start the supervised service now
-zrouterx service restart
-zrouterx service stop        # stop now, stay enabled for boot
-zrouterx service uninstall   # remove the entry
+zeroroute service install     # pick the host's native backend
+zeroroute service status      # which entry is in effect, and whether it is active
+zeroroute service start       # start the supervised service now
+zeroroute service restart
+zeroroute service stop        # stop now, stay enabled for boot
+zeroroute service uninstall   # remove the entry
 ```
 
 Force a backend: `--backend systemd|launchd|openrc|runit|cron`.
@@ -68,7 +68,7 @@ dir rather than `SYSTEM`'s.
 
 ## Interactive menu
 
-Running `zrouterx` with no arguments in a terminal opens a menu:
+Running `zeroroute` with no arguments in a terminal opens a menu:
 
 ```text
 1) Start the gateway
@@ -89,7 +89,7 @@ or quit.
 
 ```bash
 # the tray ships as its own package
-zrouterx-tray --port 20128
+zeroroute-tray --port 20128
 ```
 
 ## MITM proxy
@@ -97,9 +97,9 @@ zrouterx-tray --port 20128
 Intercepts CLI tool traffic so it can be routed through the gateway:
 
 ```bash
-zrouterx mitm enable     # DNS redirect + TLS intercept on :443
-zrouterx mitm status
-zrouterx mitm disable    # stop the proxy and remove DNS entries
+zeroroute mitm enable     # DNS redirect + TLS intercept on :443
+zeroroute mitm status
+zeroroute mitm disable    # stop the proxy and remove DNS entries
 ```
 
 ## Flags
@@ -117,11 +117,11 @@ There are no `--port` flags; use environment variables.
 | `INITIAL_PASSWORD` | unset (`123456` on localhost) | First dashboard password |
 | `API_KEY_SECRET` | built-in default | API key hashing secret |
 | `MACHINE_ID_SALT` | built-in default | Machine identity salt |
-| `ZROUTERX_BACKGROUND` | unset | Same as `--background` |
+| `ZEROROUTE_BACKGROUND` | unset | Same as `--background` |
 | `JWT_SECRET` | generated at `$DATA_DIR/jwt-secret` | Session signing secret — set it in production so a restart does not invalidate sessions |
 | `AUTH_COOKIE_SECURE` | unset | Set the `Secure` flag on session cookies (behind TLS) |
 | `FX_LOGGING` | unset | Log Fx dependency-injection events |
-| `ZROUTERX_PEER_TOKEN` | unset | Peer token for internal routing |
+| `ZEROROUTE_PEER_TOKEN` | unset | Peer token for internal routing |
 
 ### Token savers
 
@@ -163,9 +163,6 @@ CODEX_OAUTH_CLIENT_ID=...
 See `.env.example` for the full list.
 
 ## Verifying a release
-
-> **Not published yet.** Release binaries and `SHA256SUMS.txt` become available
-> after the first release is published.
 
 Download from [GitHub Releases](https://github.com/opixxme/zeroroute/releases/latest)
 and verify against `SHA256SUMS.txt`.

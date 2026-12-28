@@ -23,7 +23,7 @@ func gatewayBinaryName() string {
 	if base := filepath.Base(os.Args[0]); len(base) > 5 && base[len(base)-5:] == "-tray" {
 		return base[:len(base)-5]
 	}
-	return "zrouterx"
+	return "zeroroute"
 }
 
 // gatewayPath resolves the sibling gateway binary. Only the sibling is tried: a
@@ -37,6 +37,9 @@ func gatewayPath() (string, error) {
 	exe := filepath.Join(filepath.Dir(self), gatewayBinaryName())
 	if runtime.GOOS == "windows" {
 		exe += ".exe"
+	}
+	if _, err := os.Stat(exe); os.IsNotExist(err) && gatewayBinaryName() == "zeroroute" {
+		exe = filepath.Join(filepath.Dir(self), "zrouterx"+filepath.Ext(exe))
 	}
 	if _, err := os.Stat(exe); err != nil {
 		return "", fmt.Errorf("%s not found next to %s", filepath.Base(exe), filepath.Base(self))

@@ -16,9 +16,9 @@ import {
 
 describe('asset per-OS mapping', () => {
   it('follows the documented naming convention', () => {
-    expect(ASSET_BY_OS.windows).toBe('zrouterx-windows-amd64.exe')
-    expect(ASSET_BY_OS.macos).toBe('zrouterx-darwin-arm64')
-    expect(ASSET_BY_OS.linux).toBe('zrouterx-linux-amd64')
+    expect(ASSET_BY_OS.windows).toBe('zeroroute-windows-amd64.exe')
+    expect(ASSET_BY_OS.macos).toBe('zeroroute-darwin-arm64')
+    expect(ASSET_BY_OS.linux).toBe('zeroroute-linux-amd64')
   })
 
   it('names binaries uploaded by the release workflow', () => {

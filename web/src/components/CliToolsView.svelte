@@ -118,7 +118,7 @@
       configType: 'env',
       envVars: {
         ANTHROPIC_BASE_URL: `${localOrigin}`,
-        ANTHROPIC_API_KEY: 'sk-zrouterx-local-token',
+        ANTHROPIC_API_KEY: 'sk-zeroroute-local-token',
         ...(autoCompactWindow !== 'default'
           ? {
               CLAUDE_CODE_AUTO_COMPACT_WINDOW:
@@ -218,7 +218,7 @@
       configType: 'env',
       envVars: {
         OPENAI_BASE_URL: `${localOrigin}/v1`,
-        OPENAI_API_KEY: 'sk-zrouterx-local-token',
+        OPENAI_API_KEY: 'sk-zeroroute-local-token',
       },
       instructions: [
         `export OPENAI_BASE_URL="${localOrigin}/v1"`,
@@ -248,7 +248,7 @@
       configType: 'env',
       envVars: {
         DROID_BASE_URL: `${localOrigin}/v1`,
-        DROID_API_KEY: 'sk-zrouterx-local-token',
+        DROID_API_KEY: 'sk-zeroroute-local-token',
       },
       instructions: [
         `export DROID_BASE_URL="${localOrigin}/v1"`,
@@ -265,7 +265,7 @@
       configType: 'env',
       envVars: {
         DEVIN_BASE_URL: `${localOrigin}/v1`,
-        DEVIN_API_KEY: 'sk-zrouterx-local-token',
+        DEVIN_API_KEY: 'sk-zeroroute-local-token',
       },
       instructions: [
         `export DEVIN_BASE_URL="${localOrigin}/v1"`,
@@ -282,7 +282,7 @@
       configType: 'env',
       envVars: {
         HERMES_BASE_URL: `${localOrigin}/v1`,
-        HERMES_API_KEY: 'sk-zrouterx-local-token',
+        HERMES_API_KEY: 'sk-zeroroute-local-token',
       },
       instructions: [
         `export HERMES_BASE_URL="${localOrigin}/v1"`,
@@ -431,8 +431,8 @@
       description: 'High-performance Rust-based coding agent harness',
       configType: 'env',
       instructions: [
-        `export JCODE_ZROUTERX_API_KEY="<your-api-key>"`,
-        `Configure [[providers.9router]] with base_url = "${localOrigin}/v1"`,
+        `export JCODE_ZEROROUTE_API_KEY="<your-api-key>"`,
+        `Configure [[providers.zeroroute]] with base_url = "${localOrigin}/v1"`,
       ],
     },
     {
@@ -459,7 +459,7 @@
       configType: 'guide',
       instructions: [
         `Add a ZeroRoute provider to ~/.pi/agent/models.json (Windows: %USERPROFILE%\\.pi\\agent\\models.json):`,
-        `{"providers":{"9router":{"baseUrl":"${localOrigin}/v1","api":"openai-completions","apiKey":"${snippetApiKey}","models":[{"id":"kr/claude-sonnet-4.5","name":"ZeroRoute kr/claude-sonnet-4.5","reasoning":true,"contextWindow":200000,"maxTokens":64000}]}}}`,
+        `{"providers":{"zeroroute":{"baseUrl":"${localOrigin}/v1","api":"openai-completions","apiKey":"${snippetApiKey}","models":[{"id":"kr/claude-sonnet-4.5","name":"ZeroRoute kr/claude-sonnet-4.5","reasoning":true,"contextWindow":200000,"maxTokens":64000}]}}}`,
         keyNote(
           `No API key exists yet — open Key Management, create one, then reopen this card. Pasting the line as-is will send "<your-zeroroute-api-key>" upstream and get 401.`,
           `Run 'pi', then /model to pick the model — models.json is re-read without a restart.`,
@@ -478,10 +478,10 @@
       configType: 'guide',
       instructions: [
         `Add a ZeroRoute provider to ~/.omp/agent/models.yml (profiles live in ~/.omp/profiles/<name>/agent/):`,
-        `providers:\n  9router:\n    baseUrl: ${localOrigin}/v1\n    api: openai-completions\n    authHeader: true\n    apiKey: ZROUTERX_API_KEY\n    models:\n      - id: kr/claude-sonnet-4.5\n        name: ZeroRoute kr/claude-sonnet-4.5\n        reasoning: true\n        contextWindow: 200000\n        maxTokens: 64000`,
+        `providers:\n  zeroroute:\n    baseUrl: ${localOrigin}/v1\n    api: openai-completions\n    authHeader: true\n    apiKey: ZEROROUTE_API_KEY\n    models:\n      - id: kr/claude-sonnet-4.5\n        name: ZeroRoute kr/claude-sonnet-4.5\n        reasoning: true\n        contextWindow: 200000\n        maxTokens: 64000`,
         keyNote(
-          `No API key exists yet — open API Keys, create one, then reopen this card; ZROUTERX_API_KEY has to be set to that key before 'omp' can authenticate.`,
-          `export ZROUTERX_API_KEY="${snippetApiKey}" before starting 'omp' — the key is read from the environment first, and an unset variable is sent as its literal name.`,
+          `No API key exists yet — open API Keys, create one, then reopen this card; ZEROROUTE_API_KEY has to be set to that key before 'omp' can authenticate.`,
+          `export ZEROROUTE_API_KEY="${snippetApiKey}" before starting 'omp' — the key is read from the environment first, and an unset variable is sent as its literal name.`,
         ),
         `Run 'omp', then /model to select the model. 'omp models' lists everything the gateway exposes.`,
         `Use api: openai-responses instead if a model does not stream correctly over Chat Completions.`,
@@ -497,10 +497,10 @@
       configType: 'guide',
       instructions: [
         `Add ZeroRoute to your Crush config in ~/.config/crush/crush.json:`,
-        `{"providers":{"9router":{"type":"openai-compat","base_url":"${localOrigin}/v1","api_key":"${snippetApiKey}","models":["claude-sonnet-4-6"]}}}`,
+        `{"providers":{"zeroroute":{"type":"openai-compat","base_url":"${localOrigin}/v1","api_key":"${snippetApiKey}","models":["claude-sonnet-4-6"]}}}`,
         keyNote(
           `No API key exists yet — create one in API Keys first, then update "api_key".`,
-          `Point your active model to 9router in crush.json or pass --provider 9router on startup.`,
+          `Point your active model to zeroroute in crush.json or pass --provider zeroroute on startup.`,
         ),
         `List available models: curl -s ${localOrigin}/v1/models -H "Authorization: Bearer ${snippetApiKey}"`,
       ],
@@ -533,7 +533,7 @@
       configType: 'guide',
       instructions: [
         `Add ZeroRoute gateway configuration to ~/.smelt/config.json:`,
-        `{"baseUrl":"${localOrigin}/v1","apiKey":"${snippetApiKey}","_managedBy":"9router"}`,
+        `{"baseUrl":"${localOrigin}/v1","apiKey":"${snippetApiKey}","_managedBy":"zeroroute"}`,
         keyNote(
           `No API key exists yet — create one in API Keys first, then update "apiKey".`,
           `Launch 'smelt' in your workspace directory to begin.`,

@@ -112,11 +112,11 @@ POST /api/tokensaver/caveman/test
 ## Runtime flags
 
 ```bash
-./zrouterx --rtk=false            # disable RTK for this run
-./zrouterx --caveman=true         # enable Caveman
-./zrouterx --ponytail=true        # enable Ponytail
-./zrouterx --adhd=true            # enable the ADHD style
-./zrouterx --no-injection-guard   # disable the injection guard
+./zeroroute --rtk=false            # disable RTK for this run
+./zeroroute --caveman=true         # enable Caveman
+./zeroroute --ponytail=true        # enable Ponytail
+./zeroroute --adhd=true            # enable the ADHD style
+./zeroroute --no-injection-guard   # disable the injection guard
 ```
 
 Dashboard settings win unless a flag is passed explicitly, so a flag is the way

@@ -3,7 +3,7 @@
 /**
  * Harness for the dashboard E2E suite.
  *
- * The suite drives a real `zrouterx` binary against a real SQLite file and
+ * The suite drives a real `zeroroute` binary against a real SQLite file and
  * a real Chromium, because the regressions it exists to catch live in the DOM.
  *
  * Every other gate in this repo is structurally blind to them: `tsc` reads
@@ -32,9 +32,12 @@ const REPO_ROOT = resolve(import.meta.dirname, '..', '..')
 // Checked before the spawn, in startDashboard: bun reports a rejected beforeAll
 // as a 5s hook timeout followed by an afterAll crash on the undefined handle,
 // so one missing file used to read as six failures.
-const BINARY = process.env.ZROUTERX_E2E_BINARY
-  ? resolve(process.env.ZROUTERX_E2E_BINARY)
-  : join(REPO_ROOT, process.platform === 'win32' ? 'zrouterx.exe' : 'zrouterx')
+const binaryOverride = process.env.ZEROROUTE_E2E_BINARY || process.env.ZROUTERX_E2E_BINARY
+const binarySuffix = process.platform === 'win32' ? '.exe' : ''
+const primaryBinary = join(REPO_ROOT, `zeroroute${binarySuffix}`)
+const BINARY = binaryOverride
+  ? resolve(binaryOverride)
+  : existsSync(primaryBinary) ? primaryBinary : join(REPO_ROOT, `zrouterx${binarySuffix}`)
 
 export interface Dashboard {
   page: Page

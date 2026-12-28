@@ -463,7 +463,7 @@ func freepiDialError(base string, err error) *searchUpstreamError {
 	if errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.ECONNRESET) {
 		return &searchUpstreamError{
 			Status:    http.StatusBadGateway,
-			Message:   fmt.Sprintf("FreePI search endpoint unreachable at %s — check ZROUTERX_FREEPI_SEARCH_URL or the FreePI service status", base),
+			Message:   fmt.Sprintf("FreePI search endpoint unreachable at %s — check ZEROROUTE_FREEPI_SEARCH_URL or the FreePI service status", base),
 			Retryable: true,
 		}
 	}
@@ -471,7 +471,7 @@ func freepiDialError(base string, err error) *searchUpstreamError {
 	if errors.As(err, &dnsErr) {
 		return &searchUpstreamError{
 			Status:    http.StatusBadGateway,
-			Message:   fmt.Sprintf("FreePI search endpoint host cannot be resolved at %s — check ZROUTERX_FREEPI_SEARCH_URL", base),
+			Message:   fmt.Sprintf("FreePI search endpoint host cannot be resolved at %s — check ZEROROUTE_FREEPI_SEARCH_URL", base),
 			Retryable: true,
 		}
 	}

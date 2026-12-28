@@ -42,7 +42,7 @@ func serviceInstall(cCtx *cli.Context) error {
 		fmt.Println("  State:   enabled and running — it will start automatically on boot.")
 	case info.Enabled:
 		fmt.Println("  State:   enabled — it will start automatically on next boot.")
-		fmt.Println("  Note:    the current gateway (if any) keeps running; reboot or run `zrouterx service restart` to hand over.")
+		fmt.Println("  Note:    the current gateway (if any) keeps running; reboot or run `zeroroute service restart` to hand over.")
 	}
 	if info.Backend == service.BackendSystemdUser {
 		fmt.Println("  Tip:     run `loginctl enable-linger $USER` to keep it alive after logout.")
@@ -120,10 +120,10 @@ func serviceRestart(cCtx *cli.Context) error {
 // warnPidConflict notes when the pid-file daemon is also alive: two
 // supervisors binding the same port means one of them crash-loops, which is
 // exactly the `activating (auto-restart)` state users hit after installing
-// the unit while `zrouterx start` still holds the port.
+// the unit while `zeroroute start` still holds the port.
 func warnPidConflict() {
 	if pid := daemon.RunningPID(); pid > 0 {
-		fmt.Printf("  Warning: background daemon (pid %d) from `zrouterx start` is also running — both bind the same port. Keep one: `zrouterx stop` or `zrouterx service stop`.\n", pid)
+		fmt.Printf("  Warning: background daemon (pid %d) from `zeroroute start` is also running — both bind the same port. Keep one: `zeroroute stop` or `zeroroute service stop`.\n", pid)
 	}
 }
 
@@ -132,7 +132,7 @@ func serviceStatus(_ *cli.Context) error {
 	info, ok := service.Status()
 	if !ok {
 		fmt.Println("ZeroRoute autostart is not installed.")
-		fmt.Println("  Install with: zrouterx service install")
+		fmt.Println("  Install with: zeroroute service install")
 		return nil
 	}
 	fmt.Printf("Autostart backend: %s\n", info.Backend)

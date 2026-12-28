@@ -11,12 +11,8 @@ maintenance, and the background loops that keep a deployment healthy.
 
 ## Docker
 
-> **Not published yet.** The `ghcr.io/opixxme/zeroroute:latest` and `:exp` tags
-> are **future, post-publication**. Build from source until the first container
-> release is published.
-
 ```bash
-docker run -d --name zrouterx --restart unless-stopped \
+docker run -d --name zeroroute --restart unless-stopped \
   -p 20128:20128 -v "$HOME/.9router:/data" \
   -e PORT=20128 -e DATA_DIR=/data -e HOST=0.0.0.0 \
   -e INITIAL_PASSWORD=your-secure-password \
@@ -51,13 +47,9 @@ Tailscale in a container needs the `NET_ADMIN` capability and a TUN device — s
 
 ## Self-update
 
-> **Not published yet.** `zrouterx update` and the `releases/latest` channel
-> are **future, post-publication** paths: the release manifest reports `0.0.0`
-> until the first release is published.
-
 ```bash
-zrouterx update        # check and install
-zrouterx version       # current version plus an update check
+zeroroute update        # check and install
+zeroroute version       # current version plus an update check
 ```
 
 Or from the dashboard: `POST /api/version/update` and
@@ -73,8 +65,8 @@ how this build was installed — `updater.DetectDistChannel()` classifies it:
 
 | Channel | Detected when | Banner offers |
 |---|---|---|
-| `binary` | a packaged release binary | "Update now" link to the release (only when hosted on the trusted release host), plus the per-OS asset name and sha256 when present. `zrouterx update` remains the install path |
-| `npm` | installed through the npm package (`ZROUTERX_NPM_INSTALL=1`) | the `npm i -g @opixxme/zeroroute@latest` command with a copy button |
+| `binary` | a packaged release binary | "Update now" link to the release (only when hosted on the trusted release host), plus the per-OS asset name and sha256 when present. `zeroroute update` remains the install path |
+| `npm` | installed through the npm package (`ZEROROUTE_NPM_INSTALL=1`) | the `npm i -g @opixxme/zeroroute@latest` command with a copy button |
 | `dev` | built from source with no version metadata | info line and release link only |
 
 "Skip this version" (binary and npm installs) stores the version in the browser

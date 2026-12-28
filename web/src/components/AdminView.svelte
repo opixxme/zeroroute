@@ -471,7 +471,7 @@
                 const a = document.createElement('a')
                 const stamp = new Date().toISOString().replace(/[.:]/g, '-')
                 a.href = url
-                a.download = `zrouterx-backup-${stamp}.json`
+                a.download = `zeroroute-backup-${stamp}.json`
                 document.body.appendChild(a)
                 a.click()
                 setTimeout(() => {

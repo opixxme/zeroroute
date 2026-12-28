@@ -26,7 +26,7 @@
    *  - dev → information plus the release link.
    *
    * There is deliberately NO auto-download and NO self-replace here — the
-   * banner is information only; `zrouterx update` (UpdateModal) stays the
+   * banner is information only; `zeroroute update` (UpdateModal) stays the
    * install path. Remote strings (notes, versions, URLs) render as escaped
    * text; nothing from the release feed is ever HTML.
    */

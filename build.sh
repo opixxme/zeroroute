@@ -28,5 +28,5 @@ fi
 VERSION="$(cat VERSION)"
 echo "==> building ZeroRoute ${VERSION}"
 go build -ldflags="-s -w -X zrouterx/proxy/internal/updater.CurrentVersion=${VERSION}" \
-  -o ./zrouterx ./cmd/zrouterx/
-echo "==> ./zrouterx"
+  -o ./zeroroute ./cmd/zrouterx/
+echo "==> ./zeroroute"

@@ -469,7 +469,7 @@ func TestFreepiSearch_EndpointDown(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected an error for a dead endpoint")
 	}
-	if !strings.Contains(err.Error(), "FreePI search endpoint unreachable") || !strings.Contains(err.Error(), dead) || !strings.Contains(err.Error(), "ZROUTERX_FREEPI_SEARCH_URL") {
+	if !strings.Contains(err.Error(), "FreePI search endpoint unreachable") || !strings.Contains(err.Error(), dead) || !strings.Contains(err.Error(), "ZEROROUTE_FREEPI_SEARCH_URL") {
 		t.Errorf("err = %v, want the endpoint base and the env hint", err)
 	}
 	if _, status := searchErrorParts(err); status != http.StatusBadGateway {

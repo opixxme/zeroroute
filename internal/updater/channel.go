@@ -22,7 +22,7 @@ const (
 	// release ldflags). The default when nothing marks the build otherwise.
 	ChannelBinary DistChannel = "binary"
 	// ChannelNpm is an install through the npm distribution. The npm package's
-	// bin wrapper exports ZROUTERX_NPM_INSTALL=1 before exec'ing the same Go
+	// bin wrapper exports ZEROROUTE_NPM_INSTALL=1 before exec'ing the same Go
 	// binary, so the process can tell how it was launched.
 	ChannelNpm DistChannel = "npm"
 	// ChannelDev is a build straight from source with no version metadata:
@@ -34,7 +34,7 @@ const (
 // npmInstallMarker is the env var the npm package's bin wrapper sets so the
 // process can recognise an npm install. Documented in docs/updater-contract.md;
 // Bagian B ships the wrapper that writes it.
-const npmInstallMarker = "ZROUTERX_NPM_INSTALL"
+const npmInstallMarker = "ZEROROUTE_NPM_INSTALL"
 
 // DetectDistChannel classifies this process. The decision is made once and
 // cached: the executable path does not change under a running process.
@@ -49,7 +49,7 @@ var (
 // the reason it was classified that way (surfaced by /api/update/debug).
 //
 // Heuristic, first match wins (documented in docs/updater-contract.md):
-//  1. ZROUTERX_NPM_INSTALL=1 in the environment — set by the npm bin wrapper
+//  1. ZEROROUTE_NPM_INSTALL=1 in the environment — set by the npm bin wrapper
 //     — means npm.
 //  2. A CurrentVersion that is empty or stamped "-dev" means a source build
 //     without version metadata, so dev.

@@ -173,7 +173,7 @@ verification.
 ## Session and CLI tokens
 
 Dashboard sessions live in `internal/auth/session.go`; the local CLI token that
-lets `zrouterx` talk to its own daemon lives in `internal/auth/clitoken.go`.
+lets `zeroroute` talk to its own daemon lives in `internal/auth/clitoken.go`.
 The CLI token is what makes destructive operations work from a terminal without a
 browser session.
 

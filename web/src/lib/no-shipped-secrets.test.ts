@@ -38,7 +38,7 @@ const SECRET = /sk-[A-Za-z0-9_-]{20,}/g
  * `sk-9router-local-token` is the shell-profile placeholder the env cards have
  * always shown, so every member of that family is exempt.
  */
-const PLACEHOLDER_PREFIX = 'sk-zrouterx-'
+const PLACEHOLDER_PREFIX = 'sk-zeroroute-'
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

@@ -85,7 +85,7 @@ func startDetachedOn(cCtx *cli.Context, url string) error {
 	fmt.Printf("ZeroRoute started in background (pid %d)\n", res.PID)
 	fmt.Printf("  Dashboard: %s\n", res.URL)
 	fmt.Printf("  Log:       %s\n", daemon.LogPath())
-	fmt.Println("  Stop with: zrouterx stop")
+	fmt.Println("  Stop with: zeroroute stop")
 	return nil
 }
 

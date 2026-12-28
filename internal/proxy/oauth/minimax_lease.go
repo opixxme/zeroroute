@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"golang.org/x/sync/singleflight"
+	"zrouterx/proxy/internal/envcompat"
 )
 
 // MiniMax Code lease auth — port of the MIBP fork's auth-lease client
@@ -96,7 +97,7 @@ func ResolveMcodeDataDir(override string) string {
 	if strings.TrimSpace(override) != "" {
 		return filepath.Clean(strings.TrimSpace(override))
 	}
-	if v := strings.TrimSpace(os.Getenv("ZROUTERX_MINIMAX_DESKTOP_DATA_DIR")); v != "" {
+	if v := strings.TrimSpace(envcompat.Getenv("ZEROROUTE_MINIMAX_DESKTOP_DATA_DIR")); v != "" {
 		return filepath.Clean(v)
 	}
 	if v := strings.TrimSpace(os.Getenv("MINIMAX_DESKTOP_DATA_DIR")); v != "" {

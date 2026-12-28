@@ -5,21 +5,21 @@ description: Web and X search via ZeroRoute /v1/search using Tavily / Exa / Brav
 
 # ZeroRoute — Web Search
 
-Requires `ZROUTERX_URL` (and `ZROUTERX_KEY` if auth enabled). See https://raw.githubusercontent.com/opixxme/zeroroute/refs/heads/main/skills/zeroroute/SKILL.md for setup.
+Requires `ZEROROUTE_URL` (and `ZEROROUTE_KEY` if auth enabled). See https://raw.githubusercontent.com/opixxme/zeroroute/refs/heads/main/skills/zeroroute/SKILL.md for setup.
 
 ## Discover
 
 ```bash
-curl $ZROUTERX_URL/v1/models/web | jq '.data[] | select(.kind=="webSearch") | .id'
+curl $ZEROROUTE_URL/v1/models/web | jq '.data[] | select(.kind=="webSearch") | .id'
 # Per-provider params (searchTypes, maxResults, required options like cx for google-pse)
-curl "$ZROUTERX_URL/v1/models/info?id=tavily/search"
+curl "$ZEROROUTE_URL/v1/models/info?id=tavily/search"
 ```
 
 IDs end in `/search` (e.g. `tavily/search`). Combos (`owned_by:"combo"`) chain providers with auto-fallback.
 
 ## Endpoint
 
-`POST $ZROUTERX_URL/v1/search`
+`POST $ZEROROUTE_URL/v1/search`
 
 | Field | Required | Notes |
 |---|---|---|
@@ -32,8 +32,8 @@ IDs end in `/search` (e.g. `tavily/search`). Combos (`owned_by:"combo"`) chain p
 ## Examples
 
 ```bash
-curl -X POST $ZROUTERX_URL/v1/search \
-  -H "Authorization: Bearer $ZROUTERX_KEY" \
+curl -X POST $ZEROROUTE_URL/v1/search \
+  -H "Authorization: Bearer $ZEROROUTE_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"tavily","query":"ZeroRoute open source","max_results":5}'
 ```
@@ -41,9 +41,9 @@ curl -X POST $ZROUTERX_URL/v1/search \
 JS:
 
 ```js
-const r = await fetch(`${process.env.ZROUTERX_URL}/v1/search`, {
+const r = await fetch(`${process.env.ZEROROUTE_URL}/v1/search`, {
   method: "POST",
-  headers: { "Authorization": `Bearer ${process.env.ZROUTERX_KEY}`, "Content-Type": "application/json" },
+  headers: { "Authorization": `Bearer ${process.env.ZEROROUTE_KEY}`, "Content-Type": "application/json" },
   body: JSON.stringify({ model: "search-combo", query: "latest LLM benchmarks", max_results: 10 }),
 });
 console.log(await r.json());
@@ -52,8 +52,8 @@ console.log(await r.json());
 X search with Xquik:
 
 ```bash
-curl -X POST $ZROUTERX_URL/v1/search \
-  -H "Authorization: Bearer $ZROUTERX_KEY" \
+curl -X POST $ZEROROUTE_URL/v1/search \
+  -H "Authorization: Bearer $ZEROROUTE_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"xquik","query":"from:github release","max_results":10,"provider_options":{"queryType":"Latest"}}'
 ```

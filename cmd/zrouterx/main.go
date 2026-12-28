@@ -22,6 +22,7 @@ import (
 	"zrouterx/proxy/internal/config"
 	"zrouterx/proxy/internal/daemon"
 	"zrouterx/proxy/internal/db"
+	"zrouterx/proxy/internal/envcompat"
 	"zrouterx/proxy/internal/handlers/dashboard"
 	"zrouterx/proxy/internal/shutdown"
 	"zrouterx/proxy/internal/updater"
@@ -33,15 +34,15 @@ func binaryName() string {
 	if base := filepath.Base(os.Args[0]); strings.HasPrefix(base, "opencode-go") {
 		return "opencode-go"
 	}
-	return "zrouterx"
+	return "zeroroute"
 }
 
 func main() {
 	// O-2 (upstream 6a9a2addd62f): an operator-supplied soft memory limit is
 	// applied before anything boots; an invalid value logs and continues so a
 	// typo cannot take the gateway down.
-	if err := app.ApplyMemoryLimit(os.Getenv("ZROUTERX_GOMEMLIMIT")); err != nil {
-		log.Printf("invalid ZROUTERX_GOMEMLIMIT: %v", err)
+	if err := app.ApplyMemoryLimit(envcompat.Getenv("ZEROROUTE_GOMEMLIMIT")); err != nil {
+		log.Printf("invalid ZEROROUTE_GOMEMLIMIT: %v", err)
 	}
 	self := binaryName()
 	app := &cli.App{
@@ -85,7 +86,7 @@ func main() {
 			&cli.BoolFlag{
 				Name:    daemon.BackgroundName,
 				Aliases: []string{"d"},
-				Usage:   "run as a background daemon: detaches from the terminal and returns (env: ZROUTERX_BACKGROUND)",
+				Usage:   "run as a background daemon: detaches from the terminal and returns (env: ZEROROUTE_BACKGROUND)",
 			},
 		},
 		Commands: []*cli.Command{
@@ -103,7 +104,7 @@ func main() {
 					fmt.Printf("ZeroRoute version %s (%s/%s)\n", info.CurrentVersion, info.OS, info.Arch)
 					fmt.Printf("Latest version: %s\n", info.LatestVersion)
 					if info.HasUpdate {
-						fmt.Printf("\n[UPDATE] v%s available — run 'zrouterx update'\nNotes: %s\n", info.LatestVersion, info.ReleaseNotes)
+						fmt.Printf("\n[UPDATE] v%s available — run 'zeroroute update'\nNotes: %s\n", info.LatestVersion, info.ReleaseNotes)
 					} else {
 						fmt.Println("App is up to date.")
 					}
@@ -142,7 +143,7 @@ func main() {
 						Action: func(cCtx *cli.Context) error {
 							filePath := cCtx.Args().First()
 							if filePath == "" {
-								return fmt.Errorf("usage: zrouterx db restore <file>")
+								return fmt.Errorf("usage: zeroroute db restore <file>")
 							}
 							cfg := config.LoadConfig()
 							conn, err := db.OpenDatabase(cfg.DatabasePath)
@@ -361,7 +362,7 @@ func runServer(cCtx *cli.Context) error {
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(signals)
 
-	// A daemon records its PID so `zrouterx stop|status|restart` can find it
+	// A daemon records its PID so `zeroroute stop|status|restart` can find it
 	// after the launching terminal is long gone.
 	if daemon.IsBackgroundProcess() {
 		daemon.RegisterPID()

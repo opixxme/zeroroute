@@ -1,8 +1,8 @@
 // 9RouterX — source port and modifications by https://github.com/yanstd888/ — https://t.me/aiclub_id
 // ZRouterX — fork of 9RouterX by yanstd888 (https://github.com/yanstd888/9routerx), maintained by zaiyin (https://github.com/zaiyin/zrouterx)
 // The config-bundle CLI commands (FASE 10.5, the CONFIG BUNDLE half of
-// OmniRoute's "Sync Tokens & Config Bundle"): `zrouterx export-bundle` and
-// `zrouterx import-bundle`.
+// OmniRoute's "Sync Tokens & Config Bundle"): `zeroroute export-bundle` and
+// `zeroroute import-bundle`.
 //
 // This file only DEFINES the commands; main.go's Commands slice gains
 // syncBundleCommands() when the feature is wired, which is why everything
@@ -78,7 +78,7 @@ func writeBundleFile(path string, data []byte) error {
 func exportBundle(cCtx *cli.Context) error {
 	outPath := cCtx.String("out")
 	if outPath == "" {
-		return fmt.Errorf("usage: zrouterx export-bundle --out <file>")
+		return fmt.Errorf("usage: zeroroute export-bundle --out <file>")
 	}
 	repo, closeRepo, err := openBundleRepo()
 	if err != nil {
@@ -111,7 +111,7 @@ func exportBundle(cCtx *cli.Context) error {
 func importBundle(cCtx *cli.Context) error {
 	inPath := cCtx.String("in")
 	if inPath == "" {
-		return fmt.Errorf("usage: zrouterx import-bundle --in <file>")
+		return fmt.Errorf("usage: zeroroute import-bundle --in <file>")
 	}
 	blob, err := os.ReadFile(inPath)
 	if err != nil {

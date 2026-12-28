@@ -21,5 +21,5 @@ import (
 )
 
 func runGUI(tray.Actions, int) error {
-	return fmt.Errorf("this zrouterx-tray build has no GUI: rebuild with -tags tray (required on %s; Windows needs no tag)", runtime.GOOS)
+	return fmt.Errorf("this zeroroute-tray build has no GUI: rebuild with -tags tray (required on %s; Windows needs no tag)", runtime.GOOS)
 }

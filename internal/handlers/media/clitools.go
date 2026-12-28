@@ -206,7 +206,7 @@ func coworkDirOK() bool {
 	return false
 }
 
-var claudeREHasBaseURL = regexp.MustCompile(`"(ANTHROPIC_BASE_URL|(ZROUTERX|9ROUTERX|NINEROUTER)_URL)"\s*:\s*"[^"]+"`)
+var claudeREHasBaseURL = regexp.MustCompile(`"(ANTHROPIC_BASE_URL|(ZEROROUTE|ZROUTERX|9ROUTERX|NINEROUTER)_URL)"\s*:\s*"[^"]+"`)
 
 // ToolHas9Router reports whether the named tool has 9router configured.
 func ToolHas9Router(id string) bool {
@@ -257,7 +257,7 @@ func claudeConfigBytesHas9Router(raw []byte) bool {
 		if v, ok := cfg.Env["ANTHROPIC_BASE_URL"].(string); ok && strings.TrimSpace(v) != "" {
 			return true
 		}
-		for _, key := range []string{"ZROUTERX_URL", "9ROUTERX_URL", "NINEROUTER_URL"} {
+		for _, key := range []string{"ZEROROUTE_URL", "ZROUTERX_URL", "9ROUTERX_URL", "NINEROUTER_URL"} {
 			if v, ok := cfg.Env[key].(string); ok && strings.TrimSpace(v) != "" {
 				return true
 			}
@@ -276,7 +276,8 @@ func codexHas9Router() bool {
 		return false
 	}
 	s := string(raw)
-	return strings.Contains(s, `model_provider = "9router"`) || strings.Contains(s, `[model_providers.9router]`)
+	return strings.Contains(s, `model_provider = "zeroroute"`) || strings.Contains(s, `[model_providers.zeroroute]`) ||
+		strings.Contains(s, `model_provider = "9router"`) || strings.Contains(s, `[model_providers.9router]`)
 }
 
 func opencodeHas9Router() bool {
@@ -288,7 +289,7 @@ func opencodeHas9Router() bool {
 	if err != nil {
 		return false
 	}
-	return bytes.Contains(raw, []byte(`"9router"`))
+	return bytes.Contains(raw, []byte(`"zeroroute"`)) || bytes.Contains(raw, []byte(`"9router"`))
 }
 
 func droidHas9Router() bool {
@@ -312,7 +313,7 @@ func crushHas9Router() bool {
 	if err != nil {
 		return false
 	}
-	return bytes.Contains(raw, []byte(`"9router"`))
+	return bytes.Contains(raw, []byte(`"zeroroute"`)) || bytes.Contains(raw, []byte(`"9router"`))
 }
 
 func ompHas9Router() bool {
@@ -324,7 +325,7 @@ func ompHas9Router() bool {
 	if err != nil {
 		return false
 	}
-	return bytes.Contains(raw, []byte("9router"))
+	return bytes.Contains(raw, []byte("zeroroute")) || bytes.Contains(raw, []byte("9router"))
 }
 
 func hermesHas9Router() bool {

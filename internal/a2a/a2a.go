@@ -214,7 +214,7 @@ func (s *Server) ServeJSONRPC(w http.ResponseWriter, r *http.Request) {
 	}
 	if !Enabled() {
 		writeRPCError(w, http.StatusServiceUnavailable, nil, errDisabled,
-			"A2A endpoint is disabled (set ZROUTERX_ENABLE_A2A to enable)")
+			"A2A endpoint is disabled (set ZEROROUTE_ENABLE_A2A to enable)")
 		return
 	}
 

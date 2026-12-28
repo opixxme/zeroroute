@@ -111,7 +111,7 @@ func TestGetPositiveIntCompatibility(t *testing.T) {
 			wantWarnings := 0
 			if tt.warn != "" {
 				wantWarnings = 1
-				if !logged[current+"\x00"+tt.warn] {
+				if !logged["ZEROROUTE_SEAT_ATTEMPT_BUDGET_MS\x00"+tt.warn] {
 					t.Errorf("selected legacy %s did not warn about %s", tt.warn, current)
 				}
 			}
@@ -119,6 +119,23 @@ func TestGetPositiveIntCompatibility(t *testing.T) {
 				t.Errorf("warning count = %d, want %d", len(logged), wantWarnings)
 			}
 		})
+	}
+}
+
+func TestZeroRouteAliases(t *testing.T) {
+	t.Setenv("9ROUTERX_EXAMPLE", "1")
+	t.Setenv("ZROUTERX_EXAMPLE", "2")
+	for _, value := range []string{"3", ""} {
+		t.Setenv("ZEROROUTE_EXAMPLE", value)
+		want := value
+		if want == "" {
+			want = "2"
+		}
+		for _, key := range []string{"ZEROROUTE_EXAMPLE", "ZROUTERX_EXAMPLE"} {
+			if got := Getenv(key); got != want || IsDeprecatedSet(key) {
+				t.Fatalf("%s = %q, want %q", key, got, want)
+			}
+		}
 	}
 }
 

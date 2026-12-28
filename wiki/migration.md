@@ -10,7 +10,7 @@ The SQLite data already carries over; replacing the running process and its
 hidden autostart is a separate step:
 
 ```sh
-zrouterx service take-over
+zeroroute service take-over
 ```
 
 The command uses the configured `PORT` (default 20128) and `DATA_DIR`. It reports
@@ -27,7 +27,7 @@ fails, with an explicit warning and another confirmation. Without a terminal,
 confirmation fails instead of hanging. For reviewed unattended migrations:
 
 ```sh
-zrouterx service take-over --yes
+zeroroute service take-over --yes
 ```
 
 `--yes` approves **all** reported actions, including the warned force fallback.
@@ -62,7 +62,7 @@ ZeroRoute now listens on `127.0.0.1` by default. Existing LAN or container
 setups that relied on implicit all-interface binding must opt in with
 `HOST=0.0.0.0` (or `HOST=*`) and keep dashboard authentication enabled.
 
-When `zrouterx start` has no pidfile in this `DATA_DIR` and the port is occupied,
+When `zeroroute start` has no pidfile in this `DATA_DIR` and the port is occupied,
 a terminal shows:
 
 1. Take over the existing gateway (`service take-over`).
@@ -76,15 +76,15 @@ same conflict description, without repeating the first-run menu.
 
 ```sh
 # macOS / Linux
-PORT=20129 zrouterx start
-PORT=20129 zrouterx service install
+PORT=20129 zeroroute start
+PORT=20129 zeroroute service install
 ```
 
 ```powershell
 # Windows PowerShell
 $env:PORT = '20129'
-zrouterx start
-zrouterx service install
+zeroroute start
+zeroroute service install
 ```
 
 The service captures the effective port and absolute data/database paths in

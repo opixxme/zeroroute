@@ -5,7 +5,7 @@ description: Generate videos via ZeroRoute /v1/videos/generations using xAI Grok
 
 # ZeroRoute — Video Generation (xAI Grok Imagine)
 
-Requires `ZROUTERX_URL` (and `ZROUTERX_KEY` if auth enabled). See https://raw.githubusercontent.com/opixxme/zeroroute/refs/heads/main/skills/zeroroute/SKILL.md for setup.
+Requires `ZEROROUTE_URL` (and `ZEROROUTE_KEY` if auth enabled). See https://raw.githubusercontent.com/opixxme/zeroroute/refs/heads/main/skills/zeroroute/SKILL.md for setup.
 
 Requires a connected **xAI account** in the ZeroRoute dashboard — either **Grok Build OAuth** (SuperGrok / X Premium+ subscription sign-in) or a direct **xAI API key** from console.x.ai. The two are separate auth types with separate billing; the dashboard shows which one each connection uses.
 
@@ -37,8 +37,8 @@ Request fields (passed through to xAI unchanged — see https://docs.x.ai/develo
 Submit a job:
 
 ```bash
-curl -X POST "$ZROUTERX_URL/v1/videos/generations" \
-  -H "Authorization: Bearer $ZROUTERX_KEY" \
+curl -X POST "$ZEROROUTE_URL/v1/videos/generations" \
+  -H "Authorization: Bearer $ZEROROUTE_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"xai/grok-imagine-video","prompt":"A cinematic tracking shot through a neon city at night","duration":8,"aspect_ratio":"16:9","resolution":"720p"}'
 # → {"request_id":"abc123"}   (response header x-connection-id: <id>)
@@ -47,8 +47,8 @@ curl -X POST "$ZROUTERX_URL/v1/videos/generations" \
 Poll until done (echo the connection header back so the same account polls the job):
 
 ```bash
-curl "$ZROUTERX_URL/v1/videos/abc123" \
-  -H "Authorization: Bearer $ZROUTERX_KEY" \
+curl "$ZEROROUTE_URL/v1/videos/abc123" \
+  -H "Authorization: Bearer $ZEROROUTE_KEY" \
   -H "x-connection-id: <id from create response>"
 # → {"status":"pending","progress":42}
 # → {"status":"done","video":{"url":"https://…mp4","duration":8},"model":"grok-imagine-video"}
@@ -56,17 +56,6 @@ curl "$ZROUTERX_URL/v1/videos/abc123" \
 ```
 
 Download: fetch `video.url` from the `done` response.
-
-## CLI one-shot
-
-```bash
-zrouterx xai video \
-  --prompt "A cinematic tracking shot through a neon city at night" \
-  --output video.mp4
-# options: --model --duration --aspect-ratio --resolution --image --timeout --port --api-key
-```
-
-Submits, polls with progress, downloads to `video.mp4.part`, atomically renames on success. Ctrl+C cancels cleanly; non-zero exit on failure.
 
 ## Notes & limits
 

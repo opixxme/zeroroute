@@ -337,19 +337,15 @@ const pageTemplate = `<!doctype html>
 
           <!-- The primary element: the README's own install line, typed once on
                load and wired to a copy button. The full command is in the
-               markup, so no-JS readers and search engines see it either way.
-               npm is the primary path everywhere (README, wiki, this landing):
-               the launcher fetches the right platform binary by itself; the
-               script installers and Docker stay as alternatives in the
-               quickstart below. -->
+               markup, so no-JS readers and search engines see it either way. -->
           <div class="hero-install">
             <div class="install-head">
-              <span class="install-label">Install &mdash; npm (any OS)</span>
+              <span class="install-label">Install &mdash; Linux / macOS</span>
               <button class="install-copy" id="copy-install" type="button">Copy</button>
             </div>
-            <pre><code id="install-cmd" data-cmd="npm install -g @opixxme/zeroroute">npm install -g @opixxme/zeroroute</code><span class="install-caret" aria-hidden="true"></span></pre>
+            <pre><code id="install-cmd" data-cmd="curl -fsSL https://raw.githubusercontent.com/opixxme/zeroroute/main/install.sh | bash">curl -fsSL https://raw.githubusercontent.com/opixxme/zeroroute/main/install.sh | bash</code><span class="install-caret" aria-hidden="true"></span></pre>
           </div>
-          <p>No ZeroRoute release has been published yet. Build from source using the <a href="installation.html">installation guide</a>; npm, installers and containers below are future publication paths.</p>
+          <p>For Windows, manual downloads and SHA-256 verification, see the <a href="installation.html">installation guide</a> and <a href="https://github.com/opixxme/zeroroute/releases/latest">release assets</a>.</p>
 
           <!-- The two facts an installer wants before clicking: the license and
                the shape of the thing they are installing. -->
@@ -673,19 +669,17 @@ const pageTemplate = `<!doctype html>
             <li class="step">
               <h3>Install</h3>
               <p>
-                One line, any OS &mdash; npm installs the right binary for your platform
-                automatically (Windows, macOS Intel/Apple Silicon, Linux x64/ARM64). Requires
-                Node.js 18+; the gateway binary itself has no runtime dependencies.
+                Install the single executable with the script for your platform.
               </p>
               <div class="codeblock">
                 <div class="install-head">
-                  <span class="install-label">npm &mdash; any OS</span>
+                  <span class="install-label">Windows &mdash; PowerShell</span>
                 </div>
-                <pre><code>npm install -g @opixxme/zeroroute</code></pre>
+                <pre><code>irm https://raw.githubusercontent.com/opixxme/zeroroute/main/install.ps1 | iex</code></pre>
               </div>
               <div class="codeblock">
                 <div class="install-head">
-                  <span class="install-label">alternative &mdash; script installer (same binaries)</span>
+                  <span class="install-label">Linux / macOS</span>
                 </div>
                 <pre><code>curl -fsSL https://raw.githubusercontent.com/opixxme/zeroroute/main/install.sh | bash</code></pre>
               </div>
@@ -693,7 +687,7 @@ const pageTemplate = `<!doctype html>
                 <div class="install-head">
                   <span class="install-label">alternative &mdash; container</span>
                 </div>
-                <pre><code>docker run -d --name zrouterx --restart unless-stopped \
+                <pre><code>docker run -d --name zeroroute --restart unless-stopped \
   -p 20128:20128 -v "$HOME/.9router:/data" \
   -e PORT=20128 -e DATA_DIR=/data \
   ghcr.io/opixxme/zeroroute:latest</code></pre>
@@ -709,7 +703,7 @@ const pageTemplate = `<!doctype html>
                 <div class="install-head">
                   <span class="install-label">shell</span>
                 </div>
-                <pre><code>zrouterx
+                <pre><code>zeroroute
 # Dashboard: http://localhost:20128 (Default password: 123456)</code></pre>
               </div>
             </li>
@@ -729,7 +723,7 @@ const pageTemplate = `<!doctype html>
                   <span class="install-label">curl &mdash; one request through the gateway</span>
                 </div>
                 <pre><code>curl http://localhost:20128/v1/chat/completions \
-  -H "Authorization: Bearer $ZROUTERX_API_KEY" \
+  -H "Authorization: Bearer $ZEROROUTE_API_KEY" \
   -d '{"model":"auto","messages":[{"role":"user","content":"Hello"}]}'</code></pre>
               </div>
               <div class="codeblock">
@@ -819,7 +813,7 @@ Model:    antigravity/gemini-3.7-flash-medium
             <details>
               <summary>Do I have to migrate my data from 9Router?</summary>
               <p>
-                No. Point zrouterx at the same <code>DATA_DIR</code> and it opens the same SQLite
+                No. Point zeroroute at the same <code>DATA_DIR</code> and it opens the same SQLite
                 database &mdash; providers, combos, keys, and history carry over as-is. There is
                 no import step and no migration.
               </p>
@@ -842,10 +836,10 @@ Model:    antigravity/gemini-3.7-flash-medium
         <h2 id="cta-title">Run your own AI router in one command.</h2>
         <div class="hero-install cta-install">
           <div class="install-head">
-            <span class="install-label">npm &mdash; any OS</span>
+            <span class="install-label">Linux / macOS</span>
             <button class="install-copy" id="copy-cta" type="button">Copy</button>
           </div>
-          <pre><code id="cta-cmd" data-cmd="npm install -g @opixxme/zeroroute">npm install -g @opixxme/zeroroute</code></pre>
+          <pre><code id="cta-cmd" data-cmd="curl -fsSL https://raw.githubusercontent.com/opixxme/zeroroute/main/install.sh | bash">curl -fsSL https://raw.githubusercontent.com/opixxme/zeroroute/main/install.sh | bash</code></pre>
         </div>
         <p class="cta-note">MIT licensed. Free to run, forever. <a href="readme.html">Prefer the full README? Open it here</a>.</p>
       </section>
@@ -1036,7 +1030,7 @@ const colophon = `    <footer class="colophon">
             <ul>
               <li><a href="security.html">Security</a></li>
               <li><a href="https://github.com/{{ .Repo }}/releases">Releases</a></li>
-              <li><a href="https://www.npmjs.com/package/@opixxme/zeroroute">npm package</a></li>
+              <li><a href="installation.html">Installation</a></li>
               <li><a href="readme.html">Full README</a></li>
             </ul>
           </div>

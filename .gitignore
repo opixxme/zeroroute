@@ -1,4 +1,7 @@
 # Build artifacts
+/zeroroute
+/zeroroute.exe
+/zeroroute-*
 /zrouterx
 /zrouterx-*
 /9routerx

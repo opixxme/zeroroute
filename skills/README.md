@@ -31,11 +31,11 @@ Then ask normally — *"generate an image of a cat"*, *"transcribe this URL"*, e
 ## Configure your shell once
 
 ```bash
-export ZROUTERX_URL="http://localhost:20128"   # local default, or your VPS / tunnel URL
-export ZROUTERX_KEY="sk-..."                   # from Dashboard → Keys (only if requireApiKey=true)
+export ZEROROUTE_URL="http://localhost:20128"   # local default, or your VPS / tunnel URL
+export ZEROROUTE_KEY="sk-..."                   # from Dashboard → Keys (only if requireApiKey=true)
 ```
 
-Verify: `curl $ZROUTERX_URL/api/health` → `{"ok":true}`.
+Verify: `curl $ZEROROUTE_URL/api/health` → `{"ok":true}`.
 
 ## Links
 

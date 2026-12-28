@@ -10,7 +10,6 @@ import (
 
 	"zrouterx/proxy/internal/db"
 	"zrouterx/proxy/internal/handlerutil"
-	"zrouterx/proxy/internal/models"
 )
 
 // monitoringPeriodDays parses the ?period= query of the Monitoring page:
@@ -97,14 +96,13 @@ func (h *DashboardHandler) HandleMonitoring(w http.ResponseWriter, r *http.Reque
 		modelRows    []db.UsageGroupRow
 		perfRows     []db.RequestDetailPerfRow
 		topKeys      []db.TopClientKey
-		apiKeys      []*models.APIKey
 	)
 	var (
-		countsErr, providerErr, modelErr, perfErr, keysErr, apiKeysErr error
+		countsErr, providerErr, modelErr, perfErr, keysErr error
 	)
 	var wg sync.WaitGroup
-	wg.Add(6)
-	go func() { defer wg.Done(); counts, countsErr = h.Repo.GetMonitoringCounts() }()
+	wg.Add(5)
+	go func() { defer wg.Done(); counts, countsErr = h.Repo.GetMonitoringCounts(r.Context()) }()
 	go func() {
 		defer wg.Done()
 		providerRows, providerErr = h.Repo.GetUsageGroupByProviderSince(since)
@@ -114,11 +112,10 @@ func (h *DashboardHandler) HandleMonitoring(w http.ResponseWriter, r *http.Reque
 		modelRows, modelErr = h.Repo.GetUsageGroupByModelSince(since)
 	}()
 	go func() { defer wg.Done(); perfRows, perfErr = h.Repo.GetRequestDetailPerf() }()
-	go func() { defer wg.Done(); topKeys, keysErr = h.Repo.GetTopClientKeys(since, 5) }()
-	go func() { defer wg.Done(); apiKeys, apiKeysErr = h.Repo.GetApiKeys() }()
+	go func() { defer wg.Done(); topKeys, keysErr = h.Repo.GetTopClientKeys(r.Context(), since, 5) }()
 	wg.Wait()
 
-	for _, err := range []error{countsErr, providerErr, modelErr, perfErr, keysErr, apiKeysErr} {
+	for _, err := range []error{countsErr, providerErr, modelErr, perfErr, keysErr} {
 		if err != nil {
 			handlerutil.WriteJSONError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -132,7 +129,7 @@ func (h *DashboardHandler) HandleMonitoring(w http.ResponseWriter, r *http.Reque
 		TopProviders: topProviders(providerRows, 5),
 		TopModels:    topModels(modelRows, 5),
 		Fastest:      fastestProviders(perfRows, 5),
-		TopKeys:      topKeysNamed(topKeys, apiKeys),
+		TopKeys:      topKeysNamed(topKeys),
 	}
 	handlerutil.WriteJSON(w, http.StatusOK, resp)
 }
@@ -219,26 +216,12 @@ func fastestProviders(rows []db.RequestDetailPerfRow, limit int) []MonitoringFas
 	return out
 }
 
-// topKeysNamed attaches the live key name to each ledger row. The ledger
-// stores only the masked value, so the match is LedgerMask(key) — the same
-// mask the request path wrote. A key that no longer exists keeps an empty
-// name; the page shows its masked value instead of inventing a name.
-func topKeysNamed(rows []db.TopClientKey, keys []*models.APIKey) []MonitoringKey {
-	names := make(map[string]string, len(keys))
-	for _, k := range keys {
-		if mask := db.LedgerMask(k); mask != "" {
-			name := ""
-			if k.Name != nil {
-				name = *k.Name
-			}
-			names[mask] = name
-		}
-	}
+func topKeysNamed(rows []db.TopClientKey) []MonitoringKey {
 	out := []MonitoringKey{}
 	for _, row := range rows {
 		out = append(out, MonitoringKey{
 			ClientKey: row.ClientKey,
-			Name:      names[row.ClientKey],
+			Name:      row.Name,
 			Requests:  row.Requests,
 			Tokens:    row.Tokens,
 		})

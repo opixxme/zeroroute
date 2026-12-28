@@ -4,6 +4,10 @@ This repository is [**ZeroRoute**](https://github.com/opixxme/zeroroute), a fork
 
 ---
 
+## ZeroRoute update policy
+
+For each user-facing update batch, bump the ZeroRoute version above the last version on `origin/main` with `bash scripts/bump-version.sh <version>`. Verify `VERSION`, `internal/updater/updater.go` and (for stable versions) `version.json` together. Keep release metadata specific to ZeroRoute. Do not publish tags or deploy as part of a source-only update. Record the pinned upstream revisions, completed work, outstanding checks and recovery steps in a versioned roadmap under `docs/` before switching tasks.
+
 ## 1. Upstream Source of Truth & Local Reference
 
 Whenever you implement features, fix bugs, add providers, update routing logic, or verify API parity, **always treat the upstream project as the behavioral specification**.

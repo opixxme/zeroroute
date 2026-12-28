@@ -154,6 +154,21 @@ func TestHandleMonitoring(t *testing.T) {
 	}
 }
 
+func TestMonitoringDoesNotAttributeAmbiguousMasks(t *testing.T) {
+	repo, cleanup := setupTestDB(t)
+	defer cleanup()
+	seedMonitoringDB(t, repo)
+	// Two different secrets with the same first eight and last four characters.
+	if _, err := repo.RawDB().Exec(`INSERT INTO apiKeys (id, key, name, createdAt)
+		VALUES ('k3', 'sk-testk-other-2222', 'Another caller', CURRENT_TIMESTAMP)`); err != nil {
+		t.Fatal(err)
+	}
+	resp := callMonitoring(t, NewDashboardHandler(repo), "30d")
+	if len(resp.TopKeys) != 2 || resp.TopKeys[0].Name != "" || resp.TopKeys[0].Tokens != 1000 {
+		t.Fatalf("ambiguous usage should be counted once and unnamed: %+v", resp.TopKeys)
+	}
+}
+
 func TestHandleMonitoringEmptyDB(t *testing.T) {
 	repo, cleanup := setupTestDB(t)
 	defer cleanup()

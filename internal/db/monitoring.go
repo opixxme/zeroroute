@@ -3,6 +3,7 @@
 package db
 
 import (
+	"context"
 	"fmt"
 )
 
@@ -19,7 +20,7 @@ type MonitoringCounts struct {
 // GetMonitoringCounts returns the four headline totals in one round trip per
 // table. Counts include inactive rows: the dashboard is an inventory view,
 // and the active split lives on the pages that own each collection.
-func (r *Repo) GetMonitoringCounts() (MonitoringCounts, error) {
+func (r *Repo) GetMonitoringCounts(ctx context.Context) (MonitoringCounts, error) {
 	var out MonitoringCounts
 	counts := []struct {
 		dst   *int
@@ -31,7 +32,7 @@ func (r *Repo) GetMonitoringCounts() (MonitoringCounts, error) {
 		{&out.APIKeys, "apiKeys"},
 	}
 	for _, c := range counts {
-		if err := r.db.QueryRow( //nolint:noctx
+		if err := r.db.QueryRowContext(ctx,
 			fmt.Sprintf("SELECT COUNT(*) FROM %s", c.table),
 		).Scan(c.dst); err != nil {
 			return MonitoringCounts{}, fmt.Errorf("count %s: %w", c.table, err)
@@ -42,10 +43,10 @@ func (r *Repo) GetMonitoringCounts() (MonitoringCounts, error) {
 
 // TopClientKey is one caller in the usage ledger's window: the masked client
 // key as recorded in usageHistory.clientKey, its request count and its
-// summed reported tokens. The name is resolved by the caller (the ledger
-// stores only the masked value, never the key itself).
+// summed reported tokens. A missing or ambiguous mask has no name.
 type TopClientKey struct {
 	ClientKey string `json:"clientKey"`
+	Name      string `json:"name"`
 	Requests  int    `json:"requests"`
 	Tokens    int64  `json:"tokens"`
 }
@@ -54,18 +55,27 @@ type TopClientKey struct {
 // most tokens first. Rows with an empty clientKey (traffic without a client
 // key, e.g. the dashboard's own probes) are excluded: they have no key to
 // rank. `limit` is clamped to 1..50.
-func (r *Repo) GetTopClientKeys(since string, limit int) ([]TopClientKey, error) {
+func (r *Repo) GetTopClientKeys(ctx context.Context, since string, limit int) ([]TopClientKey, error) {
 	if limit < 1 {
 		limit = 1
 	}
 	if limit > 50 {
 		limit = 50
 	}
-	rows, err := r.db.Query( //nolint:noctx,rowserrcheck
-		`SELECT clientKey, COUNT(*), COALESCE(SUM(promptTokens + completionTokens), 0)
-		   FROM usageHistory
-		  WHERE timestamp >= ? AND clientKey != ''
-		  GROUP BY clientKey ORDER BY 3 DESC LIMIT ?`, since, limit)
+	// Aggregate before joining. Only the ranked keys leave SQLite; no key
+	// secrets or full policy rows are loaded into the dashboard handler.
+	rows, err := r.db.QueryContext(ctx, `WITH ranked AS MATERIALIZED (
+		SELECT clientKey, COUNT(*) AS requests, COALESCE(SUM(promptTokens + completionTokens), 0) AS tokens
+		FROM usageHistory WHERE timestamp >= ? AND clientKey != ''
+		GROUP BY clientKey ORDER BY tokens DESC, clientKey LIMIT ?
+	), names AS (
+		SELECT zeroroute_key_mask(zeroroute_key_identity(key, keyDisplay)) AS mask, MAX(name) AS name
+		FROM apiKeys WHERE mask IN (SELECT clientKey FROM ranked)
+		GROUP BY mask HAVING COUNT(*) = 1
+	)
+	SELECT clientKey, requests, tokens, COALESCE(names.name, '')
+	FROM ranked LEFT JOIN names ON names.mask = ranked.clientKey
+	ORDER BY tokens DESC, clientKey`, since, limit)
 	if err != nil {
 		return nil, fmt.Errorf("top client keys: %w", err)
 	}
@@ -73,7 +83,7 @@ func (r *Repo) GetTopClientKeys(since string, limit int) ([]TopClientKey, error)
 	out := []TopClientKey{}
 	for rows.Next() {
 		var t TopClientKey
-		if err := rows.Scan(&t.ClientKey, &t.Requests, &t.Tokens); err != nil {
+		if err := rows.Scan(&t.ClientKey, &t.Requests, &t.Tokens, &t.Name); err != nil {
 			return nil, fmt.Errorf("scan top client key: %w", err)
 		}
 		out = append(out, t)

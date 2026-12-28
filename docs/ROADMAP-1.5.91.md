@@ -10,8 +10,8 @@ Jika sesi atau provider terputus: cek `git status -sb`, `git log --oneline 7a282
 - [x] 1.205 tes frontend dan tiga tes SQLite Recent errors lulus. Build web 11 MiB; aset yang dikompresi 3.245 KB menjadi 801 KB Brotli / 958 KB gzip. JS terbesar: AnalyticsView 436 KB dan ConnectionsView 347 KB.
 - [x] Ukur kueri SQLite in-memory (100 ribu baris sintetis, 1% gagal): median lama 0,021 ms, baru 2,134 ms. Pertahankan batas 100 kegagalan; angka ini belum mengukur latensi gateway produksi.
 - [x] `go test ./web/...` lulus. Tes API keys, provider thinking mode dan `TestRecordAudit*` lulus 10 putaran dengan `ZROUTERX_BLOCK_NET=1` setelah perubahan router tes.
-- [ ] Verifikasi navigasi desktop/seluler dengan data sementara.
-- [ ] Periksa CI pada commit terbaru, termasuk race detector. Pembersihan direktori sementara gagal di `TestApiKeysEndpoints` pada `7a282911` dan `TestHandleUpdateSettings_ProviderThinkingMode` pada `e01c2914`. Router tes kini menjalankan audit secara sinkron agar penulisan selesai sebelum SQLite ditutup. Produksi tetap asinkron.
+- [x] Chrome lokal, SQLite sementara, lebar 1440 dan 390 px: Wildy.ai dan DeepSeek tampil, dua error 429 dikelompokkan, tautan Wildy.ai mempertahankan kapitalisasi ID, dan View log membuka detail `recent/log-1` (HTTP 200). Katalog model yang belum disinkronkan mengembalikan 404 sesuai kontrak. Login tanpa cache: 690.777 byte, 15 permintaan per ukuran, waktu muat 2.059 ms dan 437 ms. Tidak memakai kredensial provider nyata.
+- [x] [CI 4f98157b](https://github.com/opixxme/zeroroute/actions/runs/52288342195): 8/8 lulus, termasuk race detector. `make build` dan `make vet-svelte` lokal lulus (56 diagnostik lama, nol pengenal tidak terdefinisi). Pembersihan direktori sementara sebelumnya gagal di `TestApiKeysEndpoints` pada `7a282911` dan `TestHandleUpdateSettings_ProviderThinkingMode` pada `e01c2914`. Router tes kini menjalankan audit secara sinkron agar penulisan selesai sebelum SQLite ditutup. Produksi tetap asinkron.
 - [ ] Tunggu review sebelum merge. Tag dan deploy terpisah.
 
 ## Berikutnya

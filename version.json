@@ -1,4 +1,21 @@
 {
   "latestVersion": "1.5.93",
-  "releaseNotes": "ZeroRoute 1.5.93: dashboard recovery status by connection and model, connection health counts and confirmed manual connection tests."
+  "downloadUrl": "",
+  "downloadUrls": {
+    "linux_amd64": "https://github.com/opixxme/zeroroute/releases/download/v1.5.93/zrouterx-linux-amd64",
+    "linux_arm64": "https://github.com/opixxme/zeroroute/releases/download/v1.5.93/zrouterx-linux-arm64",
+    "darwin_amd64": "https://github.com/opixxme/zeroroute/releases/download/v1.5.93/zrouterx-darwin-amd64",
+    "darwin_arm64": "https://github.com/opixxme/zeroroute/releases/download/v1.5.93/zrouterx-darwin-arm64",
+    "windows_amd64": "https://github.com/opixxme/zeroroute/releases/download/v1.5.93/zrouterx-windows-amd64.exe"
+  },
+  "sha256s": {
+    "darwin_amd64": "29eb1e96f3ed24c4fafc754171ccbabb8e3e44dc572a0c21e99a3c5dccf98e4c",
+    "darwin_arm64": "d8d652809c5aad0e86970c9987f478cc0f84cdfa498cdbadced35b159e000fad",
+    "linux_amd64": "b3663e065527a7cd7a69bf9526c293870cd9af1e17395b1c23040d54b6a654a8",
+    "linux_arm64": "a29599a53154b2839da6ffb4f6c80cbf444b237570932c9f60b33a7eb03f5fb6",
+    "windows_amd64": "97da5004574a07677b82bae29c65058aff0a5f36f7d77dcfd36f1c02e5f0a8e2"
+  },
+  "releaseNotes": "\n\n### Dashboard connection health\n\n- Recent errors marks recovery only when the latest retained outcome for the same provider, connection and model is a later success. An indexed lookup keeps this separate from the 100-failure sample.\n- See enabled connections with and without recorded errors and disabled connections. Confirm a manual connection test before contacting a provider; its result does not override model history.\n- SQLite tests cover unrelated requests, later failures, missing identifiers, disabled connections and indexed lookups.\n",
+  "releaseUrl": "https://github.com/opixxme/zeroroute/releases/tag/v1.5.93",
+  "publishedAt": "2026-12-28T16:32:41Z"
 }
